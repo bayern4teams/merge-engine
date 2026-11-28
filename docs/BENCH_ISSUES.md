@@ -244,3 +244,16 @@ consistent priority rule, so "maps the top-priority origin" is NOT the
 shape; "maps exactly one origin" is. Three suites, three corpora, one run
 each, same mechanical fingerprint — attribution inside map_fields remains
 open, cost measured per row.
+
+THIRD FK-RICH OCCURRENCE + NEW INVARIANT (diffbot s1diffb4,
+`20261128-1531_a7a65b1_s1diffb4_full_DRAFT`, FAILED 3776.7 s): both known
+shapes (coverage-0 on ten relation/lookup entities vs floor 0.0217;
+largest_cluster_share 0.135 vs ceiling 0.00707) AND a third invariant the
+FK-rich family had not yet tripped: `null_identity_share = 0.95 (threshold
+0; violating: company)`. Company records evidently carry their name
+somewhere the gate's identity picker does not consider (95% read NULL), so
+the ceiling — again a run-relative 2×median ≈ 0 — is trivially exceeded.
+Three suites, three corpora, five entities tripping ceilings of ~0: the
+gate's relative proposals are the common failure axis, now measured on
+clean (pagila, chinook) AND dirty-with-structure (diffbot) data. Still no
+implementation — owner-side shape call.

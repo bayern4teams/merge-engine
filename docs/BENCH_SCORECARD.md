@@ -20,6 +20,7 @@ carries the flag **`provisional-key`** except `google_v1` (owner-final).
 | pagila | provisional-key | s1pagila_full | 636 s | FAILED before load — all 10 entities missing 100% (guardrail abort⁸) | (must_not_auto 0/22) | 0/0 | — | FK 1.000/1.000/1.000; junction 0.667/0.667; weak 0.000 | — | 59/65 = 0.908 | `20261126-1624_cd52a4c_s1pagila_full_DRAFT`; run FAILED in load_data, see ⁸ |
 | chinook | provisional-key | s1chink_full | 132 s | FAILED before load — all 8 entities missing 100% (guardrail abort⁹) | (must_not_auto 0/331) | 0/0 | — | FK 0.846/1.000/0.917; junction 0.000; weak 0.000 | — | 52/56 = 0.929 | `20261126-1636_4214b2b_s1chink_full_DRAFT`; run FAILED in load_data, see ⁹ |
 | musicbrainz20k | provisional-key | s1mbz_full | 410 s | 0.935 / 0.358 / 0.518 (missing 0) | (must_merge 5818/16250; must_not_auto —; must_not 197/200) | 10167/14067 = 0.723 | — | — | — | 22/50 = 0.440 | `20261126-1639_1f47bd2_s1mbz_full_DRAFT`; same repro, bench=musicbrainz20k¹⁰ |
+| diffbot | provisional-key | s1diffb4_full | 3777 s | FAILED before load — company/person missing 100% (guardrail abort¹¹) | (must_merge 0/755; must_not_auto 0/101; must_not 0/156) | 0/27 | — | FK 1.000/0.833/0.909; junction 1.000/0.333; weak 0.800/0.667 | — | 115/124 = 0.927 | `20261128-1531_a7a65b1_s1diffb4_full_DRAFT`; run FAILED in load_data, see ¹¹ |
 
 **Crosswalk note:** google_v1 crosswalk scoring demands the truth's XW row
 ids, which no app run can observe; emitting app cluster ids would be
@@ -141,6 +142,29 @@ high (0.935), recall 0.358 (5818/16250 must_merge). Mapping 22/50 = 0.440 —
 UNMAPPED, exactly 7 columns each for s1–s4, only s5 mapped. ER recall gap
 not decomposed here (unmapped columns can suppress comparison fields, but
 that attribution needs a focused check — recorded as open).
+
+¹¹ **diffbot (FAILED row, honest):** 13-table company graph (52,841 rows),
+third FK-rich suite, third P10 pre-load abort — and the I-11 family GROWS:
+`mapping_coverage = 0 (threshold 0.0217; violating: company_relation,
+contact, employee_category, experience, finance, industry,
+investment_round, investor, location, technographic)` (shape (a), ten
+relation/lookup entities), `largest_cluster_share = 0.135 (threshold
+0.00707; violating: company, company_relation, investment_round, …`
+(shape (b) — with real dedup work present the median is nonzero, so this
+time the ceiling is a real number and company's giant cluster exceeds it), and a THIRD invariant this suite exposes:
+`null_identity_share = 0.95 (threshold 0; violating: company)` — 95% of
+company records carry no usable name-identity under the gate's identity
+picking, so the NULL-identity ceiling (2×median, medians near 0 here) is
+trivially exceeded. Mapping column 115/124 with all 9 wrong entries
+expected-UNMAPPED got mapped (I-9's inverse shape, pagila-like); must_*
+hard-pair rows are pre-abort fitted-map counts (0/755 merged). FK/junction/
+weak scored from pre-load state (FK 1.000 P / 0.833 R).
+Environmental history for this suite, in fairness: three EARLIER attempts
+(2026-11-26 s1diffbot, 2026-11-28 s1diffb2, s1diffb3) were killed by session
+loss, a host reboot, and the memory watchdog respectively — never an app
+failure — so none produced rows; attempt 4 completed honestly and failed on
+the app's own gate. Owner policy 2026-11-28: an app-outcome FAILED row needs
+no retry.
 
 ## Suite-level verdicts so far
 
