@@ -24,6 +24,11 @@ carries the flag **`provisional-key`** except `google_v1` (owner-final).
 | zoominfo | provisional-key | s1zoom_full | ~2530 s | FAILED before load — no box scores.json (score step lost in SSH dropout¹²) | — | — | — | — | — | — | `20261128-1634_a7a65b1_s1zoom_full_DRAFT`; guardrail abort in final_status.json, see ¹² |
 | linkedin | provisional-key | s2link_full | 3047 s | FAILED before load — guardrail abort¹³ | (must pairs not scored — pre-load abort) | cell 0.000 | — | — | — | 139/143 = 0.972 | `20261129-0737_7ef092c_s2link_full_DRAFT`; run FAILED in load_data, see ¹³ |
 | diffbot_linkedin | provisional-key | s2dl_full | 376 s | FAILED before extraction — circular dependency¹⁴ | — | — | — | — | — | — | `20261129-0829_7ef092c_s2dl_full_DRAFT`; died in analyze_dependencies, see ¹⁴ |
+| diffbot_zoominfo | provisional-key | s2dbz3_full | 1911 s | FAILED mid-resolve — cgroup OOM at MemoryMax=10G¹⁵ | — | — | — | — | — | — | `20261129-1142_5f842f7_s2dbz3_full_DRAFT`; kernel journal oom-kill inside cgroup, see ¹⁵ |
+| zoominfo_linkedin | provisional-key | s2zl3_full | 379 s | FAILED before extraction — circular dependency¹⁶ | — | — | — | — | — | — | `20261129-1214_5f842f7_s2zl3_full_DRAFT`; I-15 second occurrence, see ¹⁶ |
+| gleif_norway | provisional-key | s2gleifn_full | 1568 s | 0.0008/0.0041/0.0013 (all); xw 0/5052¹⁷ | bcubed F1 0.453; exact-cluster 0.000¹⁷ | — | — | — | 0.000 (0 pred cross-source) | 34/45 = 0.756 | `20261129-1221_5f842f7_s2gleifn_full_DRAFT`; completed, weak ER, see ¹⁷ |
+| gleif_sirene | provisional-key | s2gleifs_full | 1057 s | 0.0052/0.0119/0.0073 (all); xw 0/5102¹⁷ | bcubed F1 0.591; exact-cluster 0.000¹⁷ | — | — | — | 0.000 (0 pred cross-source) | 28/33 = 0.848 | `20261129-1248_5f842f7_s2gleifs_full_DRAFT`; completed, weak ER, see ¹⁷ |
+| diffbot_zoominfo_linkedin | provisional-key | s2dzl_full | 379 s | FAILED before extraction — circular dependency¹⁶ | — | — | — | — | — | — | `20261129-1306_5f842f7_s2dzl_full_DRAFT`; I-15 third occurrence, see ¹⁶ |
 
 **Crosswalk note:** google_v1 crosswalk scoring demands the truth's XW row
 ids, which no app run can observe; emitting app cluster ids would be
@@ -206,6 +211,44 @@ graph. Nothing extracted, nothing scored. Whether the cycle is REAL in the
 suite's FK graph or an artifact of the analyzer's edge inference is NOT
 established from this single run (needs the join-graph dump; noted as an
 observation inside I-15).
+
+¹⁵ **diffbot_zoominfo (FAILED row, honest):** third attempt died MID-resolve
+at 1911 s of the kernel-enforced `MemoryMax=10G` cgroup (`journalctl`:
+`run-p3865884…service: Failed with result 'oom-kill'`, `Memory peak: 10G`,
+12:13:54). This is the cap WORKING AS DESIGNED: unlike the 09:10 machine-wide
+OOM (12 GB spike → kernel killer → desktop collateral), `avail_mb` stayed
+10–17 GB throughout and nothing outside the cgroup was touched. Last app
+log line is the Fellegi–Sunter model fit over 733,231 candidate pairs
+(12:12:37) — the pair-matrix materialisation is the memory locus. Box RSS
+samples peaked 4.1 GB per-process; cgroup peak 10 G across the worker tree.
+Attempt-1 (s2dbz, 08:36) has the same shape (no final_status); it predates
+the cap and contributed to the 09:10 system OOM. Cap cannot be raised safely:
+box total is 27.8 GB with ~10 GB held by the clickhouse/stack baseline.
+
+¹⁶ **zoominfo_linkedin & diffbot_zoominfo_linkedin (FAILED rows, honest):**
+I-15 confirmed as a suite-family defect, not a one-off — both aborted in
+`analyze_dependencies` at ~378 s with the identical error shape (cycle
+among the joined `company` graph: `['company','experience','industry',
+'location']` resp. `['company','company_contact',…,'location']`). The
+pre-registered watch-test resolves: diffbot+zoominfo WITHOUT linkedin pass
+analyze_dependencies (s2dbz3 reached resolve_entities); every run whose
+composition includes linkedin's `experience`/`location` joins dies there
+(3/3). Still not established whether the cycle is real FK topology or
+analyzer edge-inference; I-15 stands as the app bug.
+
+¹⁷ **gleif_norway & gleif_sirene (first COMPLETED cross-source rows):** both
+ran end-to-end (1568 s / 1057 s) with honest, weak ER. Pairwise all-pairs
+F1 0.0013 / 0.0073 is dominated by cross-source: the app predicted ZERO
+cross-source matching pairs (xw recall 0.000 on 5052 / 5102 true cross
+pairs) — within-source recall was 0.396 / 0.602. BCubed cluster F1 0.453 /
+0.591; exact-cluster 0.000 (no true cluster ever reproduced exactly;
+over-merged 2214 / 923, split_true 5000 / 5000). Destination rows over
+inserted (7848 vs 5000; 12031 vs 5000) and every scored destination cell
+accuracy 0.0 — entity content never lands in the projected columns.
+Reconciliation self-report 5/10 on both. gleif_sirene additionally logged
+1 false-alarm quality check (`gx_format:country:numeric`). Mapping accuracy
+0.756 / 0.848. These are the cleanest evidence yet that ER fails
+specifically ACROSS sources, not within.
 
 ## Suite-level verdicts so far
 

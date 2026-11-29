@@ -283,3 +283,12 @@ graph of the three sources or an edge-inference artifact is NOT established
 diffbot_zoominfo_linkedin (last in the queue) — if they fail identically the
 shape is predictive; if they pass, the cycle is linkedin-composition-
 specific.
+
+SECOND/THIRD OCCURRENCES (2026-11-29): zoominfo_linkedin
+(`20261129-1214_5f842f7_s2zl3_full_DRAFT`, 378.5 s) and
+diffbot_zoominfo_linkedin (`20261129-1306_5f842f7_s2dzl_full_DRAFT`, 378.6 s)
+both aborted in analyze_dependencies with the same cycle shape. Watch-test
+result: diffbot_zoominfo WITHOUT linkedin passed analyze_dependencies clean
+and reached resolve_entities; all 3 runs including linkedin joins aborted 3/3.
+Predicates on the linkedin `experience`/`location` join edges. Real-vs-inferred
+cycle still to be established from the join-graph dump.
