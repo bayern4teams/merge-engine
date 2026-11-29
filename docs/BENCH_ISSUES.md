@@ -257,3 +257,29 @@ Three suites, three corpora, five entities tripping ceilings of ~0: the
 gate's relative proposals are the common failure axis, now measured on
 clean (pagila, chinook) AND dirty-with-structure (diffbot) data. Still no
 implementation — owner-side shape call.
+
+FIFTH OCCURRENCE (linkedin s2link, `20261129-0737_7ef092c_s2link_full_DRAFT`,
+FAILED 3046.9 s): coverage 0 on FOURTEEN junction/lookup entities (threshold
+0.0278); null_identity_share 0.386 (location, social_profile) vs threshold 0;
+largest_cluster_share 0.987 vs threshold 0. Mapping column itself was 139/143
+— the gate aborts on junction coverage, not main-table mapping. I-11 family
+now: 5 suites (pagila, chinook, diffbot, zoominfo, linkedin), 4 distinct
+invariants tripped across them (coverage, null_identity, largest_cluster,
+flagged_clusters), 4 clean AND dirty corpora. The pattern is the gate's
+run-relative proposals themselves on relational multi-entity suites.
+
+## I-15  analyze_dependencies aborts a 3-source company graph (diffbot_linkedin)
+
+diffbot_linkedin s2dl (`20261129-0829_7ef092c_s2dl_full_DRAFT`, FAILED
+375.9 s): run died in `analyze_dependencies` — `Circular dependency detected
+among entities: ['company', 'company_contact',
+'company_employee_category', 'company_experience', 'company_finance',
+'company_industry', 'company_investment_round', 'company_relation',
+'company_technographic', 'experience', 'location']`. Nothing extracted or
+loaded; no scores. Single run — whether the cycle is REAL in the merged FK
+graph of the three sources or an edge-inference artifact is NOT established
+(join-graph dump needed). Cost: whole suite unscoreable. Watch: the same
+3 suites compose diffbot_zoominfo (running next) and
+diffbot_zoominfo_linkedin (last in the queue) — if they fail identically the
+shape is predictive; if they pass, the cycle is linkedin-composition-
+specific.

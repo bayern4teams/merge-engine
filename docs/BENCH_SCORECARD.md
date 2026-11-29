@@ -22,6 +22,8 @@ carries the flag **`provisional-key`** except `google_v1` (owner-final).
 | musicbrainz20k | provisional-key | s1mbz_full | 410 s | 0.935 / 0.358 / 0.518 (missing 0) | (must_merge 5818/16250; must_not_auto —; must_not 197/200) | 10167/14067 = 0.723 | — | — | — | 22/50 = 0.440 | `20261126-1639_1f47bd2_s1mbz_full_DRAFT`; same repro, bench=musicbrainz20k¹⁰ |
 | diffbot | provisional-key | s1diffb4_full | 3777 s | FAILED before load — company/person missing 100% (guardrail abort¹¹) | (must_merge 0/755; must_not_auto 0/101; must_not 0/156) | 0/27 | — | FK 1.000/0.833/0.909; junction 1.000/0.333; weak 0.800/0.667 | — | 115/124 = 0.927 | `20261128-1531_a7a65b1_s1diffb4_full_DRAFT`; run FAILED in load_data, see ¹¹ |
 | zoominfo | provisional-key | s1zoom_full | ~2530 s | FAILED before load — no box scores.json (score step lost in SSH dropout¹²) | — | — | — | — | — | — | `20261128-1634_a7a65b1_s1zoom_full_DRAFT`; guardrail abort in final_status.json, see ¹² |
+| linkedin | provisional-key | s2link_full | 3047 s | FAILED before load — guardrail abort¹³ | (must pairs not scored — pre-load abort) | cell 0.000 | — | — | — | 139/143 = 0.972 | `20261129-0737_7ef092c_s2link_full_DRAFT`; run FAILED in load_data, see ¹³ |
+| diffbot_linkedin | provisional-key | s2dl_full | 376 s | FAILED before extraction — circular dependency¹⁴ | — | — | — | — | — | — | `20261129-0829_7ef092c_s2dl_full_DRAFT`; died in analyze_dependencies, see ¹⁴ |
 
 **Crosswalk note:** google_v1 crosswalk scoring demands the truth's XW row
 ids, which no app run can observe; emitting app cluster ids would be
@@ -184,6 +186,26 @@ through in that window (linkedin, diffbot_linkedin, diffbot_zoominfo,
 zoominfo_linkedin, gleif_norway, gleif_sirene, diffbot_zoominfo_linkedin —
 7 launches, all pre-run rsync 255s) are being RE-RUN after the box returned,
 with a reachability preflight added to the chain.
+
+¹³ **linkedin (FAILED row, honest):** 5th P10 gate abort, worst coverage
+shape yet — `mapping_coverage = 0` on FOURTEEN relation/lookup entities
+(threshold 0.0278), plus `null_identity_share = 0.386` (threshold 0;
+location, social_profile) and `largest_cluster_share = 0.987` (threshold 0)
+— the giant person component seen live in the log (6,111 members over-
+threshold at 08:09) landed at 98.7% share for a small entity. Box scores
+exist: mapping column 139/143 = 0.972 (only 4 UNMAPPED wrong entries —
+mappings themselves were near-perfect; the gate dies on the JUNCTION
+entities, not the main tables); destination cell 0.000 (nothing written);
+reconciliation fields 11/20. must_* pairs not scored (pre-load abort).
+
+¹⁴ **diffbot_linkedin (FAILED row, honest):** NEW failure family, before
+any gate: `analyze_dependencies` reported `Circular dependency detected
+among entities: ['company', 'company_contact', … 'experience', 'location']`
+at 375.9 s — the dependency analyzer cannot order this 3-source company
+graph. Nothing extracted, nothing scored. Whether the cycle is REAL in the
+suite's FK graph or an artifact of the analyzer's edge inference is NOT
+established from this single run (needs the join-graph dump; noted as an
+observation inside I-15).
 
 ## Suite-level verdicts so far
 
