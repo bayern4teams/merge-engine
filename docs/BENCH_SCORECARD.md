@@ -21,6 +21,7 @@ carries the flag **`provisional-key`** except `google_v1` (owner-final).
 | chinook | provisional-key | s1chink_full | 132 s | FAILED before load — all 8 entities missing 100% (guardrail abort⁹) | (must_not_auto 0/331) | 0/0 | — | FK 0.846/1.000/0.917; junction 0.000; weak 0.000 | — | 52/56 = 0.929 | `20261126-1636_4214b2b_s1chink_full_DRAFT`; run FAILED in load_data, see ⁹ |
 | musicbrainz20k | provisional-key | s1mbz_full | 410 s | 0.935 / 0.358 / 0.518 (missing 0) | (must_merge 5818/16250; must_not_auto —; must_not 197/200) | 10167/14067 = 0.723 | — | — | — | 22/50 = 0.440 | `20261126-1639_1f47bd2_s1mbz_full_DRAFT`; same repro, bench=musicbrainz20k¹⁰ |
 | diffbot | provisional-key | s1diffb4_full | 3777 s | FAILED before load — company/person missing 100% (guardrail abort¹¹) | (must_merge 0/755; must_not_auto 0/101; must_not 0/156) | 0/27 | — | FK 1.000/0.833/0.909; junction 1.000/0.333; weak 0.800/0.667 | — | 115/124 = 0.927 | `20261128-1531_a7a65b1_s1diffb4_full_DRAFT`; run FAILED in load_data, see ¹¹ |
+| zoominfo | provisional-key | s1zoom_full | ~2530 s | FAILED before load — no box scores.json (score step lost in SSH dropout¹²) | — | — | — | — | — | — | `20261128-1634_a7a65b1_s1zoom_full_DRAFT`; guardrail abort in final_status.json, see ¹² |
 
 **Crosswalk note:** google_v1 crosswalk scoring demands the truth's XW row
 ids, which no app run can observe; emitting app cluster ids would be
@@ -165,6 +166,24 @@ loss, a host reboot, and the memory watchdog respectively — never an app
 failure — so none produced rows; attempt 4 completed honestly and failed on
 the app's own gate. Owner policy 2026-11-28: an app-outcome FAILED row needs
 no retry.
+
+¹² **zoominfo (FAILED row, honest, PARTIAL evidence):** 4th P10 pre-load
+abort — `final_status.json` (local run dir; the app wrote it before the
+dropout): `mapping_coverage = 0 (threshold 0.0385; violating: contact,
+experience, industry, location); null_identity_share = 0.079 (threshold 0;
+violating: experience); largest_cluster_share = 0.0122 (threshold 0.00156;
+violating: experience, location); flagged_clusters = 71 (threshold 10;
+violating: company, location)` — FOUR invariants in one run, including
+`flagged_clusters`, never tripped before. No scorecard columns: the box's
+SSH host went unreachable mid-run (17:17–17:36 window; every chain launch
+after zoominfo died at rsync with ssh 255), which also destroyed the driver's
+box-side mkdir/score step — `scores.json` does not exist on the box. The
+failure itself (guardrail abort, ~42 min run) is app-side and evidenced
+locally; the scoring gap is environmental. The 7 suites the chain burned
+through in that window (linkedin, diffbot_linkedin, diffbot_zoominfo,
+zoominfo_linkedin, gleif_norway, gleif_sirene, diffbot_zoominfo_linkedin —
+7 launches, all pre-run rsync 255s) are being RE-RUN after the box returned,
+with a reachability preflight added to the chain.
 
 ## Suite-level verdicts so far
 
