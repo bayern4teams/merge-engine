@@ -419,3 +419,11 @@ ENGINE-FIX stop-point record (append):
   diffbot_zoominfo + diffbot_zoominfo_linkedin are re-runnable for the FIT
   axis now (I-15's analyze_dependencies death is separate and still open
   awaiting your join-graph diagnostic).
+- [FIXER 2026-12-03 ~17:50] F7 measured-footprint addendum (same commit
+  aaa5e81): 100k synthetic 8-field pairs on the fixer box — plain matrix
+  list held +95 MB RSS vs packed store +20 MB NET (vocabulary corpus +
+  12 B/pair-slot ids; ~4.8x leaner and the gap WIDENS with pair count,
+  since only the distinct-value corpus grows sublinearly). Combined with
+  the evidence-map removal (one full dict per sub-bar pair deleted) the
+  fit path's two pair-scaling allocations are gone. CI + Docs checks +
+  Rule checks all success at aaa5e81.
