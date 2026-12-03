@@ -354,6 +354,27 @@ def _resolve_core(
     match_model, fitted_vectors = _fit_match_model(
         records, candidate_pairs, unique_ids, normalise, record_cache
     )
+    # F4 (I-10): a fit whose CEILING sits under the run's own auto-exclude
+    # bar cannot produce a single band candidate — every pair is excluded by
+    # construction, an ER floor of zero (measured: the affiliations fit
+    # ranks correctly — its m/u carry real bits — but the sampled prior of
+    # 2.4e-4 plus one field's +8 bits top out at 0.07 vs the 0.70 bar).
+    # The model's RANKING stays authoritative (P14's DF-ordering contract
+    # rides on it); what a band-dead fit loses is the last say over FULL
+    # AGREEMENT pairs: those are scored by the weighted rule path instead
+    # of excluded with everything else. LOUD: warning here, status in the
+    # result, listed in the matches-gate payload.
+    match_model_status = "fitted" if match_model is not None else "heuristic_only"
+    degenerate_fit = match_model is not None and _fit_cannot_reach_bands(match_model, auto_exclude)
+    if degenerate_fit and match_model is not None:
+        logger.warning(
+            "Fitted match model is band-degenerate: even EXACT agreement on all "
+            "of its %s field(s) scores under this run's auto-exclude bar, so no "
+            "pair could ever leave exclusion — the model's ranking is kept, but "
+            "fully-agreeing pairs are scored by the weighted rule path instead.",
+            str(len(match_model.fields)),
+        )
+        match_model_status = "degenerate_fit_rule_floor"
     t_scoring_start = time.monotonic()
 
     scored_pairs: list[tuple[str, str, float]] = []
@@ -381,6 +402,31 @@ def _resolve_core(
             relationship_index,
             corpus,
         )
+        if (
+            degenerate_fit
+            and conf < auto_exclude
+            and precomputed_vector is not None
+            and _full_agreement_vector(precomputed_vector)
+        ):
+            # F4 rule floor: nothing left to weigh, only identity to state —
+            # the weighted heuristic (the same scorer a failed fit falls to,
+            # conflict guards included) gets this pair instead of the model
+            # that cannot lift anything over the exclusion line.
+            conf = max(
+                conf,
+                _score_pair(
+                    rec1,
+                    rec2,
+                    None,
+                    unique_ids,
+                    deterministic_fields,
+                    normalise,
+                    record_cache,
+                    precomputed_vector,
+                    relationship_index,
+                    corpus,
+                ),
+            )
         conf = _three_way(
             conf,
             rec1,
@@ -441,6 +487,9 @@ def _resolve_core(
         "borderline": borderline,
         "pair_evidence": pair_evidence,
         "model_fitted": match_model is not None,
+        # F4: WHY there is (or is not) a model, so the scoring fallback is
+        # machine-visible instead of a log line nobody reads.
+        "match_model_status": match_model_status,
         # P21g-3: JSON-safe form of what was actually fitted this run, so the
         # node can persist it as er_model ("the bars the last run used",
         # P21b). Plain data (str/float/dict), picklable across the process
@@ -922,6 +971,7 @@ async def resolve_entities_impl(
         # not this tool, owns destination writes — and it is the one that
         # knows whether this is a dry run, which must not persist a model).
         "match_model_params": core.get("match_model_params"),
+        "match_model_status": core.get("match_model_status"),
         # P6: Possibly Related -- typed edges, no human, never a merge.
         "possibly_related": _related_edges(core.get("possibly_related", []), clusters),
     }
@@ -1740,6 +1790,39 @@ def _fit_match_model(
         return None, None
 
 
+def _fit_cannot_reach_bands(model: Any, auto_exclude: float) -> bool:
+    """True when the fitted model can lift NO pair out of exclusion.
+
+    The ceiling tested is the model's own: a comparison vector with EXACT
+    agreement on every field it knows. If even that scores under the run's
+    auto-exclude bar, the fit carries no signal — it cannot rank a single
+    candidate, only exclude all of them (measured: the affiliations fit
+    collapsed to the prior floor and excluded every one of its candidate
+    pairs, recall floor zero). Pure function of the fitted m/u tables and
+    the run's own bar; introduces no threshold of its own.
+    """
+    try:
+        best = model.probability({name: (LEVEL_EXACT, None) for name in model.fields})
+    except Exception:
+        return False  # cannot evaluate the ceiling; keep the model's judgment
+    return bool(best < auto_exclude)
+
+
+def _full_agreement_vector(vector: dict[str, tuple[str, str | None]]) -> bool:
+    """True when the pair agrees EXACTLY on every field carrying evidence
+    (missing values aside) and agrees exactly on at least one: nothing left
+    to weigh, only identity to state. Under a band-degenerate fit these
+    pairs go to the rule path (see F4 in _resolve_core); every other vector
+    stays with the model's ranking.
+    """
+    levels = [level for level, _value in vector.values()]
+    return (
+        bool(levels)
+        and all(level in (LEVEL_EXACT, LEVEL_NULL) for level in levels)
+        and any(level == LEVEL_EXACT for level in levels)
+    )
+
+
 def _score_pair(
     rec1: dict[str, Any],
     rec2: dict[str, Any],
@@ -1961,14 +2044,38 @@ def _project_to_canonical(
             # gate-reviewed statement that it is NOT an origin-local surrogate.
             # C0b protects against a column nobody has judged; a declared
             # mapping is that judgment.
-            if declared not in projected:
-                projected[declared] = value
-                if kl != declared.lower():
-                    aliased.add(declared)
+            # F1c: ROLE-ALIGN the declared key. When the destination column's
+            # own name resolves through the hint vocabulary (geo's `label`
+            # -> `name`, febrl's `given_name` -> `name`), the canonical role
+            # is the slot — the guards keyed on roles (name caps, partial-
+            # name ceilings) keep their target, exactly as pre-F1 projected
+            # these columns. A destination name the vocabulary cannot read
+            # (Norwegian `navn`) keeps the declared key: two origins naming
+            # the same destination column must still meet in one comparison
+            # slot — that IS the F1 intersection fix. (Measured regression
+            # this restores: geo must_not 53->44/55, febrl recall 0.999->
+            # 0.917, both from the fit's field set renaming under the raw
+            # destination name.) First-writer-wins chain: role slot, else
+            # declared key, else the raw name — never dropped.
+            slot = declared
+            role = next(
+                (
+                    canonical
+                    for canonical, hints in _CANONICAL_FIELD_HINTS.items()
+                    if any(hint in declared.lower() for hint in hints)
+                ),
+                None,
+            )
+            if role is not None and role not in projected:
+                slot = role
+            if slot not in projected:
+                projected[slot] = value
+                if kl != slot.lower():
+                    aliased.add(slot)
             elif key not in projected:
-                # A field seen earlier already claimed the declared slot —
-                # carry this one under its own raw name (never dropped), the
-                # same rule the hint path below applies.
+                # A field seen earlier already claimed the slot — carry this
+                # one under its own raw name (never dropped), the same rule
+                # the hint path below applies.
                 projected[key] = value
             continue
         # Skip origin-local surrogate keys (C0b)

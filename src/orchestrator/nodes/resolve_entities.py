@@ -421,6 +421,9 @@ async def resolve_entities(state: dict[str, Any]) -> dict[str, Any]:
         # run used", P21b). Plain JSON data; only a fitted model rides.
         if result.get("match_model_params"):
             er_match_models[entity_type] = result["match_model_params"]
+        # F4 (I-10): which scorer decided, per entity, so the matches gate
+        # can list every entity scored without a fitted model — a scoring
+        # fallback must never be silent.
 
         # Stats
         total_records = result.get("total_records", 0)
@@ -445,6 +448,10 @@ async def resolve_entities(state: dict[str, Any]) -> dict[str, Any]:
         resolution_stats[entity_type] = {
             "total_records": total_records,
             "auto_matched": auto_matched,
+            # F4 (I-10): which scorer decided this entity; the matches gate
+            # lists every non-"fitted" value so a scoring fallback is never
+            # something the reviewer inherits silently.
+            "match_model_status": result.get("match_model_status") or "heuristic_only",
             "auto_excluded": auto_excluded,
             "llm_scored": llm_scored,
             "clusters_formed": len(clusters),

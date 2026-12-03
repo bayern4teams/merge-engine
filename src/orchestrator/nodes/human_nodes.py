@@ -317,6 +317,16 @@ def _build_matches_interrupt(state: dict[str, Any]) -> dict[str, Any]:
         if stats.get("band_summary")
     }
 
+    # F4 (I-10): entities whose scores did NOT come from a fitted match
+    # model (degenerate fit discarded, or too little data to fit at all).
+    # The reviewer of this gate must see that a fallback scored the pairs —
+    # silent scoring fallbacks are banned.
+    scoring_fallbacks = {
+        entity_type: stats["match_model_status"]
+        for entity_type, stats in (state.get("resolution_stats") or {}).items()
+        if stats.get("match_model_status") not in (None, "fitted")
+    }
+
     listed = sum(v["listed"] for v in shown.values())
     total = sum(v["total"] for v in shown.values())
     return {
@@ -343,6 +353,7 @@ def _build_matches_interrupt(state: dict[str, Any]) -> dict[str, Any]:
             if pending
             else "",
             "band_summary": band_summary,
+            "scoring_fallbacks": scoring_fallbacks,
         },
     }
 

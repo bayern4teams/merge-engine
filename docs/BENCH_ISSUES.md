@@ -219,6 +219,44 @@ Root cause inside the fit NOT established (would need the m/u tables; one
 run's evidence). Cost: the entire suite's recall (0/16795) — an ER floor
 equal to zero for single-column within-origin data.
 
+**FIXED pending re-bench (F4, band-degenerate-fit rule floor).** Root cause
+now ESTABLISHED, from the persisted `er_match_models` of this very run
+(checkpoints.db): the fit is NOT signal-less — m/u = 0.0421/0.0001 on
+exact (+8.3 bits, ranks correctly) — but the sampled-u pin sets
+`match_prior` to 2.4e-4, so even EXACT agreement on the single field tops
+out at ~0.07, under the 0.70 auto-exclude bar. Every candidate is excluded
+BY CONSTRUCTION: an ER floor of zero with the guard rails passing by
+merging nothing. Sweeping every persisted fit model in the recorded runs:
+the model-ceiling-under-the-bar shape is exactly the set of entities that
+produce ZERO band candidates today (affiliations; chinook's album/artist/
+invoice_line/playlist_track; pagila's junction entities incl.
+`film_actor` 0.007; diffbot's contact/experience), while every entity that
+currently merges has a ceiling ≈ 1.0 — the guard cannot touch them.
+Fix shape had to dodge a pinned contract: p14's own fixture fit is
+band-degenerate too, and P14's DF-ordering acceptance (1d/1e: rare-token
+agreement must outrank high-df agreement; the heuristic INVERTS this)
+forbids discarding or rescoring the model. So `_fit_cannot_reach_bands`
+(model's own EXACT-everywhere ceiling vs the run's resolved
+auto-exclude bar — no new constant) keeps the fit authoritative for
+ranking and evidence, and adds a narrow RULE FLOOR: pairs whose comparison
+vector is FULL agreement (EXACT wherever evidence is carried, at least one
+exact) are scored max(model, weighted heuristic) — the rule path the
+engine already trusts for a failed fit, conflict guards included. Nothing
+else's score moves. LOUD everywhere: WARNING at fit time names the
+entity's condition; `resolution_stats[entity]["match_model_status"]`
+(`fitted | heuristic_only | degenerate_fit_rule_floor`) rides to the
+matches-gate payload as `scoring_fallbacks`. Proof:
+`tests/unit/test_f4_degenerate_fit_fallback.py` (measured s1aff m/u shape
+replays: duplicates auto-merge via the floor while only-full-agreement
+pairs ever leave exclusion; healthy fit untouched; predicate vs bar;
+payload listing) + p14 1d/1e green with the guard active. Acceptance: the
+affiliations row moves off the 0-recall floor; on re-bench every
+`scoring_fallbacks` entry is a diagnostic lead, not a silence. JUDGMENT
+CALL (flagged for owner): the deeper defect is P13's prior population —
+the bar is applied to CANDIDATES but the prior is the RANDOM-PAIR match
+rate; with 16,795/30,593 candidates true, the prior says 0.024%. Changing
+that would re-fit all 19 suites' bands (owner call, not this round's).
+
 ## I-11  P10 pre-load gate's relative proposals abort a near-clean corpus (pagila)
 
 pagila s1pagila (`20261126-1624_cd52a4c_s1pagila_full_DRAFT`, FAILED, 636 s):
