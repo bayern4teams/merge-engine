@@ -121,6 +121,34 @@ class TestBandDegenerateFit:
         near = [s for a, b, s in pairs if want == {a, b}]
         assert near and max(near) >= 0.7  # RED pre-F4b: excluded, max < 0.7
 
+    def test_single_field_NAME_fit_stays_on_the_narrow_floor(self, forced_fit):
+        # The one exception to the rule path: a dead single field that READS
+        # as a name. The weighted heuristic is IDF-blind — it lifts
+        # common-token-only names into the review band, which the pinned
+        # pre-D1/D5 name contracts forbid. Names stay under the IDF model's
+        # jurisdiction; only full agreement gets the floor.
+        def dead_name_model() -> MatchModel:
+            m = {lvl: 0.0 for lvl in fs._LEVELS}
+            u = {lvl: 0.0 for lvl in fs._LEVELS}
+            m[fs.LEVEL_EXACT] = 0.0421
+            m[fs.LEVEL_DISAGREE] = 0.9579
+            u[fs.LEVEL_EXACT] = 0.0001
+            u[fs.LEVEL_DISAGREE] = 0.9999
+            return MatchModel({"name": FieldModel(name="name", m=m, u=u)}, 1e-4)
+
+        recs = _affiliations_like() + [
+            fx._rec("aff", "near", name="Department of Molekular Biology"),
+        ]
+        base = fx._rec("aff", "0", name="Department of Molecular Biology")
+        recs[0] = base
+        forced_fit(dead_name_model)
+        res = re_._resolve_core("org", recs, None, None, None)
+        assert res["match_model_status"] == "degenerate_fit_rule_floor"
+        pairs = res["scored_pairs"] + [(a, b, s) for a, b, _r1, _r2, s in res["borderline"]]
+        want = {re_._record_id(base), re_._record_id(recs[-1])}
+        near = [s for a, b, s in pairs if want == {a, b}]
+        assert not near or max(near) < 0.7  # IDF model's score stands
+
     def test_multi_field_degenerate_fit_keeps_the_narrow_floor(self, forced_fit):
         # P14 separation: a MULTI-field band-degenerate fit keeps the model's
         # scores for everything but full agreement — the narrow floor only.

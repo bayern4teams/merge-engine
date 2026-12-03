@@ -37,10 +37,11 @@ import logging
 import math
 import random
 import re
+from array import array
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, overload
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 
@@ -358,6 +359,104 @@ def build_term_frequencies(records: list[dict[str, Any]], normalise) -> dict[str
     return frequencies
 
 
+class PackedComparisonVectors(Sequence[dict[str, tuple[str, Any]]]):
+    """Bounded-memory storage for a comparison-vector sequence (F7).
+
+    Measured: the diffbot_zoominfo fit (733k candidate pairs) OOMed the
+    bench box's 10 G cgroup because `_fit_match_model` materialized one
+    dict-of-tuples per candidate pair and held the whole list for the EM
+    passes and the scoring loop's positional reuse. This store interns
+    (field name, level, value) into parallel integer-id arrays in ONE
+    streaming pass — the pair matrix is never held as Python dicts, only
+    the (far smaller) corpus of DISTINCT names/levels/values plus fixed-
+    width ids per pair survives. Vectors re-materialize one-at-a-time on
+    index/iteration, byte-identical to the stored dicts, so
+    `estimate_model` (which only len()s, iterates and zips) and the
+    scoring loop's `vectors[pair_idx]` reuse both work unchanged, and
+    fitted parameters are bit-for-bit the in-memory result.
+    """
+
+    __slots__ = (
+        "_level_ids",
+        "_levels",
+        "_name_ids",
+        "_names",
+        "_offsets",
+        "_value_ids",
+        "_values",
+    )
+
+    def __init__(self, vectors: Any) -> None:
+        name_ids: dict[str, int] = {}
+        level_ids: dict[str, int] = {}
+        value_ids: dict[Any, int] = {}
+        n_arr = array("I")
+        l_arr = array("I")
+        v_arr = array("I")
+        offsets = array("I", [0])
+        for vec in vectors:
+            for name, (level, value) in vec.items():
+                nid = name_ids.get(name)
+                if nid is None:
+                    nid = name_ids[name] = len(name_ids)
+                lid = level_ids.get(level)
+                if lid is None:
+                    lid = level_ids[level] = len(level_ids)
+                vid = value_ids.get(value)
+                if vid is None:
+                    vid = value_ids[value] = len(value_ids)
+                n_arr.append(nid)
+                l_arr.append(lid)
+                v_arr.append(vid)
+            offsets.append(len(n_arr))
+        # Insertion order of the interning dicts IS the id order, so the
+        # key lists invert the id maps without a sort.
+        self._names = list(name_ids)
+        self._levels = list(level_ids)
+        self._values = list(value_ids)
+        self._name_ids = n_arr
+        self._level_ids = l_arr
+        self._value_ids = v_arr
+        self._offsets = offsets
+
+    def __len__(self) -> int:
+        return len(self._offsets) - 1
+
+    @overload
+    def __getitem__(self, index: int) -> dict[str, tuple[str, Any]]: ...
+
+    @overload
+    def __getitem__(self, index: slice) -> list[dict[str, tuple[str, Any]]]: ...
+
+    def __getitem__(self, index: int | slice) -> Any:
+        # Slice access materializes exactly the slice window (the bounded
+        # "chunk" view); index access one vector.
+        if isinstance(index, slice):
+            return [self[i] for i in range(*index.indices(len(self)))]
+        n = len(self)
+        if index < 0:
+            index += n
+        if not 0 <= index < n:
+            raise IndexError(index)
+        start, stop = self._offsets[index], self._offsets[index + 1]
+        names = self._names
+        levels = self._levels
+        values = self._values
+        return {
+            names[nid]: (levels[lid], values[vid])
+            for nid, lid, vid in zip(
+                self._name_ids[start:stop],
+                self._level_ids[start:stop],
+                self._value_ids[start:stop],
+                strict=True,
+            )
+        }
+
+    def __iter__(self) -> Any:
+        for i in range(len(self)):
+            yield self[i]
+
+
 def sample_random_pairs(n: int, k: int, seed: int) -> list[tuple[int, int]]:
     """Up to ``k`` distinct record-index pairs ``(i, j)``, ``i < j``, drawn
     uniformly from the full cross product of ``n`` records — NOT from blocks.
@@ -423,7 +522,7 @@ def _sampled_u(
 
 
 def estimate_model(
-    comparison_vectors: list[dict[str, tuple[str, str | None]]],
+    comparison_vectors: Sequence[dict[str, tuple[str, str | None]]],
     term_frequencies: dict[str, dict[str, float]],
     unique_id_fields: set[str] | None = None,
     iterations: int = 8,
@@ -526,7 +625,7 @@ def estimate_model(
 
 def _pin_sampled_u(
     model: MatchModel,
-    comparison_vectors: list[dict[str, tuple[str, str | None]]],
+    comparison_vectors: Sequence[dict[str, tuple[str, str | None]]],
     sampled_vectors: list[dict[str, tuple[str, str | None]]] | None,
     population_pairs: int | None,
 ) -> MatchModel:

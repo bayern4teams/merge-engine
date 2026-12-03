@@ -31,7 +31,7 @@ import math
 import re
 import time
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
@@ -375,14 +375,28 @@ def _resolve_core(
     # nothing left to weigh for ANY pair (multi-field degenerate fits keep
     # their RANKING over non-exact pairs — the p14 fixture fit is
     # multi-field, and the measured probe of rescoring ALL pairs under it
-    # broke two part1 guards, so they keep the narrow floor).
+    # broke two part1 guards, so they keep the narrow floor). ONE more
+    # exception: a single field that READS as a name (hint vocabulary, the
+    # same match the projection uses) stays on the narrow floor too — the
+    # weighted heuristic is IDF-blind and lifts common-token-only names
+    # into the review band, which the pinned pre-D1/D5 name contracts
+    # (test_c, live_repros xfail ordering) forbid; names stay under the
+    # IDF machinery's jurisdiction.
     single_field_fit = (
         match_model is not None
         and bool(match_model.fields)
         and set(match_model.fields) == {next(iter(match_model.fields))}
     )
+    name_role_field = (
+        match_model is not None
+        and bool(match_model.fields)
+        and any(
+            hint in str(next(iter(match_model.fields))).lower()
+            for hint in _CANONICAL_FIELD_HINTS["name"]
+        )
+    )
     if degenerate_fit and match_model is not None:
-        rule_path_replaces_bands = single_field_fit
+        rule_path_replaces_bands = single_field_fit and not name_role_field
         match_model_status = (
             "degenerate_fit_rule_path" if rule_path_replaces_bands else "degenerate_fit_rule_floor"
         )
@@ -1731,7 +1745,7 @@ def _fit_match_model(
     extra_unique_ids: set[str] | None = None,
     normalise: Any = _normalize,
     record_cache: RecordCache | None = None,
-) -> tuple[Any, list[dict[str, tuple[str, str | None]]] | None]:
+) -> tuple[Any, Sequence[dict[str, tuple[str, str | None]]] | None]:
     """Estimate the probabilistic match model for this entity type.
 
     Unsupervised: term frequencies come from all records, m/u probabilities

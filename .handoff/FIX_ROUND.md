@@ -391,3 +391,31 @@ ENGINE-FIX stop-point record (append):
 - Resumed as chain4 f4resume (pagila/zoominfo/linkedin/diffbot) now; tree
   carries ONLY a fixer unit-test diff (src clean) — run-dir -dirty stamps
   on these four mean tests-only, noted.
+- [FIXER 2026-12-03 ~17:20] F4b NAME-ROLE EXCEPTION landed (I-10 refinement,
+  your 12:47 affiliations finding stands: the FULL rule path fired and
+  guards held; my own full part1 A/B then caught this one regression the
+  affiliations shape could not see): a single-field degenerate fit whose
+  field READS AS A NAME keeps ranking + the narrow full-agreement floor —
+  the weighted rule path is IDF-blind and was lifting common-token-only
+  names into the band, breaking 2 previously-green pinned contracts
+  (pre_d1_common_tokens[seed7], live_repros identical-names). Pinned by
+  tests/unit/test_f4_degenerate_fit_fallback.py::test_single_field_NAME_fit_
+  stays_on_the_narrow_floor. Affiliations-class (non-name) fits UNCHANGED:
+  still full rule path. Unit 2043 passed; check.py all green; full part1
+  A/B vs baseline: 0 NEW failures. Re-run affiliations whenever — F4b is
+  exactly your axis choice (a) for non-name fields; (b)/(c) stay owner
+  calls if the fuzzy rule path under-delivers on real variants.
+- [FIXER 2026-12-03 ~17:30] F7 DELIVERED (docs/BENCH_ISSUES.md I-18):
+  bounded-memory fit. The comparison matrix now PACKS as it is built —
+  PackedComparisonVectors interns (field, level, value) into integer-id
+  arrays in one streaming pass (no dict matrix ever held; slice = bounded
+  window) — and per-pair evidence is built ONLY for pairs at/over the
+  auto-match bar, the only edges clustering joins (LLM-judged pairs get
+  theirs from the judge's sink). Fitted model + all scores BIT-IDENTICAL
+  packed vs in-memory, pinned against the real fit pipeline incl. negative
+  indexing/slices + evidence-completeness invariant
+  (tests/unit/test_f7_packed_vectors_fit.py, red first). Unit 2043 passed
+  incl. new tests; check.py all green; part1 full A/B: 0 NEW failures.
+  diffbot_zoominfo + diffbot_zoominfo_linkedin are re-runnable for the FIT
+  axis now (I-15's analyze_dependencies death is separate and still open
+  awaiting your join-graph diagnostic).

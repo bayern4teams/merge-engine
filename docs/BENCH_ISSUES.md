@@ -228,8 +228,7 @@ Root cause inside the fit NOT established (would need the m/u tables; one
 run's evidence). Cost: the entire suite's recall (0/16795) — an ER floor
 equal to zero for single-column within-origin data.
 
-**FIXED pending re-bench (F4 + F4b, band-degenerate-fit rule floor —
-single-field degenerate fits take the FULL rule path).** Root cause
+**FIXED pending re-bench (F4 + F4b + name-role exception — single-field NON-name degenerate fits take the FULL rule path; a single-field fit whose field reads as a NAME keeps ranking + the narrow floor, because the weighted rule path is IDF-blind and the pinned pre-D1/D5 contracts forbid lifting common-token-only names into the band).** Root cause
 now ESTABLISHED, from the persisted `er_match_models` of this very run
 (checkpoints.db): the fit is NOT signal-less — m/u = 0.0421/0.0001 on
 exact (+8.3 bits, ranks correctly) — but the sampled-u pin sets
