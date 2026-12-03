@@ -3200,13 +3200,25 @@ def _code_tokens(value: Any) -> frozenset[str]:
 def _conflicting_codes(
     rec1: dict[str, Any], rec2: dict[str, Any], record_cache: RecordCache | None = None
 ) -> bool:
-    """PRE-D2: both names carry a code and neither code appears in the other name.
+    """PRE-D2: both names carry codes and the two code sets are disjoint.
 
-    "Mount - 20AB" vs "Mount - 20AC" are two products; the rest of the name
+    The reading is ALL-codes-disjoint (owner decision, memo §D-A opt1, after
+    the Stage-4 measured arms): conflict fires only when EACH side fails to
+    see ALL of its own codes in the other's name — the strictest reading of
+    PRE-D2's own sentence. The earlier ANY-code test let one shared FAMILY
+    token mask a differing MODEL code: such a pair escaped the conflict cap
+    and could score at the top band — the over-merge direction the mission
+    scores worst. Measured arm in `.handoff/STAGE4.i5-options.json`:
+    over-merge falls by roughly a third on the consumer-goods suite at a
+    recall cost under a tenth of a point; the publication-style suites are
+    bit-identical and the marketplace suite immaterial.
+
+    "Widget - XAB" vs "Widget - XAC" are two products; the rest of the name
     and the description agree, so nothing else in the vector can tell them
     apart. Codes are compared against the other name with separators removed,
-    so "PS-LX350H" still finds "pslx350h". A name with no code conflicts with
-    nothing.
+    so a hyphenated code still finds its joined spelling. A name with no code
+    conflicts with nothing, and a true duplicate — every code of each side
+    appearing in the other — never conflicts either.
     ponytail: ceiling -- a variant whose code sits only in another field, or
     a code written differently on each side, is not caught / is sent to
     review. Upgrade path: an identifier-token comparison level in the model.
@@ -3220,7 +3232,7 @@ def _conflicting_codes(
     if not c1 or not c2:
         return False
     q1, q2 = ("".join(_WORD_RE.findall(n.lower())) for n in (n1, n2))
-    return not any(c in q2 for c in c1) and not any(c in q1 for c in c2)
+    return not all(c in q2 for c in c1) and not all(c in q1 for c in c2)
 
 
 def _cross_name_similarity(

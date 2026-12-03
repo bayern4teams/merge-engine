@@ -84,6 +84,15 @@ Repro: `python -c "from src.mcp_server.tools.resolve_entities import
 _conflicting_codes as f; print(f({'name': 'x 120GB - MB562LL/A'},
 {'name': 'x 120GB - MB565LL/A'}))"`  # prints False, wants True
 
+**Status: FIXED (F5, owner decision §D-A opt1 — all-codes-disjoint).**
+`_conflicting_codes` now fires unless EACH side sees ALL of its own codes
+in the other's name; the family-masked shape above prints True and the
+conflict cap holds the pair out of the auto band. Acceptance:
+`tests/unit/test_i5_all_codes_disjoint.py` (masked model codes conflict;
+identical/subset code sets never do; year-only names never fire). Measured
+arm being re-run by the bench agent against `.handoff/STAGE4.i5-options.json`
+(abt_buy over-merge, dblp bit-identity, amazon) — deltas in the ledger.
+
 ## I-4  (pre-existing, HEAD) numeric-literal gates red at HEAD
 
 test_p14_acceptance::test_6c fails at HEAD (introduced by 2f90c83:
