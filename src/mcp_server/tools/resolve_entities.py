@@ -356,25 +356,50 @@ def _resolve_core(
     )
     # F4 (I-10): a fit whose CEILING sits under the run's own auto-exclude
     # bar cannot produce a single band candidate — every pair is excluded by
-    # construction, an ER floor of zero (measured: the affiliations fit
-    # ranks correctly — its m/u carry real bits — but the sampled prior of
-    # 2.4e-4 plus one field's +8 bits top out at 0.07 vs the 0.70 bar).
-    # The model's RANKING stays authoritative (P14's DF-ordering contract
-    # rides on it); what a band-dead fit loses is the last say over FULL
-    # AGREEMENT pairs: those are scored by the weighted rule path instead
-    # of excluded with everything else. LOUD: warning here, status in the
-    # result, listed in the matches-gate payload.
+    # construction, an ER floor of zero (measured in the failing run's own
+    # persisted model: a pinned prior plus a single field's real bits still
+    # top out far below the bar). Two shapes, split by what the fit still
+    # means: a SINGLE-field dead fit has nothing left to weigh for any pair
+    # and the FULL weighted rule path scores every below-bar pair (owner fix
+    # shape — "fall back to the declared rule/weighted path"; bench-proved
+    # the narrow floor rescued only exact strings: not enough for the
+    # affiliations truth); a MULTI-field dead fit keeps its RANKING for
+    # non-exact pairs (P14's DF-ordering contract rides on it — a measured
+    # probe of rescoring all pairs broke two part1 guards), so there the
+    # rule path stays a FLOOR over full-agreement pairs only. LOUD either
+    # way: warning here, distinct status in the result, listed in the
+    # matches-gate payload.
     match_model_status = "fitted" if match_model is not None else "heuristic_only"
     degenerate_fit = match_model is not None and _fit_cannot_reach_bands(match_model, auto_exclude)
+    # The I-10 shape names itself: ONE fitted field whose bands are dead has
+    # nothing left to weigh for ANY pair (multi-field degenerate fits keep
+    # their RANKING over non-exact pairs — the p14 fixture fit is
+    # multi-field, and the measured probe of rescoring ALL pairs under it
+    # broke two part1 guards, so they keep the narrow floor).
+    single_field_fit = (
+        match_model is not None
+        and bool(match_model.fields)
+        and set(match_model.fields) == {next(iter(match_model.fields))}
+    )
     if degenerate_fit and match_model is not None:
+        rule_path_replaces_bands = single_field_fit
+        match_model_status = (
+            "degenerate_fit_rule_path" if rule_path_replaces_bands else "degenerate_fit_rule_floor"
+        )
         logger.warning(
             "Fitted match model is band-degenerate: even EXACT agreement on all "
             "of its %s field(s) scores under this run's auto-exclude bar, so no "
-            "pair could ever leave exclusion — the model's ranking is kept, but "
-            "fully-agreeing pairs are scored by the weighted rule path instead.",
+            "pair could ever leave exclusion — %s",
             str(len(match_model.fields)),
+            "every below-bar pair is scored by the weighted rule path instead "
+            "(the full rule/weighted fallback; the model is kept for ranking "
+            "and evidence)."
+            if rule_path_replaces_bands
+            else "the model's ranking is kept, but fully-agreeing pairs are "
+            "scored by the weighted rule path instead.",
         )
-        match_model_status = "degenerate_fit_rule_floor"
+    else:
+        rule_path_replaces_bands = False
     t_scoring_start = time.monotonic()
 
     scored_pairs: list[tuple[str, str, float]] = []
@@ -405,28 +430,30 @@ def _resolve_core(
         if (
             degenerate_fit
             and conf < auto_exclude
-            and precomputed_vector is not None
-            and _full_agreement_vector(precomputed_vector)
-        ):
-            # F4 rule floor: nothing left to weigh, only identity to state —
-            # the weighted heuristic (the same scorer a failed fit falls to,
-            # conflict guards included) gets this pair instead of the model
-            # that cannot lift anything over the exclusion line.
-            conf = max(
-                conf,
-                _score_pair(
-                    rec1,
-                    rec2,
-                    None,
-                    unique_ids,
-                    deterministic_fields,
-                    normalise,
-                    record_cache,
-                    precomputed_vector,
-                    relationship_index,
-                    corpus,
-                ),
+            and (
+                rule_path_replaces_bands
+                or (precomputed_vector is not None and _full_agreement_vector(precomputed_vector))
             )
+        ):
+            # F4 rule floor/path: the weighted heuristic (the same scorer a
+            # failed fit falls to, conflict guards included). Under a
+            # single-field degenerate fit the rule path REPLACES the dead
+            # bands outright (owner fix shape: "fall back to the declared
+            # rule/weighted path"); under a multi-field degenerate fit it
+            # is only a floor for full-agreement pairs.
+            rule_conf = _score_pair(
+                rec1,
+                rec2,
+                None,
+                unique_ids,
+                deterministic_fields,
+                normalise,
+                record_cache,
+                precomputed_vector,
+                relationship_index,
+                corpus,
+            )
+            conf = rule_conf if rule_path_replaces_bands else max(conf, rule_conf)
         conf = _three_way(
             conf,
             rec1,

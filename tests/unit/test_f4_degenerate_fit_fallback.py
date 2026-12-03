@@ -10,17 +10,22 @@ of the 30,593 candidates is excluded by construction, recall floor 0
 (0/16795 truth), while the guard rails "pass" by merging nothing.
 
 Pinned contract (the model's RANKING stays — the P14 DF-ordering contract
-rides on it, and the p14 fixture fit is band-degenerate too, so the guard
-may not discard the fit nor rescore non-exact pairs):
+rides on it):
   * `_fit_cannot_reach_bands(model, bar)` compares the model's OWN ceiling
     (probability of EXACT agreement on every fitted field) against the
     run's resolved auto-exclude bar — no new constant;
-  * when degenerate, pairs whose comparison vector is FULL agreement
-    (EXACT wherever evidence is carried, at least one exact) are scored
-    max(model, weighted-heuristic) — the rule path the engine already
-    trusts for a failed fit, conflict guards included;
-  * every other pair keeps the model's score untouched; the fit itself is
-    kept for ranking and evidence (model_fitted stays True);
+  * SINGLE-FIELD degenerate fit (the I-10 affiliations shape; owner fix
+    shape names it: "e.g. single field"): EVERY pair below the bar is
+    scored max(model, weighted-heuristic) — the full rule path, because a
+    one-field fit that cannot reach its bands has nothing left to weigh at
+    all. Measured acceptance of the narrow floor (bench, 2026-12-03):
+    full-agreement-only rescued 15 of 16795 truth pairs — 3 are exact
+    strings; recall must come from the fuzzy pairs the rule path ranks;
+  * MULTI-field degenerate fit keeps the narrow floor (full-agreement
+    pairs only — the p14 fixture fit is band-degenerate and multi-field,
+    its DF-ordering contract must see untouched model scores);
+  * the fit itself is kept for ranking and evidence (model_fitted stays
+    True) in both shapes;
   * loud everywhere: WARNING at fit time, match_model_status in the
     result + resolution_stats, and every non-"fitted" entity listed as
     `scoring_fallbacks` in the matches-gate payload.
@@ -86,7 +91,7 @@ class TestBandDegenerateFit:
         forced_fit(_dead_bands_model)
         with caplog.at_level(logging.WARNING, logger="merge-engine.tools.resolve_entities"):
             res = re_._resolve_core("org", recs, None, None, None)
-        assert res["match_model_status"] == "degenerate_fit_rule_floor"
+        assert res["match_model_status"] == "degenerate_fit_rule_path"
         # The fit stays authoritative for ranking and evidence.
         assert res["model_fitted"] is True
         assert res["match_model_params"] is not None
@@ -99,15 +104,60 @@ class TestBandDegenerateFit:
         merged = [s for _a, _b, s in res["scored_pairs"] if s >= 0.95]
         assert len(merged) == len(recs) // 3
 
-    def test_only_full_agreement_pairs_ever_leave_exclusion(self, forced_fit):
-        recs = _affiliations_like()
+    def test_single_field_degenerate_fit_ranks_the_fuzzy_pairs_too(self, forced_fit):
+        # F4b (bench-measured acceptance of the narrow floor: 15 of 16795).
+        # The I-10 class is ONE field: a band-degenerate single-field fit
+        # scores EVERY below-bar pair by the weighted rule path, so fuzzy
+        # (non-exact) truth pairs reach the review band instead of being
+        # excluded with everything else.
+        base = fx._rec("aff", "0", affil1="Department of Molecular Biology")
+        near_rec = fx._rec("aff", "near", affil1="Department of Molekular Biology")
+        recs = _affiliations_like() + [near_rec]
+        recs[0] = base
         forced_fit(_dead_bands_model)
         res = re_._resolve_core("org", recs, None, None, None)
-        # Nothing but the rule-floored exact duplicates climbs over the
-        # exclusion line: every other pair keeps the model's (sub-bar)
-        # number — the model's ranking is untouched.
-        over_bar = [s for _a, _b, s in res["scored_pairs"] if s >= 0.7]
-        assert len(over_bar) == len(recs) // 3
+        want = {re_._record_id(base), re_._record_id(near_rec)}
+        pairs = res["scored_pairs"] + [(a, b, s) for a, b, _r1, _r2, s in res["borderline"]]
+        near = [s for a, b, s in pairs if want == {a, b}]
+        assert near and max(near) >= 0.7  # RED pre-F4b: excluded, max < 0.7
+
+    def test_multi_field_degenerate_fit_keeps_the_narrow_floor(self, forced_fit):
+        # P14 separation: a MULTI-field band-degenerate fit keeps the model's
+        # scores for everything but full agreement — the narrow floor only.
+        def dead2() -> MatchModel:
+            fields = {}
+            for name in ("affil1", "affil2"):
+                m = {lvl: 0.0 for lvl in fs._LEVELS}
+                u = {lvl: 0.0 for lvl in fs._LEVELS}
+                m[fs.LEVEL_EXACT] = 0.00021
+                m[fs.LEVEL_DISAGREE] = 0.99979
+                u[fs.LEVEL_EXACT] = 0.00005
+                u[fs.LEVEL_DISAGREE] = 0.99995
+                fields[name] = FieldModel(name=name, m=m, u=u)
+            return MatchModel(fields, 1e-6)
+
+        recs = [
+            fx._rec("aff", "a", affil1="Alpha", affil2="One"),
+            fx._rec("aff", "b", affil1="Alpha", affil2="One"),  # full agreement dup
+            fx._rec("aff", "c", affil1="Alpha", affil2="Two"),  # near: one field differs
+            fx._rec("aff", "d", affil1="Zeta", affil2="Nine"),  # unrelated
+        ]
+        # The fit needs enough candidate pairs to be estimated at all —
+        # pad with distinct duplicate pairs (blocks stay tight; the pad
+        # pairs carry the same DISAGREE-level signal, never a rescue).
+        for i in range(120):
+            recs.append(fx._rec("aff", f"pad{i}", affil1=f"Fill{i}", affil2=f"Fill{i}"))
+            recs.append(fx._rec("aff", f"padq{i}", affil1=f"Fill{i}", affil2=f"Fill{i}"))
+        forced_fit(dead2)
+        res = re_._resolve_core("org", recs, None, None, None)
+        assert res["match_model_status"] == "degenerate_fit_rule_floor"
+        scored = res["scored_pairs"] + [(a, b, s) for a, b, _r1, _r2, s in res["borderline"]]
+        dup_want = {re_._record_id(recs[0]), re_._record_id(recs[1])}
+        near_want = {re_._record_id(recs[0]), re_._record_id(recs[2])}
+        dup = [s for a, b, s in scored if dup_want == {a, b}]
+        near = [s for a, b, s in scored if near_want == {a, b}]
+        assert dup and dup[0] >= 0.95  # narrow floor still rescues full agreement
+        assert near and near[0] < 0.7  # model score untouched for the near pair
 
     def test_ceiling_clearing_fit_is_business_as_usual(self, forced_fit, caplog):
         recs = _affiliations_like()
