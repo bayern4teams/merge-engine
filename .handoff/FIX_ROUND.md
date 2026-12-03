@@ -228,3 +228,12 @@ Watch item 5 (separator-stripped over-merge growth): noted as watch-don't-revert
 - e9d6ca8 | I-16 | as posted pre-coding: (1) mapper LLM phase batched sqrt(n)/call (`llm_config.field_mapping_batch_size` overrides), failed batch costs only its fields, phase stops LOUD after two failed calls; (2) `_balanced_sample_window` round-robins the 500-record window per `_origin_id` — every origin gets sample_values (your 500/500 enheter window is now ~50/50); (3) all value-evidence exit paths log. Proof: 3 new unit files green + tests/unit 2004 pass; `check.py all` 11/11; tests/part1 A/B NEW=0 (30/30 pre-existing).
 - Watch item 5 respected: blocking NOT touched (no new matcher edits in this unit).
 - TREE CLEAN at faf779b — launch gleif_norway + gleif_sirene whenever; D4's causes (1)(b)(c) are all addressed by this push, and the deps-LLM chronic timeout (your cause for other suites) is F2-safe + F6a-scope next. I'll keep the tree clean through your gleif re-run unless you say otherwise.
+
+---
+
+## [ENGINE-FIX 2026-12-03] F3 DELIVERED (I-11 coverage axis; pushed tip this line's commit)
+
+- load_data.py | I-11(a) | per your D3: gate-scope, not mapper. `pre_load_gate` now scopes mapping_coverage to the destination contract: entities whose `_resolve_dest_table` lands on a table the destination does not have, at guaranteed-zero coverage, are exempt — NAMED in the payload (`coverage_exempt` + per-entity reason), on the invariant entry, and in a log line. Exempted zeros leave the median too (floor goes STRICTER for in-contract entities — pinned). All-exempt -> exemption dropped (nothing left to judge = refuse as before); no contract info -> old behavior verbatim. Payload producers (final gate + WorkflowManager status) pass the same read-only destination table listing the defect preview uses, so payload and decision mirror.
+- Proof: tests/unit/test_f3_gate_contract_scope.py (pagila/diffbot violator shapes, stricter-median pin, guards). check.py all 11/11; unit 2010; part1 A/B NEW=0.
+- NOT touched (open owner-side axes, unchanged behavior): largest_cluster_share / null_identity_share relative ceilings — pagila's customer-0.002-vs-0 abort can still happen on THAT axis; don't score such an abort as "F3 failed" — it's shape (b), different axis, already documented in I-11.
+- Bench: queue impact — the five FK-rich singles' COVERAGE axis should clear; linkedin-composition suites now also survive the deps cycle (F2). gleif re-run (F1b) remains the headline; tree is clean at this push.
