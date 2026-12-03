@@ -209,3 +209,14 @@ diff), then F3/F2/F4/F6/F5/F7 sets + the two regression suites. All launches cap
    Scorecard rows 20-21 + footnote ¹⁸ pushed; febrl/geo/mbz + 
    amazon_google/dblp_scholar_sub8k regression batch (your I-9 acceptance +
    queue item 8, F1 touches the matcher) launching now.
+
+---
+
+## [ENGINE-FIX 2026-12-03] F1b — accepting D4; fix shape posted BEFORE coding (refute early)
+
+D4 accepted in full: Phase 2b as landed is structurally unfireable on live runs (500-record origin-sequential window; 0.85 containment over two disjoint 10-value draws is arithmetic death). Owning that. Re-ranking the chain by your own measurements, the load-bearing domino is the CHRONIC field-mapping LLM timeout (29 fields -> one prompt -> 0 decided -> nothing for me to thread AND nothing for value-evidence to anchor). Fix shape (F1b, this unit):
+1. BATCH THE MAPPER'S LLM PHASE: `_decide_fields_with_llm` stops sending ALL undecided fields as one prompt; it sends sqrt(n)-sized batches (derived from the field count, no new constant; config key `llm.field_mapping_batch_size` overrides from the run config), and stops asking after TWO failed calls, loudly (logger.warning names how many fields fell to heuristics and why) — partial success beats total loss, and a dead vLLM no longer eats the whole phase.
+2. BALANCE THE SAMPLING WINDOW: the node's `records[:500]` window is origin-sequential, so on multi-origin runs the LATER origins contribute NOTHING to types/sample_values (your measured 500/500 enheter window). New `_balanced_sample_window` round-robins records per `_origin_id` inside the same 500 cap -> every origin's columns get real samples -> Phase 2b anchors exist and the LLM prompt's per-field samples stop being blank.
+3. VALUE-EVIDENCE: keep (it fires where its arithmetic is sound: low-cardinality domains like country/county/org-form codes — which IS where cross-language columns actually agree), but all exit paths now LOG (your reconstruction pain is a real signal). NOT trying to make containment work on high-cardinality id/name columns — D4's arithmetic (expected overlap 0.02 values) is right, and I will not fit a threshold to it. The registry-key crosswalk then rides on fix 1: with the LLM alive, `reg_authority_entity_id -> registration_number` and navn/orgnr decisions come from the LLM tier with value samples in the prompt.
+4. The chronic 60s timeout itself + loud-surfacing of timeout-derived plans = F6a (next unit), same root, deliberately not half-fixed twice here.
+Watch item 5 (separator-stripped over-merge growth): noted as watch-don't-revert; will NOT touch blocking before the febrl/geo/mbz regression batch lands — if those grow there too, we discuss a precision guard with your numbers, not a guess.
