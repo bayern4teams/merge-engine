@@ -370,6 +370,16 @@ on THAT axis after this fix. Acceptance for F3: on re-bench, NO suite names
 an out-of-contract table among `mapping_coverage` violators again; the
 exempt set is named in the gate payload.
 
+## I-18  a large fit OOMs the box: comparison matrix AND evidence map scale per candidate pair
+
+**SEVERITY**: major (run-killer at scale)
+**STATUS**: FIXED (F7 — the fit matrix packs into interned integer-id arrays (`PackedComparisonVectors`: streaming interning, one vector materialized at a time, slice = bounded window) and per-pair evidence is built only for pairs at/over the auto-match bar — the only edges clustering can join. Fitted params and every score are BIT-IDENTICAL to the in-memory path.)
+**WHERE**: `src/mcp_server/tools/resolve_entities.py` `_fit_match_model` + the scoring loop's evidence gate; `src/mcp_server/tools/fellegi_sunter.py` `PackedComparisonVectors`
+**EVIDENCE**: diffbot_zoominfo's 733k-candidate-pair fit OOMed the bench box's 10 G cgroup (bench ledger + scorecard record) — memory scaled with PAIRS, not with distinct values. `tests/unit/test_f7_packed_vectors_fit.py` pins: the matrix is built from a one-shot generator and never held as dicts; the packed store reproduces every vector byte-identically; the REAL fit pipeline produces a BIT-identical model and identical scores (2000 probes incl. the last pair) packed vs in-memory; negative indexing, slices; and the evidence-completeness invariant (evidence keys == pairs at/over the bar — nothing reachable disappears).
+**ROOT CAUSE**: the implementation materialized the whole candidate-pair matrix as Python dicts for the EM passes + positional scoring reuse, and separately kept a per-pair evidence dict for every scored pair, including hundreds of thousands of sub-bar pairs no downstream consumer can join (clustering joins only at/over auto-match; LLM-judged pairs get evidence from the judge's own sink).
+**FIX PLAN**: delivered F7. No new thresholds; scoring path untouched; `estimate_model` only ever len()/iterates/zips, so the sequence facade is invisible to it.
+**BLOCKED?**: no.
+
 ## I-15  analyze_dependencies aborts a 3-source company graph (diffbot_linkedin)
 
 diffbot_linkedin s2dl (`20261129-0829_7ef092c_s2dl_full_DRAFT`, FAILED

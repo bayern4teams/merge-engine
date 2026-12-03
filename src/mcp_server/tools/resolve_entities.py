@@ -498,7 +498,13 @@ def _resolve_core(
             borderline.append((id1, id2, rec1, rec2, conf))
         else:
             scored_pairs.append((id1, id2, conf))
-            if match_model is not None and precomputed_vector is not None:
+            # F7 memory: evidence is built only for pairs at/over the auto-
+            # match bar — the only edges _build_clusters ever joins, and so
+            # the only keys _evidence_for_members can look up (LLM-judged
+            # pairs get their evidence from the judge's own sink). At the
+            # OOMing scale this map was hundreds of thousands of dicts that
+            # nothing downstream could reach.
+            if match_model is not None and precomputed_vector is not None and conf >= auto_match:
                 matched, mismatched = _pair_field_evidence(
                     rec1, rec2, precomputed_vector, match_model, record_cache
                 )
@@ -1781,6 +1787,7 @@ def _fit_match_model(
     try:
         from src.mcp_server.tools.fellegi_sunter import (
             SAMPLE_PAIRS,
+            PackedComparisonVectors,
             build_term_frequencies,
             build_token_document_frequencies,
             estimate_model,
@@ -1792,10 +1799,17 @@ def _fit_match_model(
         token_df = build_token_document_frequencies(
             [_cached_projection(r, record_cache)[0] for r in records]
         )
-        vectors = [
+        # F7: the matrix is PACKED as it is built (one transient dict per
+        # pair at a time) — at 733k candidate pairs the plain list of dicts
+        # OOMed the bench box's 10 G cgroup. The packed store iterates and
+        # indexes like the list and reproduces every vector byte-identically
+        # (tests/unit/test_f7_packed_vectors_fit.py pins bit-for-bit
+        # equality of fitted params and scores), so EM and the scoring
+        # loop's positional reuse see exactly what they saw before.
+        vectors = PackedComparisonVectors(
             _build_comparison_vector(rec1, rec2, normalise, record_cache, token_df)
             for _id1, _id2, rec1, rec2 in candidate_pairs
-        ]
+        )
         # P13: u from random pairs of the UNBLOCKED cross product (the blocked
         # candidates are look-alikes, so EM's u there is far too high). Sorted
         # by record id so the sample does not depend on extraction order; the
