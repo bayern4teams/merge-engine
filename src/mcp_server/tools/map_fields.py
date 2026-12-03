@@ -119,10 +119,26 @@ async def map_fields_impl(
     # makes every `score > best_score` (strict greater-than) comparison
     # below prefer the primary table on a tie, without any extra
     # tie-breaking logic — the first candidate seen at the top score wins.
+    #
+    # F1 (2026-12-02): the primary table's OWN primary key joins the
+    # reserved set however it is named. `_RESERVED_DEST_COLUMNS` only
+    # recognizes the literal "id"; a contract naming the cluster-id column
+    # `entity_id` (gleif/pagila/diffbot-style DDL) let the substring
+    # heuristic score `reg_authority_entity_id` -> `entity_id` at 0.8 ("
+    # entity_id" is a substring) and a real run landed the crosswalk-
+    # carrying registry key ON the destination's primary key (measured:
+    # registration_number NULL in all 7,848 gleif destination rows —
+    # .handoff/GLEIF.xw-diag.md item 4). The loader generates that column
+    # itself, so no source field may claim it — same rule as "id", read
+    # from the live schema instead of a name list.
+    _pk = destination_schema.get("primary_key")
+    _pk_names = (
+        {_pk} if isinstance(_pk, str) else set(_pk or []) if isinstance(_pk, list) else set()
+    )
     dest_candidates: dict[tuple[str, str], Any] = {}
     for col in destination_schema.get("columns", []):
         name = col.get("name")
-        if not name or name in _RESERVED_DEST_COLUMNS:
+        if not name or name in _RESERVED_DEST_COLUMNS or name in _pk_names:
             continue
         dest_candidates.setdefault((primary_table, name), col)
     for fam in family_schemas or []:
@@ -310,6 +326,33 @@ async def map_fields_impl(
             heuristic_matches += 1
     logger.debug("Phase 2 complete: %d confident heuristic matches", heuristic_matches)
 
+    # ── Phase 2b (F1): value evidence — alignment measured on values, not names ──
+    # The name tiers (and the English-hint vocabularies everywhere else) cannot
+    # cross a language boundary: measured on gleif_norway (s2gleifn,
+    # 20261201-1229), the field-mapping LLM timed out twice (llm_decided=0),
+    # every Norwegian column fell to the name tiers, and all died "No matching
+    # destination column found" — which is what starves the cross-origin
+    # comparison projection (.handoff/GLEIF.xw-diag.md: 100% empty cross
+    # intersections, xw recall 0/5052). The values already state the alignment:
+    # `navn` carries the SAME company-name strings as the exact-mapped
+    # `legal_name`. A field whose sampled values agree (case-insensitively, and
+    # up to identifier separator formatting — "810 392 312" == "810392312")
+    # with an already-mapped field's values lands on that field's destination
+    # column (coalesced — load_data._transform_records prefers the non-null
+    # source per record). Evidence bar reuses _HEURISTIC_ACCEPT: no new
+    # constants; the anchor set is the fields already decided above, so a wrong
+    # anchor can propagate but an undecided field can never bootstrap itself.
+    value_evidence_mapped = _apply_value_evidence_phase(
+        remaining_fields, field_mapping, unified_schema, dest_candidates
+    )
+    if value_evidence_mapped:
+        logger.info(
+            "Phase 2b (value evidence): %d field(s) mapped for entity '%s' by "
+            "sample-value agreement (no name match, LLM not consulted)",
+            value_evidence_mapped,
+            entity_type,
+        )
+
     # ── Phase 3: LLM decision for everything the heuristic couldn't place ──
     undecided = [f for f in remaining_fields if f not in field_mapping]
     llm_enabled = bool(llm_config) and llm_config.get("field_mapping_enabled", True)
@@ -484,6 +527,131 @@ def _dimension_label(
             ):
                 return key
     return None
+
+
+def _value_samples(info: dict[str, Any]) -> list[str]:
+    """Distinct non-empty sample values of a unified-schema field, as
+    casefolded strings (deduplicated, order-stable)."""
+    values = info.get("sample_values") or []
+    if not values:
+        sv = info.get("sample_value")
+        values = [sv] if sv is not None else []
+    out: list[str] = []
+    seen: set[str] = set()
+    for v in values:
+        if v is None:
+            continue
+        s = str(v).strip().casefold()
+        if s and s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
+
+
+def _sample_values_agree(a: str, b: str) -> bool:
+    """Do two sampled values name the same thing (F1 Phase 2b agreement).
+
+    Casefolded equality, plus the identifier class: a letter-free atomic
+    value agrees with its separator-stripped form ("810 392 312" ==
+    "810392312" — measured agreement on 5052/5052 of the gleif truth cross
+    pairs). Deliberately the SAME gate as ``_same_value_ignoring_separators``
+    in resolve_entities (imported, one concept, one place): free text keeps
+    today's fuzzy comparison everywhere else; exact agreement is all this
+    phase needs to declare two fields value-equivalent.
+    """
+    if a == b:
+        return True
+    from src.mcp_server.tools.resolve_entities import _same_value_ignoring_separators
+
+    return _same_value_ignoring_separators(a, b)
+
+
+def _apply_value_evidence_phase(
+    remaining_fields: list[str],
+    field_mapping: dict[str, dict[str, Any]],
+    unified_schema: dict[str, Any],
+    dest_candidates: dict[tuple[str, str], Any],
+) -> int:
+    """Map undecided fields onto the destination column of the already-mapped
+    field whose sampled values they agree with (Phase 2b, F1). Returns the
+    number mapped.
+
+    Anchors are only the fields decided by Phases 0-2 (the snapshot taken
+    before this loop — accepted additions never anchor further additions, so
+    one wrong anchor cannot chain). Agreement = containment: the fraction of
+    the undecided field's distinct samples that match some sample of the
+    anchor, accepted at ``_HEURISTIC_ACCEPT``. Containment (not symmetric
+    Jaccard) is deliberate: an origin carrying a richer value set than the
+    anchor is still the same attribute; a field carrying only a subset
+    ("NO") of a genuinely different attribute cannot reach the bar unless
+    its WHOLE value set is that attribute's — in which case the samples
+    give no evidence against the mapping. The anchor's destination column
+    is usually ``taken`` — that is the point: multiple sources per
+    destination column is what ``is_coalesced`` + the loader already
+    support. The type-compatibility guard runs before every accept, the
+    same as every other tier.
+    """
+    anchors: list[tuple[str, tuple[str, str], list[str]]] = []
+    for anchor_field, entry in field_mapping.items():
+        table, column = entry.get("dest_table"), entry.get("dest_column")
+        if not table or not column:
+            continue
+        key = (str(table), str(column))
+        if key not in dest_candidates:
+            continue
+        samples = _value_samples(unified_schema.get(anchor_field, {}))
+        if len(samples) >= 2:
+            anchors.append((anchor_field, key, samples))
+    if not anchors:
+        return 0
+
+    mapped = 0
+    for field in remaining_fields:
+        if field in field_mapping:
+            continue
+        samples = _value_samples(unified_schema.get(field, {}))
+        if not samples:
+            continue
+        overlaps = []
+        for _anchor_field, key, anchor_samples in anchors:
+            hits = sum(
+                1 for s in samples if any(_sample_values_agree(s, a) for a in anchor_samples)
+            )
+            overlaps.append((hits / len(samples), key))
+        best_overlap = max((o for o, _k in overlaps), default=0.0)
+        if best_overlap < _HEURISTIC_ACCEPT:
+            continue
+        # The evidence must be UNIQUE: agreement with the best anchor is only
+        # evidence when no anchor pointing at a DIFFERENT destination column
+        # agrees equally well. Value-identical anchors on different columns
+        # (synthetic corpora hand every field the same samples — pinned by
+        # the P1 planted-negative fixture) carry no information about WHICH
+        # column is right, so this phase abstains and the name tiers + gate
+        # decide as before. Ties onto the same column are fine (coalesce).
+        winners = {key for overlap, key in overlaps if overlap == best_overlap}
+        if len(winners) != 1:
+            continue
+        best_key = winners.pop()
+        incompatible, reason = _incompatible_with_column(
+            field, dest_candidates.get(best_key), unified_schema
+        )
+        if incompatible:
+            logger.debug(
+                "Phase 2b: value evidence for '%s' -> %s.%s refused: %s",
+                field,
+                best_key[0],
+                best_key[1],
+                reason,
+            )
+            continue
+        field_mapping[field] = {
+            "dest_column": best_key[1],
+            "dest_table": best_key[0],
+            "confidence": best_overlap,
+            "mapped_by": "value_evidence",
+        }
+        mapped += 1
+    return mapped
 
 
 async def _run_valentine_phase0(
