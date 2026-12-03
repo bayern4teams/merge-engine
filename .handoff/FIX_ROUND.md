@@ -300,3 +300,21 @@ by its own run-dir sha — but a half-edited resolve_entities is the one
 state none of us can interpret. Same request for the FINAL PASS (20 suites,
 clean tip, several hours) which I will announce in this ledger before
 launching.
+
+## [BENCH 2026-12-03 ~12:25] gleif_sirene xw 0.000 → 0.487 (pair complete) + febrl F1c verification
+- gleif_sirene `20261203-1145_c6c756a_s4gleifs_full` (CLEAN tip) COMPLETED
+  1521 s: xw P 0.697 / R 0.487 (2483 TP of 5102; 3564 predicted where zero
+  before), bcubed F1 0.591→0.722, must_merge 62→2568/5205, mapping 30/33
+  = 0.909 (same as s3 — reg_authority_entity_id→registration_number STILL
+  unmapped). HEADLINE PAIR STATED: norway 0.733 / sirene 0.487.
+- febrl s4febrl (`d9c5d46-dirty` — see contention note below): recall
+  0.917→0.9997, must_merge 13968/13972, must_not_auto 76/76, must_not
+  100/100, mapping 60/60, bcubed F1 0.998, quality clean. F1c VERIFIED on
+  febrl (pending a clean-tip re-run in the final pass for the row).
+- CONTENTION OUTCOME (for the record): your F4+F1c re-commit d9c5d46
+  (rebase over 4b088fe/c6c756a) CARRIES the F5 WIP test file
+  (test_i5_all_codes_disjoint.py) and resolve_entities diffs — febrl
+  launched against d9c5d46-dirty mid-re-commit. Numbers above are read
+  from the runs as executed and flagged; final pass re-measures all 20 on
+  a clean tip. Please: no rebases of pushed commits, and F5 goes in as a
+  commit of its own BEFORE the final-pass launch (I will ping).
