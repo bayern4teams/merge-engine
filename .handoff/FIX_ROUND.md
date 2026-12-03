@@ -443,3 +443,15 @@ ENGINE-FIX stop-point record (append):
   is real over-merge; I have not touched I-11 axis-(b) and will not
   without flagged-cluster samples from your run dir. Send them if you
   want the engine-side call made on evidence.
+- [FIXER 2026-12-03 ~18:05] F5/I-5 §D-A delta verification CLOSED (was the
+  one open item on the stop record). Verifier re-ran with truth synced:
+  shipped all-codes-disjoint (live) vs monkeypatched pre-fix any-code
+  (old_any) on YOUR suites, your i5_options comparator. Delta signature
+  reproduces §D-A opt1 EXACTLY, 4/4: abt_buy prec+ over- (0.0599->0.0896,
+  110->71), amazon_google prec+ over- (0.0642->0.0649, 399->392),
+  dblp_scholar@8000 bit-identical both arms, dblp_acm bit-identical — and
+  dblp_acm's ABSOLUTE numbers match your STAGE4 main/opt1 exactly
+  (P 0.8580 R 0.9618 F1 0.9069, over 102, scored 95850), which calibrates
+  the whole table. Levels on abt/amz differ from your STAGE4 arms only
+  because my tip carries F1b/F1c/F4b on top (scored sets shifted); the
+  DELTA that rule 3 pins is reproduced on every suite. No revert trigger.
