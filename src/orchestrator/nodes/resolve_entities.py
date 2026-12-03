@@ -320,6 +320,38 @@ async def resolve_entities(state: dict[str, Any]) -> dict[str, Any]:
 
     connector, matching_config = _matching_connector_and_config(state)
 
+    # F1 (2026-12-02): the mapper's decisions must reach scoring, or every
+    # cross-language alignment it learned dies before comparison (measured:
+    # gleif_norway predicted 0/5052 cross-source pairs — `navn` and
+    # `legal_name` carried the same name into disjoint projection keys).
+    # Restricted to the entity's OWN destination table: family-table
+    # mappings (finance.amount …) belong to other entities' rows, and
+    # projecting them into this entity's comparison space would align
+    # values that are not the same thing.
+
+    def _comparison_field_mapping(entity_type: str) -> dict[str, str]:
+        fm = (state.get("field_mappings") or {}).get(entity_type) or {}
+        destination = state.get("destination")
+        if isinstance(destination, dict):
+            dest_tables = destination.get("tables", {}) or {}
+        else:
+            dest_tables = getattr(destination, "tables", {}) or {}
+        own_tables = {entity_type.lower()}
+        mapped = dest_tables.get(entity_type)
+        if mapped:
+            own_tables.add(str(mapped).lower())
+        out: dict[str, str] = {}
+        for src, info in fm.items():
+            if isinstance(info, dict):
+                column = info.get("dest_column")
+                table = info.get("dest_table") or entity_type
+            else:
+                # A pinned mapping may hold the plain column-name form.
+                column, table = str(info), entity_type
+            if column and str(table).lower() in own_tables:
+                out[str(src)] = str(column)
+        return out
+
     # B.5.1: only worth building when "company" is actually being
     # resolved this run -- the relational-agreement signal is scoped to
     # junctions between company keys (P7), not every entity type.
@@ -350,6 +382,7 @@ async def resolve_entities(state: dict[str, Any]) -> dict[str, Any]:
                         relationship_index if concept_matches("company", entity_type) else None
                     ),
                     llm_semaphore=llm_semaphore,
+                    field_mapping=_comparison_field_mapping(entity_type) or None,
                 )
                 for entity_type, records in prepared
             ),

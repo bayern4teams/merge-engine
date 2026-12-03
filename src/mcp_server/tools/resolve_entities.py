@@ -233,6 +233,38 @@ def _normalize(value: Any) -> str:
     return s
 
 
+def _same_value_ignoring_separators(v1: Any, v2: Any) -> bool:
+    """Do two identifier-shaped values name the SAME value despite formatting?
+
+    F1, measured on every gleif_norway truth cross pair: the registration
+    number agrees up to separators on all of them ("810 392 312" vs
+    "810392312") but under ``_normalize`` only on a fraction — so the same
+    number written two ways currently reads as a DISAGREEMENT, which capped
+    the great majority of true cross pairs into the review band via
+    ``_disagreeing_number``.
+    ``_conflicting_codes`` already compares codes with separators removed
+    ("PS-LX350H" finds "pslx350h"); this is the same principle, applied at
+    value-comparison time.
+
+    Deliberately gated to the ATOMIC half of ``_comparison_level``'s own
+    text/atomic split — at least one side carries no letters (ids, phones,
+    registration numbers, dates) — so free-text names are untouched
+    ("New York" vs "newyork" keeps today's fuzzy path, not exact).
+    ponytail: ceiling — a code with letters AND separator formatting
+    ("MB-562 vs MB562") is not covered here; PRE-D2's code comparison covers
+    that class through the name path. Upgrade path: an identifier-token
+    comparison level in the model (already named in _conflicting_codes).
+    """
+    s1, s2 = str(v1).strip().casefold(), str(v2).strip().casefold()
+    if s1 == s2:
+        return True
+    if any(c.isalpha() for c in s1) and any(c.isalpha() for c in s2):
+        return False
+    a1 = "".join(_WORD_RE.findall(s1))
+    a2 = "".join(_WORD_RE.findall(s2))
+    return bool(a1) and a1 == a2
+
+
 def _thresholds_for(rules: dict[str, Any] | None) -> tuple[float, float]:
     """The (auto_match, auto_exclude) bar for one entity.
 
@@ -272,6 +304,7 @@ def _resolve_core(
     subject: str | None,
     extra_candidate_pairs: list[tuple[str, str]] | None = None,
     relationship_index: dict[str, set[str]] | None = None,
+    field_mapping: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """The CPU-bound heart of resolve_entities_impl: blocking, model fit, and
     scoring — no LLM calls, no clustering. Synchronous and module-level, and
@@ -311,7 +344,10 @@ def _resolve_core(
     )
     t_fit_start = time.monotonic()
 
-    record_cache: RecordCache = {}
+    # F1 (2026-12-02): the run's declared field mapping rides the cache into
+    # every projection (see RecordCache); None keeps the English-hint-only
+    # projection byte-identical for callers that have no mapping to declare.
+    record_cache = RecordCache(field_mapping)
     corpus = _corpus_evidence(
         records, record_cache, [(r1, r2) for _a, _b, r1, r2 in candidate_pairs]
     )
@@ -442,6 +478,7 @@ async def resolve_entities_impl(
     matching_config: dict[str, Any] | None = None,
     relationship_index: dict[str, set[str]] | None = None,
     llm_semaphore: asyncio.Semaphore | None = None,
+    field_mapping: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Cluster matching records for an entity type (hybrid heuristic + LLM).
 
@@ -497,6 +534,17 @@ async def resolve_entities_impl(
         rebuilt or cached at module scope. Feeds
         ``_compute_heuristic_confidence``'s bounded relational-agreement
         boost. ``None`` (the default) disables the signal entirely —
+        every existing caller is unaffected unless it opts in.
+    field_mapping : dict, optional
+        F1. The run's own declared mapping
+        ``{source field: destination column}`` for this entity (its own
+        destination table only), from ``state["field_mappings"]``. The
+        comparison projection consults it FIRST, so a mapper-declared
+        cross-language alignment (``navn`` -> ``name`` <- ``legal_name``,
+        measured dead in gleif_norway: zero cross pairs predicted) actually
+        flows
+        into scoring instead of dying on the English-only hint vocabulary.
+        ``None`` (the default) keeps the static projection byte-identical —
         every existing caller is unaffected unless it opts in.
 
     Returns
@@ -712,6 +760,7 @@ async def resolve_entities_impl(
                 subject,
                 extra_candidate_pairs,
                 relationship_index,
+                field_mapping,
             )
         else:
             core = _resolve_core(
@@ -722,6 +771,7 @@ async def resolve_entities_impl(
                 subject,
                 extra_candidate_pairs,
                 relationship_index,
+                field_mapping,
             )
         obs.update(
             output={
@@ -1136,7 +1186,19 @@ def _token_keys(rec: dict[str, Any], fields: set[str] | None = None) -> set[str]
     for key, value in rec.items():
         if key.startswith("_") or value is None or (fields and key not in fields):
             continue
-        keys.update(_WORD_RE.findall(str(value).casefold()))
+        s = str(value).casefold()
+        tokens = _WORD_RE.findall(s)
+        keys.update(tokens)
+        # F1 (2026-12-02): a letter-free ATOMIC value also blocks on its
+        # separator-stripped form — "816 121 892" and "816121892" are one
+        # registration number written two ways, but share no token (measured:
+        # 44/5052 + 2/5102 gleif truth cross pairs die exactly there). Same
+        # agreement `_same_value_ignoring_separators` applies at comparison
+        # time, lifted one stage earlier; the letter-free gate keeps free text
+        # out ("New York Corp" must not co-block with "yorknewcorp"), and
+        # joined id tokens are rare, so block IDF keeps them selective.
+        if len(tokens) > 1 and not any(c.isalpha() for c in s):
+            keys.add("".join(tokens))
     return keys
 
 
@@ -1855,6 +1917,7 @@ def _only_partial_name_evidence(
 
 def _project_to_canonical(
     rec: dict[str, Any],
+    field_mapping: dict[str, str] | None = None,
 ) -> tuple[dict[str, Any], set[str]]:
     """Project a record onto the canonical comparison schema (BUG B / C0a).
 
@@ -1863,6 +1926,18 @@ def _project_to_canonical(
     Surrogate keys (_SURROGATE_KEY_HINTS) are excluded entirely — they are
     origin-local and comparing them cross-origin always produces spurious
     disagreements (BUG B / C0b).
+
+    ``field_mapping`` (F1) is the run's own declared mapping
+    {source field -> destination column} for this entity, limited to the
+    entity's own destination table. The English hint vocabulary cannot cross
+    language boundaries (measured: gleif_norway's ``navn`` and ``legal_name``
+    carry the SAME name string into disjoint keys, the pair's comparison
+    intersection was ~empty, and the run predicted zero cross-source
+    pairs). A field the mapper declared is projected onto its destination
+    column FIRST — run knowledge over static hints; fields with no declared
+    mapping keep the hint projection byte-identically. A mapped column is an
+    inferred alignment (like a hint alias), so it joins ``aliased`` and stays
+    under ``_FUZZY_NAME_CAP``.
 
     Returns ``(projected, aliased)`` — ``aliased`` names the canonical keys
     whose value came from a raw field name that actually differed from the
@@ -1877,6 +1952,25 @@ def _project_to_canonical(
         if key.startswith("_") or value is None:
             continue
         kl = key.lower()
+        declared = field_mapping.get(key) if field_mapping else None
+        if declared is not None:
+            # The run's declared destination column outranks the hint lookup
+            # AND the C0b surrogate suspicion: a column named like an id
+            # (gleif's real `reg_authority_entity_id`) that the mapper
+            # explicitly maps onto a shared business column is an explicit,
+            # gate-reviewed statement that it is NOT an origin-local surrogate.
+            # C0b protects against a column nobody has judged; a declared
+            # mapping is that judgment.
+            if declared not in projected:
+                projected[declared] = value
+                if kl != declared.lower():
+                    aliased.add(declared)
+            elif key not in projected:
+                # A field seen earlier already claimed the declared slot —
+                # carry this one under its own raw name (never dropped), the
+                # same rule the hint path below applies.
+                projected[key] = value
+            continue
         # Skip origin-local surrogate keys (C0b)
         if any(hint in kl for hint in _SURROGATE_KEY_HINTS):
             continue
@@ -1917,7 +2011,22 @@ def _project_to_canonical(
 # would silently break if a record is ever copied. `None` (the default
 # everywhere below) preserves the original recompute-every-call behaviour
 # for any direct caller — unit tests included — that doesn't build a cache.
-RecordCache = dict[str, tuple[dict[str, Any], set[str], "str | None"]]
+# F1 (2026-12-02): the cache is also where the run's declared field mapping
+# lives — every scoring path already threads ``record_cache``, and the
+# mapping is constant for one entity's resolution, so attaching it here
+# reaches the projection without adding a parameter to a dozen pair functions.
+# A dict subclass: every existing memo operation (.get / [key]=) is unchanged,
+# and a plain dict passed by an older caller still works (no mapping attr).
+class RecordCache(dict[str, "tuple[dict[str, Any], set[str], str | None]"]):
+    """Memo of per-record (projection, aliased, name-field) + the run's
+    declared {source field -> destination column} for this entity (or None,
+    which keeps the static English-hint projection exactly as before)."""
+
+    __slots__ = ("field_mapping",)
+
+    def __init__(self, field_mapping: dict[str, str] | None = None) -> None:
+        super().__init__()
+        self.field_mapping = field_mapping
 
 
 def _cached_projection(
@@ -1926,17 +2035,20 @@ def _cached_projection(
     """(canonical projection, aliased fields, best name field) for ``rec``.
 
     Looks up ``record_cache`` when given; computes and memoizes on miss.
-    Byte-identical output to calling ``_project_to_canonical`` and
-    ``_best_name_field`` directly — this only removes redundant recomputation.
+    The cache's ``field_mapping`` (F1) projects declared fields onto their
+    destination columns. Without a mapping the output is byte-identical to
+    calling ``_project_to_canonical`` and ``_best_name_field`` directly —
+    this only removes redundant recomputation.
     """
+    mapping = getattr(record_cache, "field_mapping", None)
     if record_cache is None:
-        proj, aliased = _project_to_canonical(rec)
+        proj, aliased = _project_to_canonical(rec, mapping)
         return proj, aliased, _best_name_field(rec)
     key = _record_id(rec)
     cached = record_cache.get(key)
     if cached is not None:
         return cached
-    proj, aliased = _project_to_canonical(rec)
+    proj, aliased = _project_to_canonical(rec, mapping)
     entry = (proj, aliased, _best_name_field(rec))
     record_cache[key] = entry
     return entry
@@ -2001,6 +2113,10 @@ def _comparison_level(
     if not n1 or not n2:
         return LEVEL_NULL, None
     if n1 == n2:
+        return LEVEL_EXACT, n1
+    if _same_value_ignoring_separators(v1, v2):
+        # F1: the same identifier written two ways is a FULL agreement, not a
+        # fuzzy near-match (measured on 5052/5052 gleif truth cross pairs).
         return LEVEL_EXACT, n1
 
     s1, s2 = str(v1).strip().lower(), str(v2).strip().lower()
@@ -2406,7 +2522,7 @@ def _compute_heuristic_confidence(
         name_needs_cap = field in _NAME_LIKE_CANONICAL_FIELDS and field in aliased
 
         n1, n2 = _normalize(v1), _normalize(v2)
-        if n1 == n2:
+        if n1 == n2 or _same_value_ignoring_separators(v1, v2):
             score += _FUZZY_NAME_CAP if name_needs_cap else 1.0
         elif isinstance(v1, str) and isinstance(v2, str):
             s1 = str(v1).strip().lower()
@@ -2870,7 +2986,7 @@ def _disagreeing_number(
         if not any(h in field.lower() for h in _NUMBER_CONFLICT_FIELD_HINTS):
             continue
         a, b = _normalize(v1[field]), _normalize(v2[field])
-        if a and b and a != b:
+        if a and b and a != b and not _same_value_ignoring_separators(v1[field], v2[field]):
             return True
     return False
 
@@ -2959,7 +3075,7 @@ def _has_conflicting_identity(
         val2 = fields2.get(key1)
         if val1 is None or val2 is None:
             continue
-        if _normalize(val1) != _normalize(val2):
+        if _normalize(val1) != _normalize(val2) and not _same_value_ignoring_separators(val1, val2):
             return True
     return False
 
