@@ -1791,15 +1791,16 @@ def _fit_match_model(
 
 
 def _fit_cannot_reach_bands(model: Any, auto_exclude: float) -> bool:
-    """True when the fitted model can lift NO pair out of exclusion.
+    """True when the fitted model can lift no candidate past the exclusion line.
 
     The ceiling tested is the model's own: a comparison vector with EXACT
     agreement on every field it knows. If even that scores under the run's
     auto-exclude bar, the fit carries no signal — it cannot rank a single
-    candidate, only exclude all of them (measured: the affiliations fit
-    collapsed to the prior floor and excluded every one of its candidate
-    pairs, recall floor zero). Pure function of the fitted m/u tables and
-    the run's own bar; introduces no threshold of its own.
+    candidate, only exclude all of them (measured in the failing run's own
+    persisted model: a pinned prior plus a single field tops out far below
+    the bar, and every candidate pair was excluded, recall floor zero).
+    Pure function of the fitted m/u tables and the run's own
+    bar; introduces no threshold of its own.
     """
     try:
         best = model.probability({name: (LEVEL_EXACT, None) for name in model.fields})
@@ -2045,18 +2046,18 @@ def _project_to_canonical(
             # C0b protects against a column nobody has judged; a declared
             # mapping is that judgment.
             # F1c: ROLE-ALIGN the declared key. When the destination column's
-            # own name resolves through the hint vocabulary (geo's `label`
-            # -> `name`, febrl's `given_name` -> `name`), the canonical role
-            # is the slot — the guards keyed on roles (name caps, partial-
-            # name ceilings) keep their target, exactly as pre-F1 projected
-            # these columns. A destination name the vocabulary cannot read
-            # (Norwegian `navn`) keeps the declared key: two origins naming
-            # the same destination column must still meet in one comparison
-            # slot — that IS the F1 intersection fix. (Measured regression
-            # this restores: geo must_not 53->44/55, febrl recall 0.999->
-            # 0.917, both from the fit's field set renaming under the raw
-            # destination name.) First-writer-wins chain: role slot, else
-            # declared key, else the raw name — never dropped.
+            # own name resolves through the hint vocabulary (a column called
+            # `label`, or a `given_name` slot), the canonical role is the
+            # slot — the guards keyed on roles (name caps, partial-name
+            # ceilings) keep their target, exactly as the pre-F1 projection
+            # placed these columns. A destination name the vocabulary cannot
+            # read keeps the declared key: two origins naming the same
+            # destination column must still meet in one comparison slot —
+            # that IS the F1 intersection fix. (Measured regression this
+            # restores: the re-run's must_not and recall drops, both from
+            # the fit's field set renaming under the raw destination name.)
+            # First-writer-wins chain: role slot, else declared key, else
+            # the raw name — never dropped.
             slot = declared
             role = next(
                 (

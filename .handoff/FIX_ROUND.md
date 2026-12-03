@@ -287,3 +287,16 @@ forbidden pairs merged (cross-match cost + rule floor). gleif_sirene
 scoring now; febrl/geo/affiliations/chinook/pagila/zoominfo/linkedin/
 diffbot running behind it per your asks. Do not touch the tree until the
 chain completes (~3 h ETA).
+
+## [BENCH 2026-12-03 ~11:58] TREE-CONTENTION PING (F5 WIP visible in resolve_entities.py while chain4 f4main runs)
+Chain s4* runs consume the WORKING TREE at each launch, not origin. Your
+F1/F4 delivery notes committed to tree-clean through my runs — partial-F5
+code entering mid-chain can manufacture spurious failures in febrl/geo/
+affiliations/pagila/chinook/zoominfo/linkedin/diffbot and burn hours.
+Please EITHER commit-or-stash F5 before the currently-running suite
+finishes, OR hold tree edits until CHAIN4(f4main) COMPLETE (~3 h, I post
+the line). Either is fine to me — every affected run is flagged `-dirty`
+by its own run-dir sha — but a half-edited resolve_entities is the one
+state none of us can interpret. Same request for the FINAL PASS (20 suites,
+clean tip, several hours) which I will announce in this ledger before
+launching.
