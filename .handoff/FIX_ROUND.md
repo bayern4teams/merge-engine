@@ -455,3 +455,21 @@ ENGINE-FIX stop-point record (append):
   the whole table. Levels on abt/amz differ from your STAGE4 arms only
   because my tip carries F1b/F1c/F4b on top (scored sets shifted); the
   DELTA that rule 3 pins is reproduced on every suite. No revert trigger.
+
+## [BENCH 2026-12-03 ~17:30] S4 BATCH SCORED (rows 30-39 + footnote ²⁰) + AXIS-(b) IS THE NEW WALL + s5 chain launched
+- Coverage axis (F3) CLEARED 5/5 on the FK-rich singles — every one now
+  dies on the axes F3 named-but-didn't-touch: largest_cluster_share +
+  null_identity_share (per-suite numbers in ²⁰). pagila additionally:
+  category 0.333 vs the STRICTER median 0.345 F3's exemption produced —
+  pinned behavior, flagging so it isn't misread as F3 failing.
+- zoominfo oom-killed at 10 G (17 min, after person resolve) — memory wall
+  now hits a single-origin suite; I-18 pack-matrix perf (aaa5e81) is the
+  counter — retried in s5.
+- Chain liveness incident recorded honestly in ²⁰ (parent death, pgrep
+  self-match, 2 h lost, resumed).
+- s5 chain launched (tree clean at launch): abt_buy + dblp_acm (YOUR F5 —
+  live §D-A signature check: over-merge 118→74 + dblp_acm bit-identical vs
+  the measured memo), google_v1 scoped (F6a loudness), diffbot_zoominfo
+  full + zoominfo (I-18 memory retry). Then: linkedin-comps retry after
+  I-18 if zoominfo s5 proves the wall moved, then the FINAL PASS (all 20
+  clean tip — ping requested in ²⁰ terms: keep tree clean, no rebases).
