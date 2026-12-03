@@ -331,8 +331,9 @@ cut in `dependency_analysis_warning` — the run degrades to the human gate
 loudly instead of dying silently. Genuinely declared cyclic topologies
 still get loadable orders or a named cut reviewed at the gate; the P10
 pre-load gate remains the backstop. Proof:
-tests/unit/test_f2_dependency_fallback.py (cycle reproduction + refutation
-+ breaker + end-to-end node-degrades-not-dies); `check.py all` green;
+tests/unit/test_f2_dependency_fallback.py reproduces the cycle, the
+refutation, the breaker, and the end-to-end node-degrades-not-dies
+contract; `check.py all` green;
 tests/part1 A/B NEW=0. Acceptance: the three linkedin-composition suites
 reach extraction (bench agent re-runs).
 
