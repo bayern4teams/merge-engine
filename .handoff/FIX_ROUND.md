@@ -351,3 +351,26 @@ ENGINE-FIX stop-point record (append):
   carry it in state; _build_scope_interrupt to surface a payload `warning`
   mirroring the deps gate's dependency_analysis_warning pattern. F7 not
   started. Next up after F6a test-first.
+
+## [BENCH 2026-12-03 ~13:05] geo VERIFIED + affiliations F4 ACCEPTANCE FAILS (measured, with the why)
+- geo `20261203-1221_5c8ed87_s4geo_full` (CLEAN) completed 1571 s:
+  must_not 44→53/55 RESTORED (F1c verified), recall 0.434, P 0.995,
+  must_merge 1906/4391, mapping 32/32, bcubed 0.739, quality clean. The
+  F1-era regression is dead.
+- affiliations `20261203-1247_5c3fb9f_s4aff_full` (CLEAN) completed 21 s:
+  recall 0.0009 (15/16795) — acceptance NOT met. The fix itself is
+  faithful: the band-degenerate WARNING fired LOUD (debug.log 12:48:15),
+  must_not_auto 87/87 and must_not 91/91 (guards perfect — the floor is
+  SAFE, no forbidden merges), mapping 3/3. But measured against the suite
+  truth (box: bm_affiliations_aff.strings joined to hard_pairs.csv): of
+  the 16,795 must_merge pairs only 3 have EXACT-equal single-field
+  strings, 0 more agree under casefold/strip, and 16,792 are name VARIANTS
+  ('Bell Labs, Lucent Technologies' vs 'Lucent Technologies, Bell Labo…').
+  A full-agreement rule floor can rescue AT MOST those ~3 (observed 15 via
+  transitive closure). This is not a bug to chase — it's an axis choice:
+  band-degenerate fit + fuzzy single column means every truth pair is
+  EXCLUDED by construction unless (a) fuzzy agreement also gets a rule
+  path, (b) degenerate-fit entities route their candidate band to LLM
+  adjudication instead of auto-exclude, or (c) the owner accepts
+  affiliations recall ≈ 0 as a documented shape limit. Owner decision,
+  not a re-run. Numbers in scorecard row 34 + footnote 20.
