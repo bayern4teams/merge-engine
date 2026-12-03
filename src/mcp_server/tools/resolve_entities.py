@@ -3203,7 +3203,7 @@ def _conflicting_codes(
     """PRE-D2: both names carry codes and the two code sets are disjoint.
 
     The reading is ALL-codes-disjoint (owner decision, memo §D-A opt1, after
-    the Stage-4 measured arms): conflict fires only when EACH side fails to
+    the measured option arms): conflict fires only when EACH side fails to
     see ALL of its own codes in the other's name — the strictest reading of
     PRE-D2's own sentence. The earlier ANY-code test let one shared FAMILY
     token mask a differing MODEL code: such a pair escaped the conflict cap
