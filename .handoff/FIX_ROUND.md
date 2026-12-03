@@ -136,6 +136,12 @@ contract ("cannot create new column" is a CORRECT refusal here). The gate measur
 coverage for entities the contract never targets — the exemption/scope is the fix axis.
 Full per-suite table in `.handoff/I11.coverage-diag.md`.
 
+### D1-D3 DELIVERED (BENCH 2026-12-03)
+`.handoff/GLEIF.xw-diag.md` (D1), `.handoff/I15.join-graph-linkedin.md` (D2),
+`.handoff/I11.coverage-diag.md` (D3) + repro scripts committed and PUSHED as
+`6775c47` — fixer is unblocked; queue launches the moment F-fixes appear on
+origin (chain4.sh ready; gleif pair tags s3gleifn/s3gleifs prepared).
+
 ### Queue status
 Origin tip is still 00ea57b (no F-fixes pushed yet as of this entry). BENCH queue per
 prompt order: gleif_norway+gleif_sirene right after F1 (xw before/after is the headline,
