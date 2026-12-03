@@ -374,3 +374,20 @@ ENGINE-FIX stop-point record (append):
   adjudication instead of auto-exclude, or (c) the owner accepts
   affiliations recall ≈ 0 as a documented shape limit. Owner decision,
   not a re-run. Numbers in scorecard row 34 + footnote 20.
+
+## [BENCH 2026-12-03 ~14:55] CHAIN DEATH + RESUME (honest record) + chinook outcome
+- Chain f4main's PARENT shell died ~12:57 (external kill during the chinook
+  window); my liveness check at ~13:05 FALSELY reported RUNNING because
+  `pgrep -f "chain4.sh f4main"` matched my own probe command string. Real
+  state: chinook had ended at 12:56:47 and pagila/zoominfo/linkedin/diffbot
+  never launched (2 h lost). Lesson encoded (skill): liveness = new log
+  lines + live run-*p* scopes, never pgrep.
+- chinook `20261203-1248_5c3fb9f_s4chink_full` (CLEAN) FAILED at the
+  load_data guardrail: largest_cluster_share 0.0588 (thr 0; album, invoice,
+  track) + flagged_clusters 370 — F3's named axis-(b) caveat: F3 COVERAGE
+  axis CLEARED (first chinook run ever past mapping gate into real load
+  work) and F4 produced merges (370 flagged clusters exist), then died on
+  the untouched relative-ceiling invariants. Not scored = no ER rows.
+- Resumed as chain4 f4resume (pagila/zoominfo/linkedin/diffbot) now; tree
+  carries ONLY a fixer unit-test diff (src clean) — run-dir -dirty stamps
+  on these four mean tests-only, noted.
