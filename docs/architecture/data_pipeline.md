@@ -492,7 +492,11 @@ non-destructive: the losing values are still gone at the end of the run.
 fields onto destination table columns, using heuristics first (name
 similarity, type compatibility) and falling back to an LLM call for fields
 the heuristic can't map with confidence (`field_mapping_enabled` in
-`llm_config`).
+`llm_config`). The LLM fallback is BATCHED — one prompt per
+sqrt(undecided)-sized group (override: `field_mapping_batch_size` in
+`llm_config`), so a slow endpoint that times out costs only the fields in
+the failed batch instead of the whole phase, and the phase stops asking
+after two failed calls, loudly.
 
 **A pinned mapping (Phase O.4) must still reconcile against the live
 destination — this was found by live verification, not by reading the code,

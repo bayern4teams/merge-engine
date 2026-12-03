@@ -376,3 +376,25 @@ agreement on ALL gleif truth cross pairs). Unit proof:
 `tests/unit/test_{cross_origin_mapping_projection,mapper_pk_never_mapping_target,blocking_digit_group_ids,value_evidence_mapping}.py`;
 `tests/part1` A/B 0 new failures. Acceptance stays the bench re-run
 (gleif xw must leave 0.000 on the sampled-pair check, per D1).
+
+**F1b after the D4 re-run (xw still 0.000 — accepted, three follow-ups).**
+The bench re-run measured WHY F1 as landed could not move the headline: the
+field-mapping LLM timed out AGAIN (29 fields in ONE prompt, `llm_decided=0`
+— nothing for the projection threading to thread, and the Norwegian columns
+never got their rows), the sampler's 500-record window was origin-
+sequential so the second origin contributed ZERO sample values
+(`_apply_value_evidence_phase` exited through its silent no-anchors path),
+and containment over two disjoint 10-value draws from ~5000-record
+populations is arithmetically dead for id/name columns (expected overlap
+0.02 values — the phase is honestly scoped to low-cardinality domains, not
+force-fitted). F1b: (a) `_decide_fields_with_llm` sends sqrt-sized batches
+(`field_mapping_batch_size` overrides), partial success survives, two
+failed calls stop the phase LOUDLY; (b) `_balanced_sample_window`
+round-robins the sampling window per `_origin_id` inside the same cap, so
+every origin's columns get real samples — the LLM prompt's field lines
+included; (c) every value-evidence exit path logs (no more silent
+`return 0`). Unit proof: `tests/unit/test_{mapper_llm_batching,balanced_sample_window,value_evidence_logging}.py`.
+Acceptance unchanged: gleif xw leaves 0.000 on the sampled-pair check —
+this time via LLM-decided Norwegian mappings (navn/orgnr/post_sted...) +
+threading, with value evidence catching the low-cardinality columns the
+name tiers still miss.
