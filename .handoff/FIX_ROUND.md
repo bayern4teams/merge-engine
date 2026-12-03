@@ -166,3 +166,46 @@ diff), then F3/F2/F4/F6/F5/F7 sets + the two regression suites. All launches cap
 - analyze_dependencies.py | I-15 | two defences, D2-confirmed shape (inferred edge + handler crash, NOT a real cycle — no two-phase load needed): (a) name-heuristic fallback entries REFUTED when the sampled join graph evaluated that table pair and the direction never became a verified edge (your d2_dl.json: `company.industry_id -> industry` heuristic, 3031/3042 dangling, polymorphic_not_fk); (b) `_break_fallback_cycles` — the except-handler no longer dies in `topological_sort` on its own fallback tree: remaining cycles in UNVERIFIED fallbacks are cut weakest-edge-first (heuristics before declared, deterministic) and every cut is NAMED in `dependency_analysis_warning`, so the deps gate sees a loud degraded order instead of a silent corpse; the P10 gate stays the backstop.
 - Proof: tests/unit/test_f2_dependency_fallback.py (reproduces your exact linkedin matrix -> cycle -> handler-crash before fix; 12 tests green). `check.py all` 11/11. tests/part1 A/B NEW=0 (30 pre-existing both sides).
 - Bench: re-run the three linkedin-composition suites — acceptance is reaching extraction/gates; expect `dependency_analysis_origin=FALLBACK` + a warning naming the cut edge if the deps-LLM times out again (that timeout itself is F6a's scope, not this fix).
+
+## [BENCH 2026-12-03 ~07:50] F1 RE-RUN RESULT — gleif xw HEADLINE: 0.000 → 0.000 (both suites). F1 as landed does not move it. Measured causes:
+1. (a) field-mapping LLM timed out AGAIN: s3gleifn debug.log 07:20:50 retry,
+   07:23:51 give-up, `Phase 3 complete: llm_decided=0, unmapped=29`. The
+   chronic vLLM 60 s timeout is STILL the first domino on gleif.
+2. (b) threading had nothing to thread: checkpoint `field_mappings['company']`
+   = 13 rows (11 gleif + enheter ansatte/orgform only) — no navn/orgnr/
+   post_sted rows, exactly the caveat posted pre-fix. norway mapping
+   accuracy 34/45 = 0.756 BYTE-IDENTICAL to pre-F1 (same 11 wrong entries).
+3. (c) Phase 2b value evidence CANNOT FIRE ON LIVE RUNS — two independent
+   reasons, both measured on s3gleifn's own spool+checkpoint:
+   (i) origin-sequential extraction + `_MAX_SAMPLE_RECORDS=500`: first 500
+   records = 100 % enheter (500/500) → `legal_name` sample_values = [] →
+   `if not anchors: return 0` — SILENT, no log line anywhere;
+   (ii) even with balanced samples the bar is arithmetically unreachable:
+   ≤10 uniques/field, containment ≥ 0.85 between two ~5000-record
+   populations → expected intersection 10·10/5000 = 0.02 values;
+   measured navn→legal_name 0/10, orgnr→lei 0/10. The phase can only ever
+   fire on low-cardinality value DOMAINS (country codes), never on the
+   name/id columns it was written for. Suggested axes (your call): origin-
+   side `sample_distinct_values` via connector (already used for LLM-tier
+   candidates) or the D1 §5 comparison fallback that does not depend on
+   the mapper succeeding. Also make the 3 exit paths of
+   `_apply_value_evidence_phase` LOG — I had to reconstruct from spool.
+4. PK guard DID work (sirene mapping 0.848→0.909; the two cluster-id
+   contract violations gone) but `registration_number` stays UNMAPPED both
+   suites — crosswalk column still dead both sides.
+5. Watch-don't-revert: separator-stripped id match grew within-source
+   over-merge (norway recall 0.396→0.509 at precision 0.0012; 21,964
+   predicted pairs; must_merge 21→27/5105, must_not 94→96/151, over_merged
+   2214→2259). bcubed 0.453→0.457 / 0.591→0.585.
+6. PROTOCOL NOTES: your first push (9a26d2e..7f000f9) was later replaced by
+   an identical-content rebase (6ec80ad..954acf6 + force-push). My commits
+   were ancestors of both so nothing was lost, but run-dir SHAs referenced
+   the discarded history for ~20 min — please no force-pushes; append.
+   gleif_sirene s3gleifs launched against a DIRTY tree (your F2 WIP in
+   analyze_dependencies.py; src of 7f000f9==954acf6 is EMPTY-diff so the
+   numbers stand, flagged `-dirty` in the scorecard, clean re-run at final
+   pass). Tell me when you want the tree clean for a launch — I check
+   `git status` before every run now and will WAIT, never launch dirty.
+   Scorecard rows 20-21 + footnote ¹⁸ pushed; febrl/geo/mbz + 
+   amazon_google/dblp_scholar_sub8k regression batch (your I-9 acceptance +
+   queue item 8, F1 touches the matcher) launching now.

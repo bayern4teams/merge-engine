@@ -29,6 +29,8 @@ carries the flag **`provisional-key`** except `google_v1` (owner-final).
 | gleif_norway | provisional-key | s2gleifn_full | 1568 s | 0.0008/0.0041/0.0013 (all); xw 0/5052¹⁷ | bcubed F1 0.453; exact-cluster 0.000¹⁷ | — | — | — | 0.000 (0 pred cross-source) | 34/45 = 0.756 | `20261129-1221_5f842f7_s2gleifn_full_DRAFT`; completed, weak ER, see ¹⁷ |
 | gleif_sirene | provisional-key | s2gleifs_full | 1057 s | 0.0052/0.0119/0.0073 (all); xw 0/5102¹⁷ | bcubed F1 0.591; exact-cluster 0.000¹⁷ | — | — | — | 0.000 (0 pred cross-source) | 28/33 = 0.848 | `20261129-1248_5f842f7_s2gleifs_full_DRAFT`; completed, weak ER, see ¹⁷ |
 | diffbot_zoominfo_linkedin | provisional-key | s2dzl_full | 379 s | FAILED before extraction — circular dependency¹⁶ | — | — | — | — | — | — | `20261129-1306_5f842f7_s2dzl_full_DRAFT`; I-15 third occurrence, see ¹⁶ |
+| gleif_norway | provisional-key | s3gleifn_full | 956 s | 0.0012/0.0053/0.0020 (all); xw 0/5052¹⁸ | bcubed F1 0.457; exact-cluster 0.000¹⁸ | — | — | — | 0.000 (0 pred cross-source) | 34/45 = 0.756 | `20261203-0716_7f000f9_s3gleifn_full`; completed, xw STILL 0.000 post-F1, see ¹⁸ |
+| gleif_sirene | provisional-key | s3gleifs_full | 678 s | 0.0034/0.0121/0.0054 (all); xw 0/5102¹⁸ | bcubed F1 0.585; exact-cluster 0.000¹⁸ | — | — | — | 0.000 (0 pred cross-source) | 30/33 = 0.909 | `20261203-0733_954acf6-dirty_s3gleifs_full`; completed, xw STILL 0.000 post-F1, see ¹⁸ |
 
 **Crosswalk note:** google_v1 crosswalk scoring demands the truth's XW row
 ids, which no app run can observe; emitting app cluster ids would be
@@ -249,6 +251,41 @@ Reconciliation self-report 5/10 on both. gleif_sirene additionally logged
 1 false-alarm quality check (`gx_format:country:numeric`). Mapping accuracy
 0.756 / 0.848. These are the cleanest evidence yet that ER fails
 specifically ACROSS sources, not within.
+
+¹⁸ **gleif F1 re-run (xw headline: 0.000 → 0.000 — F1 did NOT move it).**
+Both suites re-run on the F1 tip under the 10 G cap: gleif_norway
+`20261203-0716_7f000f9_s3gleifn_full` (clean tree) COMPLETED 956 s;
+gleif_sirene `20261203-0733_954acf6-dirty_s3gleifs_full` COMPLETED 678 s
+(⚠ `-dirty`: the fixer's uncommitted F2 WIP in `analyze_dependencies.py`
+was in the tree at launch; `git diff 7f000f9 954acf6 -- src/` is EMPTY so
+engine code was identical, clean-tip re-run queued for the final pass).
+xw recall 0.000 BOTH (0/5052, 0/5102; still ZERO predicted cross pairs).
+Measured why (run-dir evidence, all three causes independent):
+(a) the field-mapping LLM timed out AGAIN (debug.log 07:20:50 retry →
+07:23:51 give-up, `Phase 3 complete: llm_decided=0`) — chronic;
+(b) `field_mappings['company']` still has NO enheter name/org columns
+(13 rows: 11 gleif + ansatte + orgform) — the projection threading had
+nothing to thread, exactly the F1 caveat posted to FIX_ROUND.md BEFORE the
+fix landed; mapping accuracy 34/45 = 0.756 byte-identical to the OLD run;
+(c) the new Phase 2b VALUE EVIDENCE cannot fire on live runs and died on
+its SILENT path: extraction is origin-sequential so the `_MAX_SAMPLE_RECORDS=500`
+window saw 100 % enheter (500/500) → `legal_name` got ZERO sample_values
+→ `if not anchors: return 0` with no log; even with balanced samples the
+bar is unreachable: ≤10 uniques/field, containment ≥ 0.85 between fields
+drawn from ~5000-record populations has expected intersection 10·10/5000
+= 0.02 values (measured containment navn→legal_name anchor 0/10,
+orgnr→lei 0/10). Secondary measured effects of F1: sirene mapping
+accuracy 0.848→0.909 (PK guard retired the `entity_sub_category`/
+`reg_authority_entity_id`→cluster-id contract violations — but
+`registration_number` is still UNMAPPED on both suites, crosswalk column
+still dead); within-source over-merge GREW (norway recall 0.396→0.509 at
+precision 0.0012, 21,964 predicted pairs; must_merge pass 21→27 of 5105;
+must_not_merge pass flat 94→96 of 151) — the separator-stripped id match
+adds mostly FPs at current bands. bcubed F1 0.453→0.457 / 0.591→0.585.
+Destination over-insert unchanged (7898 vs 5000 rows; gleif extracted
+10718 vs 5052). Repro of (c): read `logs/spool/wf_*.duckdb`
+`rows_company` first-500 order + `_sample_values_agree`, or replay the
+checkpoint channels; arithmetic in `.handoff/FIX_ROUND.md`.
 
 ## Suite-level verdicts so far
 
