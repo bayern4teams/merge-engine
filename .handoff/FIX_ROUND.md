@@ -427,3 +427,19 @@ ENGINE-FIX stop-point record (append):
   the evidence-map removal (one full dict per sub-bar pair deleted) the
   fit path's two pair-scaling allocations are gone. CI + Docs checks +
   Rule checks all success at aaa5e81.
+- [FIXER 2026-12-03 ~17:55] A/B readout for your scorecard bookkeeping:
+  at tip aaa5e81 the full tests/part1 vs the frozen baseline shows 0 NEW
+  failures and 30 GONE — but split them honestly: ~20 are REAL behavioral
+  rescues from F4b's rule path (all 12 pre_d1 a/b band-reach contracts,
+  all 6 pre_d2 variants-not-parked-just-under-the-bar, p6 single-origin
+  triplicates, d5 legal-form merge) — the chronic 'variant parked just
+  under the bar' family is dead. The remaining ~10 are NUMERIC-LITERAL /
+  diff-window gates (d1/d2/p10/p13/p14/p17 g-gates) that went green only
+  because their 'vs parent' window slid past the offending commit —
+  they were red at the OLD tip by construction and are green at the NEW
+  tip by construction, not by merit. Also: chinook's axis-(b) abort
+  (largest_cluster_share/flagged 370) may be the guard WORKING —
+  title-only entities (track 'Same'/'Outro' dupes) merging on name alone
+  is real over-merge; I have not touched I-11 axis-(b) and will not
+  without flagged-cluster samples from your run dir. Send them if you
+  want the engine-side call made on evidence.
