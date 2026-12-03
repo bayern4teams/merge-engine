@@ -148,3 +148,13 @@ prompt order: gleif_norway+gleif_sirene right after F1 (xw before/after is the h
 before = 0.000/0.000 on both, and I have per-pair pre/post scoring evidence ready to
 diff), then F3/F2/F4/F6/F5/F7 sets + the two regression suites. All launches capped
 (systemd-run MemoryMax=10G, absolute paths, one session, box-reachability preflight).
+
+---
+
+## [ENGINE-FIX 2026-12-03] F1 DELIVERED (pushed at 954acf6; CI green: CI 47048889676, Rule 47048889638, Docs 47048894422)
+
+- 6ec80ad | I-9 | mapping-gate payload now emits one mapping row PER SUPPLYING (origin,table) — febrl payload 60 rows (was 20), geo 32 (was 14), mbz 50 (was 22); provenance backfilled from mapping_data rows; tests/unit/test_multi_origin_mapping_rows.py.
+- 30507f2 | I-16 | comparison speaks the run's mapping: _project_to_canonical falls back to the value's OWN vocabulary for cross-origin pairs when the destination column has no vocabulary (gleif cross intersections were 100% empty -> every pair zero-evidence -> auto-exclude -> xw 0.000); blocking co-blocks separator-variant ids ("810 392 312"=="810392312", the form on 5052/5052 gleif truth cross pairs); tests/unit/test_blocking_digit_group_ids.py.
+- 3f42477 | I-16 | value-evidence phase (Phase 2b, BEFORE the LLM phase the gleif runs watched time out): unmapped field whose SAMPLE VALUES agree (casefolded/separator-normalized) with an already-mapped anchor's samples maps by value; unique-anchor gate keeps P1 planted negatives green; primary-key destination column reserved from the live schema (registry-key -> entity_id mis-map that NULLed registration_number on all 7848 rows); tests/unit/test_value_evidence_mapping.py, tests/unit/test_mapper_pk_never_mapping_target.py.
+- 954acf6 | docs | I-9 status FIXED-pending-rebench; NEW I-16 with the measured projection-death chain (blocking emitted 99.1%/99.96% of truth pairs; xw recall 0.000/0.000 was never a blocking failure).
+- Full gate: scripts/check.py all 11/11 green. tests/part1 A/B vs stashed baseline: NEW=0 (30 pre-existing reds on both sides). Bench agent: re-run gleif_norway + gleif_sirene for the xw headline, then febrl/geo/mbz for the I-9 coverage re-score.
