@@ -405,21 +405,27 @@ async def human_review_matches(state: dict[str, Any]) -> dict[str, Any]:
     return {"interrupt_data": interrupt_data}
 
 
-def _build_field_provenance(state: dict[str, Any]) -> dict[str, dict[str, dict[str, str]]]:
-    """Map each source field to its (origin_id, table) for mapping-row display.
+def _build_field_provenance(
+    state: dict[str, Any],
+) -> dict[str, dict[str, list[dict[str, str]]]]:
+    """Map each source field to EVERY (origin_id, table) that supplies it.
 
     ``map_fields_impl`` attaches ``origin_id``/``table``/``source_field`` to a
     mapping row only when the field reached mapping via the discovered-schema
     path. When fields come straight off unified records (no per-field source
     tag), those keys are empty, so the UI's Origin / Source Table columns render
     "—". Backfill here from the discovered schemas restricted to the entity's
-    chosen tables, keyed by column name. Returns
-    ``{entity_type: {column_name: {"origin_id", "table"}}}``.
+    chosen tables, keyed by column name. F1 (the multi-origin mapping issue):
+    one column can be supplied by MANY origins (the entire point of an ER engine) — the old
+    first-origin-wins scalar made the gate report only one origin's row and
+    every sibling origin's identical column read UNMAPPED to the box scorer.
+    Returns ``{entity_type: {column_name: [{"origin_id", "table"}, ...]}}``
+    in schema-iteration order, de-duplicated on (origin_id, table).
     """
     schemas: dict[str, Any] = state.get("schemas", {}) or {}
     entity_tables: dict[str, Any] = state.get("entity_tables", {}) or {}
     entity_names = set(entity_tables) | set(state.get("field_mappings", {}) or {})
-    provenance: dict[str, dict[str, dict[str, str]]] = {}
+    provenance: dict[str, dict[str, list[dict[str, str]]]] = {}
     for entity in sorted(entity_names):
         chosen = entity_tables.get(entity, [])
         chosen_by_origin: dict[str, set[str]] = {}
@@ -428,7 +434,7 @@ def _build_field_provenance(state: dict[str, Any]) -> dict[str, dict[str, dict[s
             tbl = str(et.get("table", "")).strip()
             if oid and tbl:
                 chosen_by_origin.setdefault(oid, set()).add(tbl.lower())
-        field_map: dict[str, dict[str, str]] = {}
+        field_map: dict[str, list[dict[str, str]]] = {}
         for origin_id, schema_data in schemas.items():
             for table in (schema_data or {}).get("tables", []) or []:
                 tname = (table or {}).get("name", "")
@@ -444,25 +450,35 @@ def _build_field_provenance(state: dict[str, Any]) -> dict[str, dict[str, dict[s
                     cname = (col or {}).get("name", "")
                     if not cname or cname.startswith("_"):
                         continue
-                    field_map.setdefault(cname, {"origin_id": origin_id, "table": full or tname})
+                    entry = {"origin_id": origin_id, "table": full or tname}
+                    entries = field_map.setdefault(cname, [])
+                    if entry not in entries:
+                        entries.append(entry)
         provenance[entity] = field_map
     return provenance
 
 
 def _backfill_mapping_provenance(
     mapping_rows: list[dict[str, Any]],
-    provenance: dict[str, dict[str, dict[str, str]]],
+    provenance: dict[str, dict[str, list[dict[str, str]]]],
 ) -> None:
-    """Fill empty origin_id/table on mapping rows from discovered provenance."""
+    """Fill empty origin_id/table on mapping rows from discovered provenance.
+
+    Skip rows keep the first supplying origin (the display contract predating
+    this fix — a skip is a statement about the unified field, and the scorer reads
+    absent rows as UNMAPPED). MAPPED rows are fully expanded per supplying
+    origin in ``_build_mapping_rows`` and never need this backfill.
+    """
     for row in mapping_rows:
         if row.get("origin_id") and row.get("table"):
             continue
         src = (provenance.get(row.get("entity_type", "")) or {}).get(row.get("source_field", ""))
         if src:
+            first = src[0]
             if not row.get("origin_id"):
-                row["origin_id"] = src["origin_id"]
+                row["origin_id"] = first["origin_id"]
             if not row.get("table"):
-                row["table"] = src["table"]
+                row["table"] = first["table"]
 
 
 def _build_mapping_rows(state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -483,9 +499,11 @@ def _build_mapping_rows(state: dict[str, Any]) -> tuple[list[dict[str, Any]], li
     """
     field_mappings = state.get("field_mappings", {})
     unmapped_fields_by_entity: dict[str, list[dict[str, Any]]] = state.get("unmapped_fields", {})
+    provenance = _build_field_provenance(state)
 
     mapping_rows: list[dict[str, Any]] = []
     for entity_type, mappings in field_mappings.items():
+        prov_for_entity = provenance.get(entity_type) or {}
         for source_field, info in mappings.items():
             dest_col = (
                 info.get("dest_column", source_field) if isinstance(info, dict) else str(info)
@@ -503,19 +521,40 @@ def _build_mapping_rows(state: dict[str, Any]) -> tuple[list[dict[str, Any]], li
             # own table -- unchanged behaviour for every mapping before 6.2.
             dtable = info.get("dest_table", entity_type) if isinstance(info, dict) else entity_type
 
-            mapping_rows.append(
-                {
-                    "entity_type": entity_type,
-                    "source_field": sfield,
-                    "action": "map",
-                    "dest_column": dest_col,
-                    "dest_table": dtable,
-                    "confidence": conf,
-                    "origin_id": oid,
-                    "table": tbl,
-                    "is_coalesced": coalesced,
-                }
-            )
+            row = {
+                "entity_type": entity_type,
+                "source_field": sfield,
+                "action": "map",
+                "dest_column": dest_col,
+                "dest_table": dtable,
+                "confidence": conf,
+                "origin_id": oid,
+                "table": tbl,
+                "is_coalesced": coalesced,
+            }
+            # I-9 (F1): the mapping decision is per UNIFIED field, but the
+            # destination column receives that field from EVERY origin that
+            # supplies it — one row per (origin, table), not one per column
+            # name. The old single row (whose origin tag was first-writer-
+            # wins here, last-writer-wins upstream, and therefore arbitrary)
+            # made every sibling origin's identical column read UNMAPPED to
+            # the box scorer, and the P10 per-entity mapping coverage read
+            # 0 on multi-origin entities for the same reason.
+            entries = list(prov_for_entity.get(sfield) or prov_for_entity.get(source_field) or [])
+            if (
+                oid
+                and tbl
+                and not any(e["origin_id"] == oid and e["table"] == tbl for e in entries)
+            ):
+                entries.append({"origin_id": oid, "table": tbl})
+            if not entries:
+                mapping_rows.append(row)
+                continue
+            for entry in entries:
+                expanded = dict(row)
+                expanded["origin_id"] = entry["origin_id"]
+                expanded["table"] = entry["table"]
+                mapping_rows.append(expanded)
 
     unmapped: list[dict[str, Any]] = []
     for entity_type, fields in unmapped_fields_by_entity.items():
@@ -556,7 +595,7 @@ def _build_mapping_rows(state: dict[str, Any]) -> tuple[list[dict[str, Any]], li
     # (only the discovered-schema upfront path tags them) — backfill both the
     # mapped rows and the skip rows from the origin schemas so the UI's Origin
     # / Source Table columns stop showing "—".
-    _backfill_mapping_provenance(mapping_rows, _build_field_provenance(state))
+    _backfill_mapping_provenance(mapping_rows, provenance)
 
     return mapping_rows, unmapped
 
