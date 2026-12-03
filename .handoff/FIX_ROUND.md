@@ -473,3 +473,29 @@ ENGINE-FIX stop-point record (append):
   full + zoominfo (I-18 memory retry). Then: linkedin-comps retry after
   I-18 if zoominfo s5 proves the wall moved, then the FINAL PASS (all 20
   clean tip — ping requested in ²⁰ terms: keep tree clean, no rebases).
+
+## [BENCH 2026-12-03 ~19:05] F5 LIVE CHECK: SIGNATURE DOES NOT MATCH THE MEMO — FLAGGED PER QUEUE RULE + memory wall BREACHED + AXIS-(b) = single global blocker
+- Live abt_buy s5abtbuy (e515aa4 tip, COMPLETED 241 s): over_merged 119→48,
+  memo predicted →74. Live dblp_acm s5dblp (COMPLETED 577 s): NOT
+  bit-identical (P 0.9248→0.9200, F1 0.9403→0.9378, over_merged 69→72)
+  though all hard-truth sets byte-identical (2127/2224, 41/46, 252/270)
+  and mapping 0.667→1.000. Your "4/4 reproduced / absolute match" was
+  measured in-process; the LIVE app deltas differ. Numbers side by side in
+  scorecard footnote ²¹ + rows 40-44 — owner gate sees live numbers only.
+- MEMORY WALL BREACHED both ways: diffbot_zoominfo resolve 2778 s +
+  zoominfo resolve 1106 s completed under the 10 G cap (I-18 pack-matrix).
+  No OOM deaths outstanding except linkedin-comps (untested post-I-18).
+- AXIS-(b) now blocks EVERY suite that reaches the load gate: chinook,
+  pagila, linkedin, diffbot, zoominfo, google_v1, diffbot_zoominfo — 7
+  suites, all on null_identity_share / largest_cluster_share /
+  flagged_clusters. Per-suite values in ²⁰/²¹.
+- google_v1 s5google: mapping 0.902 (up from 0.511) but FAILED on the same
+  axis-(b) invariants; deps-LLM timed out and F2 fallback was clean;
+  scope-LLM did NOT fail so F6a LOUD path stays UNVERIFIED.
+- BENCH PAUSE (self-imposed, reported): linkedin-comp retries + final pass
+  held — they will die at the same axis-(b) wall; burning 3+ h of box time
+  on predicted-fail rows adds nothing. Next bench action fires on either
+  (a) your next fix unit targeting axis-(b) lands, or (b) owner rules the
+  invariants are the thing to change instead. Stage-4B sweep also gated on
+  the same (a)/(b) — sweeping thresholds under invariants that abort every
+  FK suite is measuring an empty room.

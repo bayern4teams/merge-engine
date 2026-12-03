@@ -44,11 +44,16 @@ carries the flag **`provisional-key`** except `google_v1` (owner-final).
 | febrl | provisional-key | s4febrl_full | 555 s | 0.991 / 1.000 / 0.995²⁰ | bcubed F1 0.998; (must_merge 13968/13972; must_not_auto 76/76; must_not 100/100) | — | — | — | 0.979/1.000 | 60/60 = 1.000 | `20261203-1211_d9c5d46-dirty_s4febrl_full`; F1c verified; ⚠-dirty tip²⁰ |
 | geo_settlements | provisional-key | s4geo_full | 1571 s | 0.995 / 0.434 / 0.605²⁰ | bcubed F1 0.739; (must_merge 1906/4391; must_not 53/55) | — | — | — | 0.997/0.434 | 32/32 = 1.000 | `20261203-1221_5c8ed87_s4geo_full`; F1c verified must_not 53/55²⁰ |
 | affiliations | provisional-key | s4aff_full | 21 s | 1.000 / 0.001 / 0.002²⁰ | bcubed F1 0.257; (must_merge 15/16795; must_not_auto 87/87; must_not 91/91) | — | — | — | 0.000/0.000 | 3/3 = 1.000 | `20261203-1247_5c3fb9f_s4aff_full`; F4 floor fires safe but ~inert here (3/16795 EXACT)²⁰ |
-| chinook | provisional-key | s4chink_DRAFT_full | — | FAILED in load_data — largest_cluster_share 0.0588 (album, invoice, track) + flagged_clusters 370 — axis-(b)²⁰ | — | — | — | — | — | — | `20261203-1248_5c3fb9f_s4chink_full`; see ²⁰ |
-| pagila | provisional-key | s4pagila_DRAFT_full | — | FAILED in load_data — category coverage 0.333 vs stricter median 0.345 + largest_cluster_share 0.002 (customer)²⁰ | — | — | — | — | — | 60/65 = 0.923 | `20261203-1457_3f91f6b-dirty_s4pagila_full` ⚠-dirty(test-only); see ²⁰ |
-| zoominfo | provisional-key | s4zoom_DRAFT_full | — | FAILED in load_data — kernel oom-kill at 10 G cap (17 min, after resolve person: 7687 clusters)²⁰ | — | — | — | — | — | — | `20261203-1525_3f91f6b-dirty_s4zoom_full` ⚠-dirty(test-only); see ²⁰ |
-| linkedin | provisional-key | s4link_DRAFT_full | — | FAILED in load_data — null_identity_share 0.386 (location, social_profile) + largest_cluster_share 0.987 (experience, ...)²⁰ | — | — | — | — | — | 140/143 = 0.979 | `20261203-1542_dc382b7-dirty_s4link_full` ⚠-dirty(test-only); see ²⁰ |
-| diffbot | provisional-key | s4diffb_DRAFT_full | — | FAILED in load_data — null_identity_share 0.95 (company) + largest_cluster_share 0.136 vs 0.00786²⁰ | — | — | — | — | — | 116/124 = 0.935 | `20261203-1627_c899071_s4diffb_full`; see ²⁰ |
+| chinook | provisional-key | s4chink_full | — | FAILED in load_data — largest_cluster_share 0.0588 (album, invoice, track) + flagged_clusters 370 — axis-(b)²⁰ | — | — | — | — | — | — | `20261203-1248_5c3fb9f_s4chink_full`; see ²⁰ |
+| pagila | provisional-key | s4pagila_full | — | FAILED in load_data — category coverage 0.333 vs stricter median 0.345 + largest_cluster_share 0.002 (customer)²⁰ | — | — | — | — | — | 60/65 = 0.923 | `20261203-1457_3f91f6b-dirty_s4pagila_full` ⚠-dirty(test-only); see ²⁰ |
+| zoominfo | provisional-key | s4zoom_full | — | FAILED in load_data — kernel oom-kill at 10 G cap (17 min, after resolve person: 7687 clusters)²⁰ | — | — | — | — | — | — | `20261203-1525_3f91f6b-dirty_s4zoom_full` ⚠-dirty(test-only); see ²⁰ |
+| linkedin | provisional-key | s4link_full | — | FAILED in load_data — null_identity_share 0.386 (location, social_profile) + largest_cluster_share 0.987 (experience, ...)²⁰ | — | — | — | — | — | 140/143 = 0.979 | `20261203-1542_dc382b7-dirty_s4link_full` ⚠-dirty(test-only); see ²⁰ |
+| diffbot | provisional-key | s4diffb_full | — | FAILED in load_data — null_identity_share 0.95 (company) + largest_cluster_share 0.136 vs 0.00786²⁰ | — | — | — | — | — | 116/124 = 0.935 | `20261203-1627_c899071_s4diffb_full`; see ²⁰ |
+| abt_buy | provisional-key | s5abtbuy_full | 241 s | 0.069 / 0.018 / 0.028 | (must_merge 20/1118; must_not_auto 23/24; must_not 65/124) | — | — | — | — | 11/11 = 1.000 | `20261203-1717_c899071_s5abtbuy_full_DRAFT`; F5 live check vs memo — MISMATCH, see ²¹ |
+| dblp_acm | provisional-key | s5dblp_full | 577 s | 0.920 / 0.956 / 0.938 | (must_merge 2127/2224; must_not_auto 41/46; must_not 252/270) | — | — | — | — | 12/12 = 1.000 | `20261203-1722_e515aa4_s5dblp_full_DRAFT`; NOT bit-identical to s1dblp5 — see ²¹ |
+| google_v1 | final | s5google_full | 573 s | FAILED in load_data — null_identity_share 0.125 (company); largest_cluster_share 0.5 (company_relation, contact, product, staff) | — | — | — | — | — | 120/133 = 0.902 (up from 0.511) | `20261203-1732_e515aa4_s5google_full_DRAFT`; F6a LOUD path not exercised this run, see ²¹ |
+| diffbot_zoominfo | provisional-key | s5dbz_full | 2778 s | FAILED in load_data — null_identity_share 0.321 (company, experience); largest_cluster_share 0.0686 vs 0.00694 (company, company_relation, experience, investment_round) | — | — | — | — | — | 157/169 = 0.929 | `20261203-1742_e515aa4_s5dbz_full_DRAFT`; FIRST pass of resolve WITHOUT OOM under 10 G — see ²¹ |
+| zoominfo | provisional-key | s5zoom_full | 1106 s | FAILED in load_data — null_identity_share 0.079 + largest_cluster_share 0.0122 vs 0.00117 (experience); flagged_clusters 71 vs 10 | — | — | — | — | — | 41/45 = 0.911 | `20261203-1831_e515aa4_s5zoom_full_DRAFT`; resolve now passes under cap (was s4 oom-kill), see ²¹ |
 
 **Crosswalk note:** google_v1 crosswalk scoring demands the truth's XW row
 ids, which no app run can observe; emitting app cluster ids would be
@@ -366,6 +371,29 @@ wall now includes a single-origin suite. s4 pagila/zoominfo/linkedin carry
 ⚠-dirty(test-only): fixer unit-test diff only, src identical at launch.
 Chain f4main's parent shell died externally ~12:57 (2 h lost; resumed as
 f4resume; false-positive pgrep lesson recorded in the bench skill).
+
+²¹ **F5 LIVE-VERIFICATION MISMATCH (queue rule: flag immediately) + memory wall
+breached + axis-(b) is now the single global blocker.**
+F5 memo (fixer c899071, "§D-A signature reproduced 4/4") vs LIVE app:
+abt_buy over-merged measured 119→**48** (memo predicted →**74**);
+dblp_acm NOT bit-identical: P 0.9248→0.9200, F1 0.9403→0.9378,
+over_merged 69→**72** — while all three hard-truth sets are byte-identical
+(2127/2224, 41/46, 252/270) and mapping improved 0.667→1.000 (I-9).
+Direction is favourable on abt_buy (fewer over-merges than predicted;
+must_not 50→65/124), but the memo's "absolute match" claim does not hold
+against the live runs — fixer's measurements were likely in-process replay,
+not app runs. Both readings stand side by side; owner sees the live numbers.
+MEMORY WALL BREACHED: diffbot_zoominfo completed full resolve (2778 s) and
+zoominfo too (1106 s) under the 10 G cap — the I-18 pack-matrix (aaa5e81)
+removed BOTH outstanding OOM deaths (s2dbz3 OOM, s4zoom oom-kill).
+AXIS-(b) IS THE GLOBAL WALL: 7 of the suites that now reach the load gate
+(chinook, pagila, linkedin, diffbot, zoominfo, google_v1, diffbot_zoominfo)
+all fail on null_identity_share / largest_cluster_share / flagged_clusters.
+google_v1 additionally: deps-LLM timed out again, F2 fallback clean (no
+abort); scope-LLM did NOT fail this run so F6a's LOUD path is UNVERIFIED,
+not passing. Bench is PAUSING heavy re-runs (linkedin comps etc.) until the
+fixer's next unit addresses axis-(b) or the owner rules on the invariants;
+final 20-suite pass held to a green-tree window.
 
 ## Suite-level verdicts so far
 
