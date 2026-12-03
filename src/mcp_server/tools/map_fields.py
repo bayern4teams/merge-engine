@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 from functools import lru_cache
 from typing import Any
@@ -603,9 +604,17 @@ def _apply_value_evidence_phase(
         if len(samples) >= 2:
             anchors.append((anchor_field, key, samples))
     if not anchors:
+        logger.warning(
+            "Value evidence phase: no anchors — no already-mapped column carries at "
+            "least two sample values, so %d undecided field(s) get no value-evidence "
+            "attempt (the sampling window carried no values for the destination-side "
+            "columns)",
+            len([f for f in remaining_fields if f not in field_mapping]),
+        )
         return 0
 
     mapped = 0
+    mapped_names: list[str] = []
     for field in remaining_fields:
         if field in field_mapping:
             continue
@@ -651,6 +660,20 @@ def _apply_value_evidence_phase(
             "mapped_by": "value_evidence",
         }
         mapped += 1
+        mapped_names.append(field)
+    if mapped:
+        logger.info(
+            "Value evidence mapped %d field(s) by agreement with anchored destination columns: %s",
+            mapped,
+            ", ".join(mapped_names),
+        )
+    else:
+        logger.warning(
+            "Value evidence mapped 0 field(s): no undecided field's samples reached "
+            "the acceptance overlap against any anchor (or the best evidence was not "
+            "unique to one destination column); name tiers and the mapping gate decide "
+            "the rest",
+        )
     return mapped
 
 
@@ -1051,40 +1074,92 @@ async def _decide_fields_with_llm(
                 blocks.extend(lines)
             dest_cols_str = "\n".join(blocks)
 
-        user_prompt = (
-            human_template.replace("{entity_type}", entity_type)
-            .replace("{dest_table}", str(dest_table))
-            .replace("{destination_schema}", dest_cols_str)
-            .replace("{source_fields_block}", _format_source_fields_block(fields, unified_schema))
+        # One prompt for every undecided field is how a whole mapping
+        # phase dies on a slow endpoint (measured: 29 fields in one prompt,
+        # two 60 s timeouts, llm_decided=0 — everything lost at once).
+        # Batch instead: sqrt(n)-sized batches (size DERIVED from the field
+        # count, no new tuning constant; `field_mapping_batch_size` in the
+        # run config overrides), each batch answered independently, and at
+        # most two failed calls phase-wide — partial decisions survive, a
+        # dead endpoint is given up on quickly, and the fallback is LOUD.
+        batch = (llm_config or {}).get("field_mapping_batch_size")
+        per_call = (
+            batch if isinstance(batch, int) and batch > 1 else max(2, math.isqrt(len(fields)))
         )
-        # Set when a reviewer sent the mappings gate back for rework.
-        hint = str((llm_config or {}).get("retry_hint") or "").strip()
-        if hint:
-            user_prompt = (
-                f"{user_prompt}\n\n--- REVIEWER FEEDBACK ON YOUR PREVIOUS ANSWER ---\n"
-                f"A human reviewed your previous output for this exact task and rejected "
-                f"it for the reason below. Produce a different answer that addresses it "
-                f"directly. Do not repeat the previous answer.\n\nReason: {hint}\n"
-            )
-
+        chunks = [fields[i : i + per_call] for i in range(0, len(fields), per_call)]
         client = LLMClient(llm_config)
-        result = await client.call_json(
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-        )
-        if not isinstance(result, dict):
-            logger.warning("LLM field-mapping returned non-dict; using heuristics")
-            return None
+        decisions: dict[str, dict[str, Any]] = {}
+        failures = 0
+        for chunk in chunks:
+            if failures >= 2:
+                break
+            user_prompt = (
+                human_template.replace("{entity_type}", entity_type)
+                .replace("{dest_table}", str(dest_table))
+                .replace("{destination_schema}", dest_cols_str)
+                .replace(
+                    "{source_fields_block}", _format_source_fields_block(chunk, unified_schema)
+                )
+            )
+            # Set when a reviewer sent the mappings gate back for rework.
+            hint = str((llm_config or {}).get("retry_hint") or "").strip()
+            if hint:
+                user_prompt = (
+                    f"{user_prompt}\n\n--- REVIEWER FEEDBACK ON YOUR PREVIOUS ANSWER ---\n"
+                    f"A human reviewed your previous output for this exact task and rejected "
+                    f"it for the reason below. Produce a different answer that addresses it "
+                    f"directly. Do not repeat the previous answer.\n\nReason: {hint}\n"
+                )
+            try:
+                result = await client.call_json(
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                )
+                if not isinstance(result, dict):
+                    raise TypeError(f"non-dict result of type {type(result).__name__}")
+            except Exception as exc:
+                failures += 1
+                logger.warning(
+                    "LLM field-mapping batch of %d fields for entity '%s' failed (%s); "
+                    "%d failed call(s) left before the remaining fields fall back to "
+                    "heuristic tiers",
+                    len(chunk),
+                    entity_type,
+                    exc,
+                    2 - failures,
+                )
+                continue
+            for field, dec in result.items():
+                if field in chunk and isinstance(dec, dict):
+                    decisions[field] = dec
 
-        decisions = {
-            field: dec for field, dec in result.items() if field in fields and isinstance(dec, dict)
-        }
-        logger.info(
-            "LLM decided %d/%d undecided fields for entity '%s'",
-            len(decisions),
-            len(fields),
-            entity_type,
-        )
+        missed = len(fields) - len(decisions)
+        if not decisions:
+            logger.warning(
+                "LLM field-mapping decided 0 of %d fields for entity '%s'; ALL fields "
+                "fall back to heuristic tiers (failed LLM calls: %d)",
+                len(fields),
+                entity_type,
+                failures,
+            )
+            return None
+        if failures or missed:
+            logger.warning(
+                "LLM field-mapping decided %d of %d fields for entity '%s'; %d field(s) "
+                "fall back to heuristic tiers (failed LLM calls: %d)",
+                len(decisions),
+                len(fields),
+                entity_type,
+                missed,
+                failures,
+            )
+        else:
+            logger.info(
+                "LLM decided %d/%d undecided fields for entity '%s'",
+                len(decisions),
+                len(fields),
+                entity_type,
+            )
         return decisions
 
     except Exception as exc:

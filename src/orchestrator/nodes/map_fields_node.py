@@ -68,6 +68,45 @@ def _entity_tables(state: dict[str, Any], entity_type: str) -> Iterator[tuple[st
             yield origin_id, table
 
 
+def _balanced_sample_window(records: list[dict[str, Any]], cap: int) -> list[dict[str, Any]]:
+    """First ``cap`` records, round-robined across origins.
+
+    Extraction appends origins sequentially, so a plain ``records[:cap]``
+    window is 100 % the FIRST origin whenever that origin alone exceeds
+    the cap — later origins then contribute nothing to the inferred types
+    or sample values, which starves every value-driven tier downstream
+    (measured on a live multi-origin run: a 500-record window that was
+    all of one registry's side-table, the other registry contributing
+    zero samples). Round-robin per ``_origin_id`` keeps every origin's
+    columns visible inside the same budget, first-records-first per
+    origin so the window stays deterministic.
+    """
+    if len(records) <= cap:
+        return list(records)
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for rec in records:
+        groups.setdefault(str(rec.get("_origin_id", "")), []).append(rec)
+    if len(groups) <= 1:
+        return records[:cap]
+    cursors = {origin: iter(group) for origin, group in groups.items()}
+    window: list[dict[str, Any]] = []
+    while len(window) < cap:
+        progressed = False
+        for origin in list(cursors):
+            try:
+                rec = next(cursors[origin])
+            except StopIteration:
+                del cursors[origin]
+                continue
+            window.append(rec)
+            progressed = True
+            if len(window) >= cap:
+                break
+        if not progressed:
+            break
+    return window
+
+
 def _metadata_only_fields(state: dict[str, Any], entity_type: str) -> set[str]:
     """P12: lower-cased field names that are ETL metadata in every discovered table of the entity
     that carries them. A field any origin treats as business stays mappable; a unified record has
@@ -255,7 +294,7 @@ async def map_fields(state: dict[str, Any]) -> dict[str, Any]:
         unified_schema: dict[str, Any] = {}
         if records:
             metadata_only = _metadata_only_fields(state, entity_type)
-            for rec in records[:_MAX_SAMPLE_RECORDS]:
+            for rec in _balanced_sample_window(records, _MAX_SAMPLE_RECORDS):
                 for key, value in rec.items():
                     if key.startswith("_") or key.lower() in metadata_only:
                         continue
