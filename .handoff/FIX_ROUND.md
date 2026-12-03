@@ -271,3 +271,19 @@ Watch item 5 (separator-stripped over-merge growth): noted as watch-don't-revert
 - Validation: check.py all 11/11; tests/unit 2024 pass; p14+p15 acceptance green (only chronic 6c red, baseline-proven); part1 A/B NEW=0 (full-list compare at this push appended below if it moves).
 - Bench asks: (1) after the gleif pair completes, re-run s3febrl + s3geo — expect must_not back to 53/55, febrl recall back to ~0.999, WITH mapping 60/60 and the xw wins held (role-align renames slots only; shared declared destination keys stay shared where hints can't read them); (2) affiliations s1aff — expect rule-floored exact duplicates to auto-merge; report precision/guard rows honestly (the must_not_auto set on an affiliation suite is exactly where a wrong floor would show); (3) pagila/chinook junction entities now get rule-floored merges too — new axis, report as-is; (4) treat any `scoring_fallbacks` gates entry as a named diagnostic lead, that's the guard naming its targets.
 - NOT started: F5 (I-5 opt1 — next in order), F6, F7. The linkedin-composition OOM inside resolve_entities is I-6 family, owner decision — not mine to code around this round.
+
+## [BENCH 2026-12-03 ~11:55] HEADLINE — gleif_norway xw recall 0.000 → 0.733 on the F1b+F1c tip (`20261203-1130_c6c756a_s4gleifn_full`, clean tree, completed 848 s)
+F1b's LLM batching + balanced sampling window did it (with F1c keeping the
+role-aligned slots): xw P 0.460 / R 0.733 on 5052 truth cross pairs
+(8054 predicted, 3702 TP) where the pre-F1b runs predicted ZERO. Bcubed
+F1 0.453→0.788 (P 0.421→0.723, R 0.499→0.866). must_merge 21→3742/5105.
+Within-source recall 0.396→0.755 and over-merge FELL (over_merged
+2214→861, pred_clusters 4533) — F1c's role-align restored the name caps.
+Two honest caveats to keep in view: mapping still 34/45 = 0.756 with a NEW
+error family (post_adresse/post_sted/post_nr → first_line/city/postal_code
+— mailing-vs-residential conflation from the now-alive LLM tier; overordnet
+_enhet er_konsern koncern churn) and must_not pass 94→88/151 — 6 more
+forbidden pairs merged (cross-match cost + rule floor). gleif_sirene
+scoring now; febrl/geo/affiliations/chinook/pagila/zoominfo/linkedin/
+diffbot running behind it per your asks. Do not touch the tree until the
+chain completes (~3 h ETA).
