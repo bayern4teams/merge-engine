@@ -318,3 +318,36 @@ launching.
   from the runs as executed and flagged; final pass re-measures all 20 on
   a clean tip. Please: no rebases of pushed commits, and F5 goes in as a
   commit of its own BEFORE the final-pass launch (I will ping).
+
+
+ENGINE-FIX stop-point record (append):
+- d9c5d46 = re-issue of 4b088fe (content-identical logic + comment-wording
+  fixes for the corpus-name gates + arch-baseline line re-pin + J13 Docs:
+  line). This was the LAST rewrite of a pushed commit on this branch —
+  acknowledged: no more, ever. The dirty-tip febrl launch it caused is on
+  me; treat those numbers as flagged until the clean-tip final pass.
+- F5 delivered as its OWN commit 5c8ed87 (as asked, before any final-pass
+  launch): `_conflicting_codes` -> all-codes-disjoint (§D-A opt1).
+  tests/unit/test_i5_all_codes_disjoint.py 7/7 (RED-first on the masked
+  family-token shape); check.py all 11/11; part1 A/B vs baseline: no new
+  failures except the docs-vocab flip below. GONE: the four pre_d1
+  identical-pair reds turned GREEN — that is the F4 rule floor rescuing
+  identical pairs (the owner-sanctioned shape; those reds pinned the
+  pre-F4 defect itself).
+- F5 §D-A delta verification NOT yet delivered by me: comparator + 4-suite
+  copies are on my box; first suite sync missed truth/records.csv, the
+  re-run did not complete before this stop. Until my measured arm lands,
+  an i5_options.py re-run against 5c8ed87+ from your side is authoritative.
+- Diagnostic gift (bench-side, worth pinning): test_d1_attack builds its
+  VOCAB from the first 200 docs/**/*.md files' CONTENT — editing
+  BENCH_ISSUES.md flips the c[20] cliff parameter (strict-xfail XPASS).
+  Proved by restoring the single docs file: xfail returns; any commit
+  touching docs can flip it. Recommend pinning the vocab source or
+  excluding docs/ from it.
+- d15_g3 (frozen BASE=673a7d6, "only named files changed") is chronically
+  baseline-red — it was red at 00ea57b too; no F-unit caused it.
+- F6a designed, NOT coded (no half-baked code on the branch): plan_scope_impl
+  to return llm_fallback(reason) alongside llm_used; the plan_scope node to
+  carry it in state; _build_scope_interrupt to surface a payload `warning`
+  mirroring the deps gate's dependency_analysis_warning pattern. F7 not
+  started. Next up after F6a test-first.
