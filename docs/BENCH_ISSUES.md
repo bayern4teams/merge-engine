@@ -309,6 +309,33 @@ and reached resolve_entities; all 3 runs including linkedin joins aborted 3/3.
 Predicates on the linkedin `experience`/`location` join edges. Real-vs-inferred
 cycle still to be established from the join-graph dump.
 
+**FIXED pending re-bench (F2, I-15).** Bench diagnostic
+(`.handoff/I15.join-graph-linkedin.md`, 2026-12-03): the cycle is NOT real
+and NOT a two-phase-load problem. Zero declared FKs on the linkedin side;
+the fallback coverage matrix's name-heuristic tier guessed
+`company.industry_id -> industry` (truth-labeled polymorphic_not_fk, ~all
+values dangle — the sampled join graph evaluated the pair and never
+confirmed it); collapsed to entity level that bogus edge turns the REAL
+junction FK into a 2-cycle; the deps-LLM then timed out and the
+except-handler's bare `topological_sort(fallback_tree)` raised
+`ValueError: Circular dependency detected` OUT OF THE HANDLER — the run
+died before the human dependency gate could see anything. Fix (two
+defences, no new constants): (a) `_matrix_to_dependency_tree` now takes the
+sampled join graph — a name-heuristic entry whose table pair the graph
+EVALUATED without ever confirming this direction is REFUTED and stays out
+(declared FKs are never refuted; a silent graph stays silent); (b)
+`_break_fallback_cycles` makes any remaining UNVERIFIED fallback tree a
+DAG, cutting the weakest edge of each cycle (heuristics first, declared
+only when no weaker edge exists, deterministic tie-break) and NAMING every
+cut in `dependency_analysis_warning` — the run degrades to the human gate
+loudly instead of dying silently. Genuinely declared cyclic topologies
+still get loadable orders or a named cut reviewed at the gate; the P10
+pre-load gate remains the backstop. Proof:
+tests/unit/test_f2_dependency_fallback.py (cycle reproduction + refutation
++ breaker + end-to-end node-degrades-not-dies); `check.py all` green;
+tests/part1 A/B NEW=0. Acceptance: the three linkedin-composition suites
+reach extraction (bench agent re-runs).
+
 ## I-16  cross-origin comparison dies at the projection — gleif xw recall 0.000 (the engine's reason to exist, dead)
 
 gleif_norway/gleif_sirene (`20261129-12*/5f842f7`, scorecard rows 15-16):

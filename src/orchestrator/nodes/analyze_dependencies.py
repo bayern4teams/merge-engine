@@ -297,8 +297,17 @@ async def analyze_dependencies(state: dict[str, Any]) -> dict[str, Any]:
                 logger.warning(
                     "LLM retry still returned invalid dependency tree; fallback to programmatic coverage matrix",
                 )
-                dependency_tree = _matrix_to_dependency_tree(matrix_entries, target_entities)
+                dependency_tree = _matrix_to_dependency_tree(
+                    matrix_entries, target_entities, graph=graph
+                )
+                dependency_tree, cut_edges = _break_fallback_cycles(dependency_tree, matrix_entries)
                 dependency_analysis_warning = "LLM dependency analysis returned incomplete results; fallback to programmatic FK coverage matrix."
+                if cut_edges:
+                    dependency_analysis_warning += (
+                        " A Circular dependency existed in the unverified fallback; "
+                        "the weakest edges were cut so this order can be reviewed: "
+                        + "; ".join(cut_edges)
+                    )
             else:
                 dependency_tree = parsed_tree
         else:
@@ -361,11 +370,24 @@ async def analyze_dependencies(state: dict[str, Any]) -> dict[str, Any]:
         msg = f"Dependency analysis failed: {exc}"
         logger.error(msg, exc_info=True)
         errors.append(msg)
-        fallback_tree = _matrix_to_dependency_tree(matrix_entries, target_entities)
+        # F2 (I-15): `topological_sort` used to be called bare HERE, so a
+        # cycle in this UNVERIFIED fallback tree raised ValueError out of
+        # the except-handler and killed the workflow before the dependency
+        # gate existed to review it (3/3 I-15 handoff). Refute name guesses the
+        # sampled join graph already evaluated, then break whatever cycle
+        # still remains — loudly (the cut is named in the warning and the
+        # original failure stays in `errors`), so the human gate decides.
+        fallback_tree = _matrix_to_dependency_tree(matrix_entries, target_entities, graph=graph)
+        fallback_tree, cut_edges = _break_fallback_cycles(fallback_tree, matrix_entries)
         warning = (
             "Dependency order is UNVERIFIED — the LLM analysis failed, so order fallback "
             "to programmatic FK coverage matrix heuristics. Review carefully before approving."
         )
+        if cut_edges:
+            warning += (
+                " A Circular dependency existed in the unverified fallback; "
+                "the weakest edges were cut so this order can be reviewed: " + "; ".join(cut_edges)
+            )
         return {
             "dependency_tree": fallback_tree,
             "column_dependencies": _extract_declared_column_dependencies(schemas),
@@ -547,9 +569,26 @@ def _format_coverage_matrix(matrix_entries: list[dict[str, str]]) -> str:
 
 
 def _matrix_to_dependency_tree(
-    matrix_entries: list[dict[str, str]], target_entities: list[str]
+    matrix_entries: list[dict[str, str]],
+    target_entities: list[str],
+    graph: JoinGraph | None = None,
 ) -> dict[str, list[str]]:
-    """Convert coverage matrix entries to an entity-level dependency tree dict."""
+    """Convert coverage matrix entries to an entity-level dependency tree dict.
+
+    ``graph`` (F2, I-15): when the sampled join graph is given, a
+    name-heuristic entry whose table pair the graph EVALUATED against real
+    values, without ever confirming this direction, is REFUTED and stays
+    out of the tree — the graph already contained-checked those values and
+    they dangle (measured on the I-15 suites: a suffixed-id name guess onto
+    a same-suffix lookup table, truth-labeled polymorphic_not_fk, nearly
+    every value dangling; after destination-entity collapse that one bogus
+    edge turns the real junction-table FK into a 2-cycle that aborts the
+    whole run — see the .handoff/I15 handoff). A graph that never touched
+    the pair stays SILENT: no nodes, no evaluation — the heuristic keeps
+    its (unverified) edge, exactly as before this parameter;
+    `_break_fallback_cycles` is what then saves the run. Declared FKs are
+    never refuted — a stated constraint is fact, a name match is a guess.
+    """
     dep_tree: dict[str, list[str]] = {e: [] for e in target_entities}
     for m in matrix_entries:
         child = m.get("child_entity")
@@ -561,9 +600,125 @@ def _matrix_to_dependency_tree(
             and parent in target_entities
             and child != parent
             and parent not in dep_tree[child]
+            and not _graph_refutes_heuristic_edge(graph, m)
         ):
             dep_tree[child].append(parent)
     return dep_tree
+
+
+def _graph_refutes_heuristic_edge(graph: JoinGraph | None, m: dict[str, str]) -> bool:
+    """True when ``graph`` evaluated this name-heuristic entry's table pair
+    against sampled values and this direction never became a verified
+    edge (see `_matrix_to_dependency_tree`). Only name guesses can be
+    refuted; declared FKs and LLM rationales pass through untouched.
+    """
+    if graph is None:
+        return False
+    if not str(m.get("rationale", "")).startswith("Column match heuristic"):
+        return False
+    child_raw = (m.get("child_origin"), m.get("child_table"))
+    parent_raw = (m.get("parent_origin"), m.get("parent_table"))
+    if not all(child_raw) or not all(parent_raw):
+        return False
+    child = (str(child_raw[0]), str(child_raw[1]))
+    parent = (str(parent_raw[0]), str(parent_raw[1]))
+    if child not in graph.nodes or parent not in graph.nodes:
+        return False
+    pair = {child, parent}
+    evaluated = False
+    for edge in graph.neighbors(child):
+        edge_pair = {
+            (edge.child_origin, edge.child_table),
+            (edge.parent_origin, edge.parent_table),
+        }
+        if edge_pair != pair:
+            continue
+        evaluated = True
+        if (
+            (edge.child_origin, edge.child_table) == child
+            and (edge.parent_origin, edge.parent_table) == parent
+            and edge.confidence in _VERIFIED_CONFIDENCES
+        ):
+            return False
+    return evaluated
+
+
+def _find_cycle_edges(tree: dict[str, list[str]]) -> list[tuple[str, str]] | None:
+    """One cycle of ``tree`` as a list of (child_entity, parent_entity)
+    edges, or None when the graph is acyclic. Iterative DFS with the search
+    path kept so the back edge reconstructs its cycle; entity graphs are
+    tens of nodes, so the path walk is negligible."""
+    colour: dict[str, int] = {}
+    for start in sorted(tree):
+        if colour.get(start):
+            continue
+        path: list[str] = [start]
+        colour[start] = 1
+        stack: list[tuple[str, Any]] = [(start, iter(sorted(tree.get(start, []))))]
+        while stack:
+            node, deps = stack[-1]
+            advanced = False
+            for dep in deps:
+                if dep == node:
+                    continue
+                state = colour.get(dep, 0)
+                if state == 1:
+                    cut = path.index(dep)
+                    return [(path[i], path[i + 1]) for i in range(cut, len(path) - 1)] + [
+                        (node, dep)
+                    ]
+                if state == 0:
+                    colour[dep] = 1
+                    path.append(dep)
+                    stack.append((dep, iter(sorted(tree.get(dep, [])))))
+                    advanced = True
+                    break
+            if not advanced:
+                colour[node] = 2
+                stack.pop()
+                path.pop()
+    return None
+
+
+def _break_fallback_cycles(
+    dep_tree: dict[str, list[str]], matrix_entries: list[dict[str, str]]
+) -> tuple[dict[str, list[str]], list[str]]:
+    """Make an UNVERIFIED fallback tree a DAG by cutting the weakest edge of
+    every cycle it contains; returns ``(acyclic_tree, cut_report)``.
+
+    F2 (I-15): the fallback tree used to reach `topological_sort` INSIDE
+    the node's except-handler; its `ValueError: Circular dependency
+    detected` escaped and killed the workflow before the human dependency
+    gate — 3/3 I-15 composition runs died there with no warning, no
+    review, no scores. A cycle in the FALLBACK tree degrades instead: a
+    declared FK is only ever cut when a cycle carries no weaker edge
+    (deterministic, and the cut is named in the warning so the gate
+    reviewer sees exactly what was dropped and why), name heuristics are
+    cut first, ties break deterministically. The pre-load mapping-coverage
+    gate stays the backstop for any order the human then approves.
+    """
+    declared = {
+        (m.get("child_entity"), m.get("parent_entity"))
+        for m in matrix_entries
+        if str(m.get("rationale", "")).startswith("Declared FK")
+    }
+    tree = {entity: list(deps) for entity, deps in dep_tree.items()}
+    cut: list[str] = []
+    while True:
+        cycle = _find_cycle_edges(tree)
+        if not cycle:
+            return tree, cut
+        child, parent = min(cycle, key=lambda edge: (edge in declared, edge[0], edge[1]))
+        tree[child] = [dep for dep in tree.get(child, []) if dep != parent]
+        rationale = next(
+            (
+                str(m.get("rationale", ""))
+                for m in matrix_entries
+                if (m.get("child_entity"), m.get("parent_entity")) == (child, parent)
+            ),
+            "no matching matrix entry (LLM-authored or cached edge)",
+        )
+        cut.append(f"{child} depends on {parent} — {rationale}")
 
 
 def _join_graph_to_dependency_tree(
