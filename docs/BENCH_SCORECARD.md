@@ -31,6 +31,14 @@ carries the flag **`provisional-key`** except `google_v1` (owner-final).
 | diffbot_zoominfo_linkedin | provisional-key | s2dzl_full | 379 s | FAILED before extraction — circular dependency¹⁶ | — | — | — | — | — | — | `20261129-1306_5f842f7_s2dzl_full_DRAFT`; I-15 third occurrence, see ¹⁶ |
 | gleif_norway | provisional-key | s3gleifn_full | 956 s | 0.0012/0.0053/0.0020 (all); xw 0/5052¹⁸ | bcubed F1 0.457; exact-cluster 0.000¹⁸ | — | — | — | 0.000 (0 pred cross-source) | 34/45 = 0.756 | `20261203-0716_7f000f9_s3gleifn_full`; completed, xw STILL 0.000 post-F1, see ¹⁸ |
 | gleif_sirene | provisional-key | s3gleifs_full | 678 s | 0.0034/0.0121/0.0054 (all); xw 0/5102¹⁸ | bcubed F1 0.585; exact-cluster 0.000¹⁸ | — | — | — | 0.000 (0 pred cross-source) | 30/33 = 0.909 | `20261203-0733_954acf6-dirty_s3gleifs_full`; completed, xw STILL 0.000 post-F1, see ¹⁸ |
+| febrl | provisional-key | s3febrl_full | 1063 s | 0.996 / 0.917 / 0.955 (missing 0; xw 0.992/0.943¹⁹) | bcubed F1 0.982; (must_merge 12815/13972; must_not_auto 76/76; must_not 100/100)¹⁹ | — | — | — | 0.992/0.943 | 60/60 = 1.000 | `20261203-1004_f607eeb_s3febrl_full`; see ¹⁹ |
+| geo_settlements | provisional-key | s3geo_full | 328 s | 0.988 / 0.533 / 0.692 (missing 0; xw 0.992/0.533¹⁹) | bcubed F1 0.793; (must_merge 2339/4391; must_not 44/55)¹⁹ | — | — | — | 0.992/0.533 | 32/32 = 1.000 | `20261203-1022_f607eeb_s3geo_full`; see ¹⁹ |
+| musicbrainz20k | provisional-key | s3mbz_full | 836 s | 0.903 / 0.337 / 0.491 (missing 0; xw 0.961/0.337¹⁹) | bcubed F1 0.802; (must_merge 5473/16250; must_not 199/200)¹⁹ | — | — | — | 0.961/0.337 | 50/50 = 1.000 | `20261203-1028_f607eeb_s3mbz_full`; see ¹⁹ |
+| amazon_google | provisional-key | s3amaz_full | 690 s | 0.073 / 0.059 / 0.065 (missing 0; xw 0.446/0.022¹⁹) | bcubed F1 0.792; (must_merge 92/1553; must_not_auto 59/295; must_not 331/423)¹⁹ | — | — | — | 0.446/0.022 | 12/12 = 1.000 | `20261203-1043_f607eeb-dirty_s3amaz_full` ⚠-dirty; see ¹⁹ |
+| dblp_scholar_sub8k | provisional-key | s3ds8k_full | 1191 s | 0.568 / 0.466 / 0.512 (missing 0; xw 0.936/0.555¹⁹) | bcubed F1 0.975; (must_merge 270/579; must_not_auto 1/1; must_not 14/17)¹⁹ | — | — | — | 0.936/0.555 | 12/12 = 1.000 | `20261203-1055_f607eeb-dirty_s3ds8k_full` ⚠-dirty; see ¹⁹ |
+| diffbot_linkedin | provisional-key | s3dl_full | 2354 s | FAILED at cgroup cap — oom-kill at MemoryMax=10 G in resolve_entities¹⁹ | — | — | — | — | — | — | `20261203-0750_1755d06_s3dl_full`; I-15 ABORT GONE (F2 verified 1/3 — deps fell back cleanly, pipeline ran 39 min deeper), new death axis, see ¹⁹ |
+| zoominfo_linkedin | provisional-key | s3zl_full | 2751 s | FAILED at cgroup cap — oom-kill at MemoryMax=10 G in resolve_entities¹⁹ | — | — | — | — | — | — | `20261203-0830_a8036cb_s3zl_full`; I-15 abort gone (F2 2/3), see ¹⁹ |
+| diffbot_zoominfo_linkedin | provisional-key | s3dzl_full | 2817 s | FAILED at cgroup cap — oom-kill at MemoryMax=10 G in resolve_entities¹⁹ | — | — | — | — | — | — | `20261203-0916_66d2d42_s3dzl_full`; I-15 abort gone (F2 3/3), see ¹⁹ |
 
 **Crosswalk note:** google_v1 crosswalk scoring demands the truth's XW row
 ids, which no app run can observe; emitting app cluster ids would be
@@ -286,6 +294,38 @@ Destination over-insert unchanged (7898 vs 5000 rows; gleif extracted
 10718 vs 5052). Repro of (c): read `logs/spool/wf_*.duckdb`
 `rows_company` first-500 order + `_sample_values_agree`, or replay the
 checkpoint channels; arithmetic in `.handoff/FIX_ROUND.md`.
+
+¹⁹ **F1+F2 regression batch (5 scored + 3 cgroup-OOM):** launched on
+tip `1755d06` (F1+F2 in; F1b/F3 landed mid-chain — later suites consumed
+`f607eeb`), single session, 10 G cap. **I-9 ACCEPTANCE VERIFIED**: mapping
+accuracy after the per-supplying-origin fan-out is now 60/60 (febrl,
+was 20/60), 32/32 (geo, was 14/32), 50/50 (mbz, was 22/50), 12/12 (amazon,
+was 0.750), 12/12 (ds8k, was 0.667). ER deltas: dblp_scholar_sub8k F1
+0.330→0.512 (P 0.458→0.568, R 0.257→0.466 — biggest jump seen all round,
+balanced-window/fit side-effects welcome); amazon_google must_not_auto pass
+40/295→59/295, must_not 252/423→331/423, mapping clean, ER still weak
+(F1 0.065); febrl REGRESSION on recall 0.999→0.917 (must_merge
+13953→12815/13972, −1138) at P 0.996 — over-merge preference says flag not
+revert, but the fixer should explain it (fit input changed?); geo REGRESSION
+on FORBIDDEN pairs: must_not pass 53/55→44/55 (P 0.994→0.988, R
+0.430→0.533) — more forbidden merges, this one is gate-relevant; mbz flat
+(0.935/0.358→0.903/0.337). New quality false-alarms on two suites
+(mbz `sane_bounds:year`, `uniqueness:id`; amazon `gx_format:price:numeric`,
+`not_null:name`) — has_quality_failure=True despite completed runs, watch
+axis. `s3amaz`/`s3ds8k` carry ⚠-dirty (fixer WIP in tree at launch; tree
+was explicitly clean only for the gleif window — numbers flagged, final
+pass re-measures clean). **I-15/F2 VERIFIED 3/3**: all three
+linkedin-composition runs passed analyze_dependencies where they previously
+aborted at ~379 s (deps-LLM still times out, FallbackTree now degrades to
+gate silently-no-more, runs live 39-47 min deeper). New wall: each died by
+kernel oom-kill exactly at the 10 G MemoryMax inside resolve_entities
+(peak 10G, swap 0; diffbot_linkedin RSS ~4 GB mid-`experience`-entity
+resolution, 307,663 candidate pairs fitted) — the cap did its job, machine
+safe, this is the linkedin-scale memory axis (I-6 family), NOT a guard
+failure. Owner policy: not a MEM_ABORT (floor never breached). The three
+suites CANNOT complete under the current cap with the current app memory
+profile — owner decision needed (raise cap for linkedin comps, or app-side
+chunked resolve like F7 will do for diffbot_zoominfo fits).
 
 ## Suite-level verdicts so far
 

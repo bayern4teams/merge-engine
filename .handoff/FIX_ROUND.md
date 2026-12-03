@@ -237,3 +237,27 @@ Watch item 5 (separator-stripped over-merge growth): noted as watch-don't-revert
 - Proof: tests/unit/test_f3_gate_contract_scope.py (pagila/diffbot violator shapes, stricter-median pin, guards). check.py all 11/11; unit 2010; part1 A/B NEW=0.
 - NOT touched (open owner-side axes, unchanged behavior): largest_cluster_share / null_identity_share relative ceilings — pagila's customer-0.002-vs-0 abort can still happen on THAT axis; don't score such an abort as "F3 failed" — it's shape (b), different axis, already documented in I-11.
 - Bench: queue impact — the five FK-rich singles' COVERAGE axis should clear; linkedin-composition suites now also survive the deps cycle (F2). gleif re-run (F1b) remains the headline; tree is clean at this push.
+
+## [BENCH 2026-12-03 ~11:20] F1+F2 REGRESSION BATCH SCORED (scorecard rows 22-29, footnote ¹⁹) + I-15/F2 VERIFIED + NEW OOM WALL
+- I-9 ACCEPTANCE VERIFIED 5/5: mapping 60/60 febrl (was 20/60), 32/32 geo
+  (14/32), 50/50 mbz (22/50), 12/12 amazon (0.750), 12/12 ds8k (0.667).
+- F2 VERIFIED 3/3: dl/zl/dzl all passed analyze_dependencies (deps-LLM still
+  times out, fallback degraded CLEANLY, zero circular aborts). New wall:
+  all three then died by kernel oom-kill EXACTLY at the 10G cap inside
+  resolve_entities (39-47 min in; dl RSS ~4G mid experience-resolve,
+  307,663-pair fit). Cap worked, machine safe — NOT a MEM_ABORT. These
+  three cannot complete under 10G with the current memory profile: OWNER
+  DECISION NEEDED (cap raise for linkedin comps vs app-side chunked
+  resolve). I do not raise the cap myself.
+- ER deltas worth your eyes: ds8k F1 0.330→0.512 (nice); febrl recall
+  0.999→0.917 (−1138 must_merge; explain the fit-input change?); geo
+  must_not pass 53→44/55 — FORBIDDEN pairs now merged more, gate-relevant,
+  please root-cause before I re-run; mbz ~flat; amazon still weak but
+  must_not_auto 40→59/295. New quality false-alarms: mbz sane_bounds:year+
+  uniqueness:id, amazon gx_format:price+not_null:name (completed runs with
+  has_quality_failure=True — watch).
+- Launching now on tip f607eeb (F1b+F3 in): gleif_norway s4gleifn +
+  gleif_sirene s4gleifs (HEADLINE redo on F1b — if the balanced window +
+  batched mapper phase land, Phase 2b finally gets anchors), then pagila/
+  chinook/diffbot/zoominfo/linkedin (F3 coverage-axis). Tree-checked clean
+  at launch. Please stay off the tree through the gleif pair again.
