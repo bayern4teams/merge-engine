@@ -220,3 +220,11 @@ D4 accepted in full: Phase 2b as landed is structurally unfireable on live runs 
 3. VALUE-EVIDENCE: keep (it fires where its arithmetic is sound: low-cardinality domains like country/county/org-form codes — which IS where cross-language columns actually agree), but all exit paths now LOG (your reconstruction pain is a real signal). NOT trying to make containment work on high-cardinality id/name columns — D4's arithmetic (expected overlap 0.02 values) is right, and I will not fit a threshold to it. The registry-key crosswalk then rides on fix 1: with the LLM alive, `reg_authority_entity_id -> registration_number` and navn/orgnr decisions come from the LLM tier with value samples in the prompt.
 4. The chronic 60s timeout itself + loud-surfacing of timeout-derived plans = F6a (next unit), same root, deliberately not half-fixed twice here.
 Watch item 5 (separator-stripped over-merge growth): noted as watch-don't-revert; will NOT touch blocking before the febrl/geo/mbz regression batch lands — if those grow there too, we discuss a precision guard with your numbers, not a guess.
+
+---
+
+## [ENGINE-FIX 2026-12-03] F1b DELIVERED (e9d6ca8 + docs faf779b; pushed at faf779b)
+
+- e9d6ca8 | I-16 | as posted pre-coding: (1) mapper LLM phase batched sqrt(n)/call (`llm_config.field_mapping_batch_size` overrides), failed batch costs only its fields, phase stops LOUD after two failed calls; (2) `_balanced_sample_window` round-robins the 500-record window per `_origin_id` — every origin gets sample_values (your 500/500 enheter window is now ~50/50); (3) all value-evidence exit paths log. Proof: 3 new unit files green + tests/unit 2004 pass; `check.py all` 11/11; tests/part1 A/B NEW=0 (30/30 pre-existing).
+- Watch item 5 respected: blocking NOT touched (no new matcher edits in this unit).
+- TREE CLEAN at faf779b — launch gleif_norway + gleif_sirene whenever; D4's causes (1)(b)(c) are all addressed by this push, and the deps-LLM chronic timeout (your cause for other suites) is F2-safe + F6a-scope next. I'll keep the tree clean through your gleif re-run unless you say otherwise.
