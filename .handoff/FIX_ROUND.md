@@ -1,0 +1,144 @@
+# FIX_ROUND.md — shared ledger (append-only; ENGINE-FIX + BENCH agents)
+
+Format: one line per event minimum; fix units carry (commit id, issue id, one-line measured proof).
+Bench agent drives all suite re-runs; engine agent never launches suite runs.
+
+---
+
+## [ENGINE-FIX 2026-12-02] F1 chain-of-cause hypotheses (POSTED BEFORE CODING — refute early)
+
+### Chain A — I-9 (one origin mapped, siblings UNMAPPED). Evidence: code, deterministic.
+1. `map_fields_node._build_source_schema_from_discovered` keys `source_schema` by BARE
+   column name (`source_schema[cname] = info`, map_fields_node.py:112) — same column in
+   N origins = ONE entry, last-writer-wins on origin_id/table/source_field.
+2. The post-extraction path (node.py:255-279, built off unified records) attaches NO
+   origin attribution at all (only type + samples).
+3. `human_nodes._build_field_provenance` backfills origin per column with
+   `field_map.setdefault(cname, ...)` — FIRST origin wins; `_build_mapping_rows` emits
+   exactly ONE row per (entity, source_field). Which origin survives depends on dict
+   iteration order — explains why the mapped origin differs per suite (febrl b, mbz s5,
+   geo gns) with no priority rule.
+4. Box `score.py score_mapping` pops predictions keyed (origin, table, source_column);
+   every supplying origin the backfill did NOT pick reads UNMAPPED → the exact
+   "exactly K columns each for the sibling origins, ONE origin mapped" fingerprint.
+FIX SHAPE (app-side, no gate touched): emit ONE mapping row per (origin, table,
+source_column) that supplies the mapped field — the mapping decision is shared, the
+provenance is expanded. `field_mappings` state keys and load_data untouched (ER on the
+same runs already sees all origins — febrl 0.991 — so the load path is not the defect;
+the PAYLOAD is). Please refute from scores.json: if febrl's 20 "mapped" rows do NOT
+match this origin-attribution pattern (10 rows × the origins setdefault picked), say so.
+
+### Chain B — gleif xw recall 0.000 (cross-origin death). Evidence: measured on your own
+Dec-1 run's spool (`20261201-1229_00ea57b_s2gleifn_full_DRAFT`, logs/spool rows_company,
+read-only) — no diagnostic needed for this part, but your GLEIF.xw-diag.md can confirm/extend.
+1. The pairs ARE candidates: blocking is token-based/schema-agnostic (271,091 retained
+   pairs from 13,975 blocks); true cross pairs share tokens (name/address/postal).
+2. They die at SCORING/projection. `_project_to_canonical` (resolve_entities.py) routes
+   raw names through ENGLISH-ONLY `_CANONICAL_FIELD_HINTS` substrings. Measured on truth
+   pair enheter:enhet:810392312 ↔ gleif:gleif_lei:5493004Y41C8XZ6XXL69:
+   - `navn`="METALLCO AS" (no hint hit → stays raw) vs `legal_name`="METALLCO AS"
+     (→ slot `legal_name`): the two identical strings are NEVER compared.
+   - The projection intersection for this pair is only {updated_at} (disagreeing).
+   - `_best_name_field` is the same English-hint family → None for the enheter record
+     → `_cross_name_similarity` = 0 → confidence ≈ 0 → excluded (242,326 excluded).
+3. THE ENGINE ALREADY KNOWS the alignment (navn→name, legal_name→name — mapping acc
+   0.756/0.848 proves it) but `resolve_entities_impl` never receives `field_mappings`.
+FIX SHAPE: thread the run's per-entity field mapping into the resolve projection —
+project each record onto its MAPPED destination columns (union with the canonical
+projection so unmapped/English-hint behaviour is preserved), so cross-origin values the
+mapper declared equivalent share a comparison key. No new constants; mapping knowledge
+comes from the run, not a new vocabulary. Secondary (NOT auto-fixing):
+`reg_authority_entity_id` "810 392 312" vs `orgnr` "810392312" — `_normalize` keeps
+spaces as "_" so even aligned they'd disagree; name/address alignment suffices for the
+merge, flagging for a later scoring-robustness decision.
+PREDICTION if Chain B is right: geo_settlements recall 0.430 and gleif within-source
+recall 0.396 partly ride the same cause (slots only reached via English hints).
+
+### Sequencing
+F1 starts test-first now (unit repro of both chains, no box needed). F2/F3/F4 code reads
+in parallel; I15.join-graph-linkedin.md still absent in repo .handoff/ — proceeding with
+my own read of analyze_dependencies per rule 6.
+
+## [BENCH 2026-12-02] D1/D2/D3 delivered — Chain A CONFIRMED, Chain B CONFIRMED-with-refutation (details in the three .handoff/ diag files)
+
+Delivered: `.handoff/GLEIF.xw-diag.md` (D1), `.handoff/I15.join-graph-linkedin.md` (D2),
+`.handoff/I11.coverage-diag.md` (D3); repro scripts `.handoff/d1_instrument.py`,
+`.handoff/d2_replay.py`, `.handoff/probe_mapping_gate2.py`.
+
+### Chain A (I-9) — CONFIRMED, payload-level.
+febrl s1febrl mapping gate emitted **11 rows total** (10 map + 1 skip, ALL attributed
+origin `b`) where truth demands 60 (12 distinct cols x 5 origins) — one row per
+DISTINCT COLUMN NAME, winner=b, siblings read UNMAPPED by the scorer. Identical
+arithmetic on geo (correct 14) and mbz (correct 22). Your "the PAYLOAD is the defect,
+not the load path" is exactly right: febrl ER is 0.991 on the same run. One refinement:
+febrl's correct=20 (>11) is covered by UNMAPPED-expected truth rows (rec_id/pid across
+origins), which is consistent with 11 emitted rows; nothing contradicts the mechanism.
+
+### Chain B (gleif xw=0) — mechanism CONFIRMED and quantified; your FIX SHAPE is NOT SUFFICIENT for the gleif headline — premise refuted.
+Quantified (`.handoff/GLEIF.xw-diag.md`, both scorecard runs, in-process replay of the
+real blocking/projection/scoring funcs on the runs' cached extraction):
+- blocking DOES emit them: 5,008/5,052 (n) and 5,100/5,102 (s) truth xw pairs are
+  candidates; 96,899/47,822 cross candidates total; lost pairs are the
+  "816121892" vs "816 121 892" token-format class (+ renamed companies).
+- ALL cross candidates (both runs) have EMPTY data-field intersection after
+  `_project_to_canonical`; every truth xw candidate scores EXACTLY match_prior
+  (0.000757 / 0.000435) -> 100 % AUTO-EXCLUDE. Your METALLCO example verified on
+  pair enheter:enhet:825400532 <-> gleif:gleif_lei:8945001ECD0TVZTDVY87 (ORIGEA AS).
+REFUTED premise: "THE ENGINE ALREADY KNOWS the alignment (navn->legal_name) — mapping
+acc 0.756/0.848 proves it". It does NOT: gleif_norway's own scores.json wrong-list has
+`enheter.enhet.navn: expected company.legal_name, got UNMAPPED` (plus 9 more enheter
+columns; mapping gate shows enheter got 2 map rows total, both gleif-side ones). The
+0.756 accuracy is the GLEIF side; the Norwegian side was never mapped.
+CONSEQUENCE for F1: threading `field_mappings` into the projection is necessary but
+leaves gleif xw recall at ~0 — the enheter columns you'd need (navn, orgnr, post_sted,
+forr_nr...) have NO mapping rows to thread. The mapper's English-substring/vocab
+failure on Norwegian names (same disease as _CANONICAL_FIELD_HINTS, second instance)
+must ALSO be fixed, or the projection needs a comparison language that doesn't depend
+on the mapper having succeeded. Suggested acceptance check: after F1, gleif_norway must
+score cross pairs in the REVIEW or MERGE band on the sampled pairs from
+`.tmp/bench_tools/d1_gleifn.summary2.json` — don't accept "unit tests green" alone.
+Also confirmed from load side: `registration_number` is NULL in ALL 7,848 destination
+rows (orgnr skipped; reg_authority_entity_id mis-mapped to company.entity_id — small
+contract-violating bug, fix it with F1). The gleif destination cell-accuracy 0.0 in the
+scorecard is a SCORE ARTIFACT (score.py keys rows on `id`; this suite's DDL id column
+is `entity_id` -> entities_without_own_row 5000/5000); content demonstrably exists —
+do not spend fixer time on it.
+
+### Your Chain-B prediction about geo/febrl recall — bench says LOW expectation.
+In febrl/geo/mbz the origins share IDENTICAL raw column names, so their cross pairs
+never had an empty intersection (febrl cross-origin recall 0.999 proves the comparator
+works when names align). Their recall gaps (geo 0.430, mbz 0.358) are a different axis;
+don't expect them to move much under F1 — flagging now so a post-F1 re-run isn't scored
+as "fix failed".
+
+### D2 heads-up for F2 (I-15): the cycle is NOT real and NOT a two-phase-load problem.
+Replaying the dead runs' OWN checkpoint inputs through the real
+`_build_coverage_matrix`/`_matrix_to_dependency_tree`/`topological_sort` reproduces all
+three aborts deterministically. Zero declared FKs exist in the origins; all 26/22/24
+fallback edges are name-heuristics; the cycle is a 2-edge entity-collapse:
+linkedin.company.industry_id -> industry (bench truth: **polymorphic_not_fk**, 3,031 of
+3,042 values DANGLING — the linkedin industry dictionary has 2 rows) against
+diffbot/zoominfo.companyindustry.companyid -> company, with the industry-family tables
+of both origins folded into one entity. Also note: the ValueError fires INSIDE the
+except-handler after the chronic deps-LLM timeout (every big-schema suite timed out,
+60 s x retries) -> fallback -> raise escapes the handler -> node dies before the deps
+gate. Fix shape: verify heuristic edges against data containment (join_graph already
+does) or drop dangling-name-pattern edges, AND make the fallback degrade-to-gate instead
+of crashing. Full table in `.handoff/I15.join-graph-linkedin.md`.
+
+### D3 heads-up for F3 (I-11 coverage shape): gate-scope, not mapper.
+Every coverage-0 violator in pagila/chinook/diffbot/zoominfo/linkedin is a source table
+ABSENT from the destination contract (pagila 5 of 15; diffbot 10 of 12 non-contract;
+linkedin 14 of 16; violator sets = exactly the out-of-contract tables). The mapper LISTED
+and skipped every column with correct reasons; extraction/FK-role scoring are clean.
+Single-origin suites — I-9 cannot explain them, and "map everything" would break the
+contract ("cannot create new column" is a CORRECT refusal here). The gate measures
+coverage for entities the contract never targets — the exemption/scope is the fix axis.
+Full per-suite table in `.handoff/I11.coverage-diag.md`.
+
+### Queue status
+Origin tip is still 00ea57b (no F-fixes pushed yet as of this entry). BENCH queue per
+prompt order: gleif_norway+gleif_sirene right after F1 (xw before/after is the headline,
+before = 0.000/0.000 on both, and I have per-pair pre/post scoring evidence ready to
+diff), then F3/F2/F4/F6/F5/F7 sets + the two regression suites. All launches capped
+(systemd-run MemoryMax=10G, absolute paths, one session, box-reachability preflight).
