@@ -180,6 +180,22 @@ Cost is measured (the two mapping/conflict numbers above). Priority: blocks
 any mapping-accuracy acceptance on every multi-origin suite (most of the
 remaining program).
 
+**FIXED pending re-bench (F1).** Attribution settled by measurement
+(`.handoff/GLEIF.xw-diag.md` CONFIRMED the chain posted to FIX_ROUND.md):
+the gate payload emitted ONE row per DISTINCT COLUMN NAME —
+`_build_field_provenance` backfilled origin with first-origin-wins
+`setdefault`, `_build_mapping_rows` emitted one row per (entity,
+source_field), and the box scorer reads every non-emitted (origin, table,
+column) UNMAPPED. The mapping DECISION was always shared across origins
+(febrl ER 0.991 on the same run — the load path was never the defect, the
+PAYLOAD was). Fix: mapped rows are expanded per supplying (origin, table)
+(`_build_field_provenance` returns every supplying origin; row builder
+fans out); skip rows keep the first-origin display contract. Proof:
+`tests/unit/test_multi_origin_mapping_rows.py` (expansion, shared-decision
+carried, single-origin byte-identical, empty-tag UI contract kept),
+`check.py all` green, `tests/part1` A/B 0 new failures. Acceptance:
+febrl/geo/musicbrainz mapping rows re-scored by the bench agent.
+
 ## I-10  single-column within-origin suite: match model fits to match_prior=0.000 and excludes EVERY candidate pair
 
 affiliations (s1aff, `20261126-1623_80fee52_s1aff_full_DRAFT`): one origin,
@@ -292,3 +308,43 @@ result: diffbot_zoominfo WITHOUT linkedin passed analyze_dependencies clean
 and reached resolve_entities; all 3 runs including linkedin joins aborted 3/3.
 Predicates on the linkedin `experience`/`location` join edges. Real-vs-inferred
 cycle still to be established from the join-graph dump.
+
+## I-16  cross-origin comparison dies at the projection — gleif xw recall 0.000 (the engine's reason to exist, dead)
+
+gleif_norway/gleif_sirene (`20261129-12*/5f842f7`, scorecard rows 15-16):
+predicted ZERO of 5,052 / 5,102 known truth cross-source pairs
+(xw recall 0.000/0.000) while within-source merging ran normally. Full
+chain established by `.handoff/GLEIF.xw-diag.md` (BENCH, in-process replay
+of the runs' cached extraction): blocking emits 99.1 %/99.96 % of the truth
+pairs; they die at `_project_to_canonical` — the canonical comparison
+vocabulary is English substrings, so `navn`="METALLCO AS" and
+`legal_name`="METALLCO AS" land in DISJOINT keys, every cross candidate's
+comparison intersection is empty (100 %, both runs), and a zero-evidence
+pair scores exactly the fitted match_prior → 100 % AUTO-EXCLUDE. Two
+multipliers of the same disease: the mapper's name tiers lose the same
+language battle (the Norwegian origin essentially unmapped — the I-9
+payload defect plus the field-mapping LLM timing out: measured `llm_decided=0`
+after two timeouts on `20261201-1229_00ea57b_s2gleifn`), and the
+crosswalk-carrying `reg_authority_entity_id` was mis-mapped ONTO the
+destination's cluster-id column (`registration_number` NULL in all 7,848
+destination rows).
+
+**FIXED pending re-bench (F1, commits below).** Four engine changes, each
+test-first: (1) the resolve projection now receives the run's declared
+field mapping (`resolve_entities_impl(field_mapping=...)`, projected onto
+destination columns ahead of the hint path) so mapper-declared alignments
+compare; (2) mapper Phase 2b VALUE EVIDENCE — a field whose sampled values
+agree (case-insensitively; identifier separators folded) with an
+already-mapped field's values lands on the same destination column
+(coalesced), uniquely-discriminating anchors only, no new constants, no
+LLM needed; (3) the primary table's own primary key is unmappable however
+named (live-schema PK joins `_RESERVED_DEST_COLUMNS`; fixes the
+`reg_authority_entity_id`→`entity_id` contract violation); (4) letter-free
+multi-token values also block on their separator-stripped form (the 44+2
+pairs whose only link is a formatted id) and the comparison level, the
+D5 disagreeing-number guard and the identity-conflict guard treat "810 392
+312" == "810392312" as full agreement (measured: separators-folded
+agreement on ALL gleif truth cross pairs). Unit proof:
+`tests/unit/test_{cross_origin_mapping_projection,mapper_pk_never_mapping_target,blocking_digit_group_ids,value_evidence_mapping}.py`;
+`tests/part1` A/B 0 new failures. Acceptance stays the bench re-run
+(gleif xw must leave 0.000 on the sampled-pair check, per D1).
