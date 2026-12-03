@@ -741,6 +741,7 @@ class WorkflowManager:
                 build_reconciliation_report,
                 pre_load_gate,
                 preview_destination_defects,
+                preview_destination_tables,
             )
 
             reconciliation = build_reconciliation_report(values, {}, list(errors))
@@ -777,7 +778,9 @@ class WorkflowManager:
                     "destination_defects": preview_destination_defects(values),
                     # P10: invariants + proposed thresholds; confirmed thresholds ride on
                     # the approve feedback as ``thresholds`` and are enforced by load_data.
-                    "pre_load_gate": pre_load_gate(values),
+                    "pre_load_gate": pre_load_gate(
+                        values, contract_tables=preview_destination_tables(values)
+                    ),
                 },
             }
         return {"node": node, "title": node, "data": {}}

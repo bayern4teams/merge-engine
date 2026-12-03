@@ -284,6 +284,36 @@ invariants tripped across them (coverage, null_identity, largest_cluster,
 flagged_clusters), 4 clean AND dirty corpora. The pattern is the gate's
 run-relative proposals themselves on relational multi-entity suites.
 
+**F3: the COVERAGE axis (a) is FIXED pending re-bench (gate-scope — D3
+confirmed NOT the mapper).** D3 measurement (`.handoff/I11.coverage-diag.md`):
+on all five dead suites the coverage-0 violator set is EXACTLY the source
+tables absent from the destination contract (pagila 5 of 15, diffbot 10 of
+12, linkedin 14 of 16), the mapper listed every column with the correct
+refusal ("no destination column; cannot create new column" — the contract's
+right answer), and same-run mapping accuracy is high (pagila 0.908, linkedin
+0.972). The gate was measuring `mapped/width` for entities the contract
+never targets: a guaranteed zero against a median-derived floor, fatal by
+construction. The gate STAYS — its judgment over IN-contract entities is
+untouched and gets STRICTER: `pre_load_gate` now receives the destination's
+actual tables (`preview_destination_tables`, the same read-only open/
+introspect/close pattern as P17's defect preview) and exempts from the
+mapping_coverage invariant only entities whose loader-side destination
+resolution (`_resolve_dest_table` — the same function the loader uses, so
+gate and load cannot disagree) lands outside the contract AND whose
+coverage is a guaranteed zero. Exemptions are NAMED in the payload
+(`coverage_exempt`, per-entity reason) and logged — never silent. Exempted
+zeros also leave the MEDIAN (excluding guaranteed zeros RAISES the floor;
+pinned by test). If exemption would leave the invariant nothing to judge,
+it is dropped and the old failing judgment stands; with no contract
+information, no exemptions, old behavior exactly. Unit proof:
+`tests/unit/test_f3_gate_contract_scope.py`. STILL OPEN (unchanged by F3):
+the relative-ceiling axes (b) — largest_cluster_share / null_identity_share
+ceilings of ~0 on clean corpora — remain the owner-side shape call recorded
+above; suites tripping those (pagila's customer 0.002 vs 0) may still abort
+on THAT axis after this fix. Acceptance for F3: on re-bench, NO suite names
+an out-of-contract table among `mapping_coverage` violators again; the
+exempt set is named in the gate payload.
+
 ## I-15  analyze_dependencies aborts a 3-source company graph (diffbot_linkedin)
 
 diffbot_linkedin s2dl (`20261129-0829_7ef092c_s2dl_full_DRAFT`, FAILED

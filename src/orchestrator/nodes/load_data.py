@@ -468,7 +468,89 @@ def _entity_measures(state: dict[str, Any], entity: str) -> dict[str, float]:
     return out
 
 
-def pre_load_gate(state: dict[str, Any], confirmed: Any = None) -> dict[str, Any]:
+def preview_destination_tables(state: dict[str, Any]) -> list[str]:
+    """The destination's ACTUAL tables for the P10 coverage scope (F3):
+    opens the destination read-only, lists, closes — the same
+    pattern as :func:`preview_destination_defects`. An unreachable (or
+    introspection-blind) destination falls back to the destination
+    config's own table map, then to ``[]``: with no contract information
+    the gate keeps judging EVERY entity exactly as before — silence is not
+    an exemption."""
+    destination = state.get("destination")
+    config = destination if isinstance(destination, dict) else None
+    cfg_tables = (
+        config.get("tables")
+        if config is not None
+        else (getattr(destination, "tables", None) if destination is not None else None)
+    )
+
+    def _config_fallback() -> list[str]:
+        if isinstance(cfg_tables, dict):
+            return [str(t) for t in cfg_tables.values()]
+        return []
+
+    try:
+        connector = _get_destination_connector(config)
+    except Exception as exc:
+        logger.warning("Pre-load coverage scope: no destination connector (%s)", exc)
+        return _config_fallback()
+    try:
+        return [str(t) for t in connector.list_tables()]
+    except Exception as exc:
+        logger.warning("Pre-load coverage scope: could not list destination tables (%s)", exc)
+        return _config_fallback()
+    finally:
+        with contextlib.suppress(Exception):
+            connector.close()
+
+
+def _out_of_contract_coverage_entities(
+    state: dict[str, Any],
+    per: dict[str, dict[str, float]],
+    contract_tables: list[str] | None,
+) -> dict[str, str]:
+    """Entities JUDGED OUT of the coverage invariant because their
+    destination-table resolution (the loader's own, `_resolve_dest_table`)
+    lands on a table the destination does not have — the loader never
+    writes them (P17 holds exactly this set), so their mapped/width is a
+    number measured against a contract that never included the entity
+    (measured: the coverage-violator set equals the out-of-contract table
+    set across the dead suites).
+    Only guaranteed-ZERO coverages are exempted; and if exempting them
+    would leave the invariant nothing to judge, nothing is exempted —
+    a run that can write nothing must still refuse loudly."""
+    destination = state.get("destination") or {}
+    contract = [str(t) for t in (contract_tables or [])]
+    if not contract:
+        cfg = (
+            destination.get("tables")
+            if isinstance(destination, dict)
+            else getattr(destination, "tables", None)
+        )
+        if isinstance(cfg, dict) and cfg:
+            contract = [str(t) for t in cfg.values()]
+    if not contract:
+        return {}
+    contract_lc = {t.lower() for t in contract}
+    candidates: dict[str, str] = {}
+    for entity, m in per.items():
+        if _COVERAGE not in m or m[_COVERAGE]:
+            continue  # only a guaranteed-zero coverage is the out-of-contract shape
+        resolved = _resolve_dest_table(destination, entity, sorted(contract))
+        if resolved.lower() not in contract_lc:
+            candidates[entity] = (
+                f"destination table '{resolved}' is not among this run's destination "
+                "tables — the loader never writes this entity; its unmapped columns "
+                "are the contract's correct refusal (no new columns may be invented)"
+            )
+    if candidates and any(_COVERAGE in m for entity, m in per.items() if entity not in candidates):
+        return candidates
+    return {}
+
+
+def pre_load_gate(
+    state: dict[str, Any], confirmed: Any = None, contract_tables: list[str] | None = None
+) -> dict[str, Any]:
     """The pre-load invariants (report P10): measured over the run, each with a
     threshold the run proposes from its own entities, and -- when the operator
     confirmed or edited thresholds at the final gate (``confirmed``: {name: number})
@@ -502,8 +584,23 @@ def pre_load_gate(state: dict[str, Any], confirmed: Any = None) -> dict[str, Any
         )
     }
 
+    # F3 (I-11): out-of-contract entities (D3's coverage-0 set) are judged
+    # OUT of the coverage invariant — named in the payload, never silent.
+    coverage_exempt = _out_of_contract_coverage_entities(state, per, contract_tables)
+    if coverage_exempt:
+        logger.info(
+            "Pre-load coverage scope: %d entit%s exempt from mapping_coverage — %s",
+            len(coverage_exempt),
+            "y" if len(coverage_exempt) == 1 else "ies",
+            "; ".join(sorted(coverage_exempt)),
+        )
+
     def values(key: str) -> list[float]:
-        return [m[key] for m in per.values() if key in m]
+        return [
+            m[key]
+            for e, m in per.items()
+            if key in m and not (key == _COVERAGE and e in coverage_exempt)
+        ]
 
     widest = max(values("fields"), default=0.0)
 
@@ -554,6 +651,7 @@ def pre_load_gate(state: dict[str, Any], confirmed: Any = None) -> dict[str, Any
             e
             for e, m in per.items()
             if name in m
+            and not (name == _COVERAGE and e in coverage_exempt)
             and (
                 m[name] < used
                 if name == _COVERAGE
@@ -566,16 +664,25 @@ def pre_load_gate(state: dict[str, Any], confirmed: Any = None) -> dict[str, Any
             "threshold": threshold,
             "violated": bool(violating[name]),
         }
+        if name == _COVERAGE and coverage_exempt:
+            invariants[name]["coverage_exempt"] = sorted(coverage_exempt)
         if confirmed_here:
             invariants[name]["confirmed"] = used
     worst = {
-        name: sorted(e for e, m in per.items() if name in m and m[name] == measured[name])
+        name: sorted(
+            e
+            for e, m in per.items()
+            if name in m
+            and not (name == _COVERAGE and e in coverage_exempt)
+            and m[name] == measured[name]
+        )
         for name in proposed
     }
     return {
         "invariants": invariants,
         "entities_at_worst": worst,
         "entities_violating": violating,
+        "coverage_exempt": coverage_exempt,
         "unusable_edits": unusable,
         "would_fail": any(v["violated"] for v in invariants.values()) or bool(unusable),
     }
@@ -771,7 +878,11 @@ async def load_data_node(state: dict[str, Any]) -> dict[str, Any]:
     confirmed: Any = None
     if not guardrail_failure:
         confirmed = _confirmed_thresholds(state)
-        invariant_failure = _pre_load_failure(pre_load_gate(state, confirmed))
+        # F3: the destination's actual tables scope the coverage judgment —
+        # entities the contract never includes are exempted, by NAME.
+        invariant_failure = _pre_load_failure(
+            pre_load_gate(state, confirmed, contract_tables=preview_destination_tables(state))
+        )
         guardrail_failure = invariant_failure
     if guardrail_failure:
         logger.error(
