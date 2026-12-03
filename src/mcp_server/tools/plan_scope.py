@@ -842,8 +842,19 @@ async def plan_scope_impl(
                 "v3_discovery engine failed (%s); using the V2 heuristic floor instead.", exc
             )
 
-    def _wrap(entities: dict[str, list[dict[str, Any]]], notes: str, llm_used: bool):
-        return {
+    def _wrap(
+        entities: dict[str, list[dict[str, Any]]],
+        notes: str,
+        llm_used: bool,
+        llm_fallback: str | None = None,
+    ):
+        # F6(a): `llm_fallback` names WHY the plan is heuristic although an
+        # LLM was configured (timeout, empty answer, missing prompts).
+        # Silent continuation on a heuristic plan is banned — the flag rides
+        # to the scope-gate payload (the node stores it in the persisted
+        # scope_plan; _build_scope_interrupt surfaces it as `warning`), the
+        # same loudness the deps gate applies to its LLM fallback.
+        out: dict[str, Any] = {
             "scope_plan": {
                 "subject": subject,
                 "subject_entity": subject_entity,
@@ -853,6 +864,9 @@ async def plan_scope_impl(
             "llm_used": llm_used,
             "join_graph": graph,
         }
+        if llm_fallback:
+            out["llm_fallback"] = llm_fallback
+        return out
 
     def _ensure_complete_origin_coverage(entities: dict[str, list[dict[str, Any]]]):
         all_origins = list((schemas or {}).keys())
@@ -929,7 +943,7 @@ async def plan_scope_impl(
         logger.warning("scope_planning prompts missing; using heuristic scope plan")
         _ensure_complete_origin_coverage(floor)
         await _annotate_est_rows(floor)
-        return _wrap(floor, "", False)
+        return _wrap(floor, "", False, "scope_planning prompts missing")
 
     catalog = build_table_catalog(schemas, include_foreign_keys=True)
     user_prompt = (
@@ -952,7 +966,12 @@ async def plan_scope_impl(
             logger.warning("LLM scope plan had no usable entries; falling back to heuristic.")
             _ensure_complete_origin_coverage(floor)
             await _annotate_est_rows(floor)
-            return _wrap(floor, notes or "LLM plan empty; used heuristic.", False)
+            return _wrap(
+                floor,
+                notes or "LLM plan empty; used heuristic.",
+                False,
+                "LLM scope plan returned no usable entries",
+            )
 
         # Merge in floor entries the model didn't cover, per (origin, table)
         # -- not per entity. The scope-planning prompt deliberately tells the
@@ -993,7 +1012,12 @@ async def plan_scope_impl(
         )
         _ensure_complete_origin_coverage(floor)
         await _annotate_est_rows(floor)
-        return _wrap(floor, f"LLM scope planning unavailable: {exc}", False)
+        return _wrap(
+            floor,
+            f"LLM scope planning unavailable: {exc}",
+            False,
+            f"LLM scope planning failed: {exc}",
+        )
 
 
 # How many subject rows to show at the confirmation gate, and per table, so the

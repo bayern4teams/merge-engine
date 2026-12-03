@@ -228,7 +228,8 @@ Root cause inside the fit NOT established (would need the m/u tables; one
 run's evidence). Cost: the entire suite's recall (0/16795) — an ER floor
 equal to zero for single-column within-origin data.
 
-**FIXED pending re-bench (F4, band-degenerate-fit rule floor).** Root cause
+**FIXED pending re-bench (F4 + F4b, band-degenerate-fit rule floor —
+single-field degenerate fits take the FULL rule path).** Root cause
 now ESTABLISHED, from the persisted `er_match_models` of this very run
 (checkpoints.db): the fit is NOT signal-less — m/u = 0.0421/0.0001 on
 exact (+8.3 bits, ranks correctly) — but the sampled-u pin sets
@@ -244,21 +245,30 @@ currently merges has a ceiling ≈ 1.0 — the guard cannot touch them.
 Fix shape had to dodge a pinned contract: p14's own fixture fit is
 band-degenerate too, and P14's DF-ordering acceptance (1d/1e: rare-token
 agreement must outrank high-df agreement; the heuristic INVERTS this)
-forbids discarding or rescoring the model. So `_fit_cannot_reach_bands`
-(model's own EXACT-everywhere ceiling vs the run's resolved
-auto-exclude bar — no new constant) keeps the fit authoritative for
-ranking and evidence, and adds a narrow RULE FLOOR: pairs whose comparison
-vector is FULL agreement (EXACT wherever evidence is carried, at least one
-exact) are scored max(model, weighted heuristic) — the rule path the
-engine already trusts for a failed fit, conflict guards included. Nothing
-else's score moves. LOUD everywhere: WARNING at fit time names the
-entity's condition; `resolution_stats[entity]["match_model_status"]`
-(`fitted | heuristic_only | degenerate_fit_rule_floor`) rides to the
-matches-gate payload as `scoring_fallbacks`. Proof:
+forbids discarding or rescoring the model. F4 first shipped the narrow
+RULE FLOOR: pairs whose comparison vector is FULL agreement (EXACT
+wherever evidence is carried, at least one exact) scored max(model,
+weighted heuristic). Bench-measured (2026-12-03) that floor is NOT the
+owner's shape: it rescued 15 of 16,795 truth pairs — only 3 are
+EXACT-equal strings; affiliations recall must come from the fuzzy pairs.
+F4b splits by what a dead fit still means: a SINGLE-field degenerate fit
+has nothing left to weigh for ANY pair, so the full weighted rule path
+REPLACES the dead bands for every below-bar pair (status
+`degenerate_fit_rule_path`); a MULTI-field degenerate fit keeps its
+ranking for non-exact pairs — a measured probe of rescoring all pairs
+under it broke two part1 guards (p14 family), so those keep the narrow
+floor. Nothing else's score moves. LOUD everywhere: WARNING at fit time
+names the entity's condition;
+`resolution_stats[entity]["match_model_status"]`
+(`fitted | heuristic_only | degenerate_fit_rule_floor |
+degenerate_fit_rule_path`) rides to the matches-gate payload as
+`scoring_fallbacks`. Proof:
 `tests/unit/test_f4_degenerate_fit_fallback.py` (measured s1aff m/u shape
-replays: duplicates auto-merge via the floor while only-full-agreement
-pairs ever leave exclusion; healthy fit untouched; predicate vs bar;
-payload listing) + p14 1d/1e green with the guard active. Acceptance: the
+replays: duplicates auto-merge; the fuzzy near-pair reaches the review
+band ONLY under the single-field rule path; multi-field dead fit keeps
+the narrow floor with the near pair's model score untouched; healthy fit
+untouched; predicate vs bar; payload listing) + p14 1d/1e green with the
+guard active. Acceptance: the
 affiliations row moves off the 0-recall floor; on re-bench every
 `scoring_fallbacks` entry is a diagnostic lead, not a silence. JUDGMENT
 CALL (flagged for owner): the deeper defect is P13's prior population —
@@ -475,3 +485,30 @@ Acceptance unchanged: gleif xw leaves 0.000 on the sampled-pair check —
 this time via LLM-decided Norwegian mappings (navn/orgnr/post_sted...) +
 threading, with value evidence catching the low-cardinality columns the
 name tiers still miss.
+
+## I-17  scoped merge: a failed LLM scope plan silently continued as THE plan (google_v1)
+
+google_v1 scoped runs: the scope-planning LLM timed out; `plan_scope_impl`
+swallowed the exception (log warning only), returned the heuristic floor
+with `llm_used: False` — and nothing downstream ever read that flag.
+The heuristic plan reached 2/10 companies and lost the `parent_company_id`
+link-path that carries `audit_log` (owner decision 2026-12-03: both stages
+of the fix — (a) loudness NOW, (b) extraction quality after).
+
+**F6(a) LOUDNESS: FIXED.** `plan_scope_impl` now returns `llm_fallback`
+(the reason: timeout/exception, empty usable plan, missing prompts) on
+every path that attempted the LLM and did not use it; the `plan_scope`
+node carries it into the persisted `scope_plan`; `_build_scope_interrupt`
+surfaces it as `data["warning"]` at the scope gate — the same loudness
+the deps gate applies to its LLM fallback (F2 pattern). A heuristic plan
+still runs (that is the design), but the reviewer is told WHY it may be
+thin. Proof: `tests/unit/test_f6_scope_llm_fallback_loud.py` (forced
+timeout -> reason surfaces tool->node->gate; empty LLM plan flagged;
+healthy plan shows no warning). Acceptance: bench re-runs google_v1
+scoped — the timeout must be visible at the gate (and expect the truth-
+set 10 companies once F6(b) lands).
+
+**F6(b) EXTRACTION QUALITY: OPEN.** Even without a timeout the plan was
+thin: heuristic reached 2/10 companies; `parent_company_id` link-path
+lost `audit_log`. Needs the scope-plan path-search/verification work;
+tracked here so the loudness fix cannot be mistaken for the whole fix.

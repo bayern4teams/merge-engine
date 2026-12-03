@@ -186,7 +186,7 @@ def _build_scope_interrupt(scope_plan: dict[str, Any]) -> dict[str, Any]:
                         "reason": f"No matching or linked {entity} table found in {oid}",
                     }
                 )
-    return {
+    payload: dict[str, Any] = {
         "node": "human_review_scope",
         "title": "Confirm merge scope",
         "data": {
@@ -196,6 +196,17 @@ def _build_scope_interrupt(scope_plan: dict[str, Any]) -> dict[str, Any]:
             "plan": plan_rows,
         },
     }
+    # F6(a): a heuristic plan that an LLM was supposed to build must not
+    # pass the gate silently — the reviewer is told WHY it may be thin
+    # (mirrors the deps gate's `warning`, same ban on silent fallbacks).
+    fallback = scope_plan.get("llm_fallback")
+    if fallback:
+        payload["data"]["warning"] = (
+            f"Scope-planning LLM did not build this plan ({fallback}). It is "
+            "the HEURISTIC fallback — expect missing link-paths and check "
+            "every origin before approving."
+        )
+    return payload
 
 
 def _auto_match_stats(state: dict[str, Any]) -> dict[str, int]:

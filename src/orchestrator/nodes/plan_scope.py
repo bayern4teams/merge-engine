@@ -79,6 +79,12 @@ async def plan_scope(state: dict[str, Any]) -> dict[str, Any]:
         {e: len(v) for e, v in entities.items()},
     )
 
+    # F6(a): an LLM that was configured but did not produce this plan must
+    # be loud at the gate that approves it — carry the reason into the
+    # persisted scope_plan, where the gate payload builder reads STATE.
+    if result.get("llm_fallback"):
+        scope_plan["llm_fallback"] = str(result["llm_fallback"])
+
     # Preview which subject rows the plan will match, so the confirmation gate
     # can show "did you mean Nova Labs or Novatech?". Best-effort — a probe
     # failure leaves candidates empty but never stops the run.
