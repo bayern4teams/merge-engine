@@ -557,7 +557,10 @@ def pre_load_gate(
     -- judged against those instead. Read-only; the same call builds the gate
     payload and decides the load.
 
-    Proposals (one per invariant per run; m = the median across entities):
+    Proposals (one per invariant per run; m = the median across the entities
+    whose measure CAN move — F8: structural zeros, pinned-zero lookups, do not
+    outvote the movers; a voting median of 0 proposes from the movers' median,
+    and a corpus where nothing moved falls back to the absolute policy):
     coverage floor = m / 2, never below half of one mapped field of the widest
     entity (a run where nothing maps still fails); NULL-identity and largest-
     cluster ceilings = 2 m, never a majority; flagged ceiling = 2 m of the
@@ -617,17 +620,43 @@ def pre_load_gate(
             return min((2 * statistics.median(largest) - 1) / (m["clustered"] - 1), 1 / 2)
         return 0.0
 
-    def ceiling(xs: list[float]) -> float:
-        return min(2 * statistics.median(xs), 1 / 2) if xs else 1.0
+    def ceiling(shares: list[float]) -> float:
+        # F8 (I-11 axis-(b), owner decision): a ceiling of zero proposed from a
+        # mostly-zero population is a degenerate statistic, not policy — lookups
+        # that CANNOT merge are pinned at a share of zero by definition and
+        # outvote the entities that did, so a corpus aborts its own legitimate
+        # merges (measured: the FK-rich suites' tiny real share versus ceiling
+        # zero). The ceiling is proposed from the median of the entities that
+        # actually merged; the sanctioned majority cap stays the absolute floor
+        # (nothing merged anywhere: relative proposal inapplicable). Genuine
+        # over-merge is untouched: twice the movers' median and the majority cap
+        # still bind every entity, and D3 per-entity slack is unchanged.
+        if not shares:
+            return 1
+        movers = [x for x in shares if x > 0]
+        if not movers:
+            return 1 / 2
+        return min(2 * statistics.median(movers), 1 / 2)
 
-    cov, nul, big, flg = (
-        values(k) for k in (_COVERAGE, _NULL_IDENTITY, _LARGEST_CLUSTER, _FLAGGED)
-    )
+    identities = [m["identity_records"] for m in per.values() if "identity_records" in m]
+    cov, nul, flg = (values(k) for k in (_COVERAGE, _NULL_IDENTITY, _FLAGGED))
+    big = [m[_LARGEST_CLUSTER] for m in per.values() if _LARGEST_CLUSTER in m]
     proposed = {
         _COVERAGE: max(statistics.median(cov) / 2, 1 / (2 * widest)) if cov else 0.0,
-        _NULL_IDENTITY: ceiling(nul),
+        # F8: an all-clean NULL population proposes 0 — kept as the standard its
+        # entities achieved (bursts must still fire: any burst of >=2 NULLs
+        # outruns its own slack, so the strict floor below changes no verdict),
+        # but never DISPLAYED as zero: the smallest share that outruns slack.
+        _NULL_IDENTITY: (
+            min(max(2 * statistics.median(nul), 1 / (2 * max(identities, default=1))), 1 / 2)
+            if nul
+            else 1
+        ),
         _LARGEST_CLUSTER: ceiling(big),
-        _FLAGGED: 2 * statistics.median(flg) if flg else 0.0,
+        # F8: integer counts — a floor strictly under 1 flags exactly what the
+        # zero ceiling flagged (achieving zero flags is a standard peers met),
+        # and a flagless corpus never sees a zero ceiling.
+        _FLAGGED: max(2 * statistics.median(flg), 1 / 2) if flg else 1,
     }
     measured = {
         _COVERAGE: min(cov, default=1.0),

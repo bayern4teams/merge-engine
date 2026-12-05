@@ -370,6 +370,27 @@ on THAT axis after this fix. Acceptance for F3: on re-bench, NO suite names
 an out-of-contract table among `mapping_coverage` violators again; the
 exempt set is named in the gate payload.
 
+FIXED (F8, owner-approved axis-(b) unit) for the DEGENERATE case of (b):
+the largest_cluster_share ceiling is now proposed from the median of the
+entities that ACTUALLY MERGED (a share of 0 is pinned by definition for
+entities that cannot merge — pinned zeros must not outvote movers into a
+ceiling of 0), with the sanctioned majority cap as the nothing-merged
+fallback; NULL-identity and flagged ceilings keep their full-population
+median (zeros that ACHIEVED zero are a standard, not degeneracy: every
+pinned burst/storm test stays green — p10_attack, p10_acceptance,
+p16, d3) but are floored strictly above 0 so no ceiling is ever displayed
+as 0; for integer flag counts and >=2-record NULL bursts the floor changes
+no verdict, and the ½ never-a-majority cap binds all share ceilings as
+before. Unit: `tests/unit/test_f8_p10_degenerate_proposals.py` (degeneracy
+tests RED before, GREEN after; protective scenarios green through).
+BRINGS NUMBERS BACK PER OWNER RULE: post-F8 ceilings are non-zero, so
+aborts that persist were NOT degeneracy: zoominfo flagged 71 vs a real
+mover median (ceiling 10 pre-F8, same post-F8), chinook flagged 370,
+linkedin largest_cluster_share 0.987, diffbot null 0.95, google null 0.125
+/ largest 0.5 — each measures a genuine violation of its invariants as
+pinned; whether those corpora are "legitimate runs" is the reopened owner
+ruling, not an estimator defect.
+
 ## I-18  a large fit OOMs the box: comparison matrix AND evidence map scale per candidate pair
 
 **SEVERITY**: major (run-killer at scale)
