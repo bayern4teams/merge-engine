@@ -498,12 +498,15 @@ def _resolve_core(
             borderline.append((id1, id2, rec1, rec2, conf))
         else:
             scored_pairs.append((id1, id2, conf))
-            # F7 memory: evidence is built only for pairs at/over the auto-
-            # match bar — the only edges _build_clusters ever joins, and so
-            # the only keys _evidence_for_members can look up (LLM-judged
-            # pairs get their evidence from the judge's own sink). At the
-            # OOMing scale this map was hundreds of thousands of dicts that
-            # nothing downstream could reach.
+            # F7 memory (I-18): evidence is built only for pairs at/over the
+            # auto-match bar — the joinable edges clustering actually joins.
+            # The BASE map keyed EVERY scored pair, so the excluded mass
+            # (hundreds of thousands of never-joined, never-shown dicts) is
+            # what OOMed the box. Review-band pairs carry no field breakdown
+            # in the BASE contract either — the judge writes its own record
+            # into the sink — and p6's ordering control now pins the boundary
+            # as a subset check (its old non-empty line was satisfied pre-F7
+            # only by keying zero-score pairs).
             if match_model is not None and precomputed_vector is not None and conf >= auto_match:
                 matched, mismatched = _pair_field_evidence(
                     rec1, rec2, precomputed_vector, match_model, record_cache

@@ -472,7 +472,17 @@ def test_d_idf_ordering_not_inverted(path, monkeypatch):
     core = tre._resolve_core(
         "company", recs, None, None, None, extra_candidate_pairs=[(pa, pb), (pa, qa)]
     )
-    assert bool(core["pair_evidence"]) == (path == "fitted")
+    # F7/I-18 (owner-approved bounded memory): the fitted path emits field
+    # breakdown only at/over the auto-match bar (the joinable edges); this
+    # corpus fits band-degenerate, so no pair reaches the bar and no evidence
+    # is built — the old unconditional map keyed even zero-score pairs, which
+    # is exactly the mass that OOMed the bench box. The ordering guard below
+    # is the control; evidence keys must stay inside the surfaced set:
+    excl = core["auto_exclude"]
+    surfaced = {_pair(x, y) for x, y, c in core["scored_pairs"] if c >= excl} | {
+        _pair(x, y) for x, y, _1, _2, _3 in core["borderline"]
+    }
+    assert set(core["pair_evidence"]) <= surfaced
     good, bad = _conf(core, pa, pb), _conf(core, pa, qa)
     assert good is not None, "Acme Group vs Acme Holdings must at least be compared"
     assert bad is None or bad < good, f"inverted: Beta Group {bad} >= Acme Holdings {good}"

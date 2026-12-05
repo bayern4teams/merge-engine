@@ -61,11 +61,15 @@ def _term_freqs(vectors: list[dict]) -> dict:
 
 
 class TestEvidenceStaysComplete:
-    def test_pair_evidence_only_holds_pairs_clustering_can_join(self):
-        # The OOM scale made the per-pair evidence map the second matrix;
-        # it is now built only for pairs at/over the auto-match bar — the
-        # only edges _build_clusters joins and the only keys
-        # _evidence_for_members can look up. Nothing reachable disappears.
+    def test_pair_evidence_is_exactly_the_joinable_set_no_more_no_less(self):
+        # The OOM scale made the per-pair evidence map the second matrix.
+        # It is now built only for pairs at/over the auto-match bar — the
+        # edges clustering joins and _evidence_for_members looks up. The
+        # review band keeps the BASE contract (no field breakdown pre-F7;
+        # the judge writes its own record to the sink), excluded pairs are
+        # the mass that must NOT come back, and a first cut that hoisted
+        # evidence to the band was reverted for growing unrequested payload
+        # — the p6 control pins the boundary as a subset check.
         from src.mcp_server.tools import resolve_entities as re_
 
         rng = random.Random(3)
@@ -76,9 +80,9 @@ class TestEvidenceStaysComplete:
         res = re_._resolve_core("org", recs, None, None, None)
         bar = res["auto_match"]
         over = {(a, b) if a < b else (b, a) for a, b, s in res["scored_pairs"] if s >= bar}
-        assert set(res["pair_evidence"]).issubset(over)
-        # and every joinable pair the model scored still HAS its evidence
-        assert over - set(res["pair_evidence"]) == set()
+        ev = set(res["pair_evidence"])
+        assert over - ev == set(), "every joinable pair keeps its clustering evidence"
+        assert ev - over == set(), "no pair below the bar resurrects the mass allocation"
 
 
 class TestPackedRoundTrip:
