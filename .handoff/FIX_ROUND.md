@@ -500,3 +500,25 @@ ENGINE-FIX stop-point record (append):
   the same (a)/(b) — sweeping thresholds under invariants that abort every
   FK suite is measuring an empty room.
 - 2026-12-05 [fixer] F8 (axis-(b), owner-approved): largest_cluster_share relative proposal now takes its median over entities that ACTUALLY MERGED (clustered>1) — a structurally-pinned-zero population (cannot merge) no longer vetoes the policy; all-silent -> sanctioned majority cap; null/flag floors strictly >0 (1/2 NULL cap restored). Red-first: tests/unit/test_f8_p10_degenerate_proposals.py (8 red pre-fix, 5 protective green pre+post); p10/d3/p16/d4 protective suites 287 green (chronic gates excepted); unit 2056; 11/11 checks. Boundary follow-up bd3f13e: p6's allocation-era non-empty-evidence assertion restated as subset check (BASE keyed zero-score pairs — the OOM mass itself); ordering guard untouched; evidence == joinable set pinned by unit. FULL part1 A/B at e7ac763: **0 NEW, 4 rescued**. HONEST NOTE: one intermediate full-part1 read showed d1_attack[20] + d15-g1 NEW — cause: two untracked verification docs in this workspace feed a vocab corpus that flips that strict-xfail (bench 18:44 clean run agrees), and d15-g1 was a moved-line artifact, reverted; both green at final tree. Post-F8 non-degenerate aborts (zoominfo 71 flags, chinook 370, linkedin 0.987 cluster, diffbot 0.95/google 0.125 nulls) = bring-numbers-back per owner rule, NOT estimator's to floor. Bench: F8 tip e7ac763 — suite aborts on axis-(b) should clear where the population was silent; genuine offenders will (correctly) still abort with bring-numbers-back evidence.
+
+## [BENCH 2026-12-05 ~15:55] MEM ABORT IN FORCE — wave-1 refused, bench STOPPED, awaiting owner
+- The f8w1 chain fired its own abort_check at 15:48:55 and exited 1 BEFORE
+  launching any suite. No run was executed against the abort. Zero harm.
+- ROOT OF THE FLAG (read-only forensics): mem_watch.sh wrote
+  MEM_ABORT.txt at 2026-12-03 18:56:33 with avail_mb=1312 — a REAL
+  MemAvailable floor breach (1500 MB) on the box, minutes after the f5f7
+  chain's last suite (s5zoom) ended; the dbz(46m)+zoominfo(18m) ClickHouse
+  tail had not released RAM. Not a tree-RSS false-alarm (Nov 29 family).
+- BENCH ERROR, own it: my status checks since then probed
+  /home/benchmark/runs/MEM_ABORT.txt while the harness flag lives at
+  .tmp/bench_tools/MEM_ABORT.txt — I reported "no-abort" twice while the
+  flag was set. The chain's preflight (right path) caught what I missed.
+- Box NOW: avail 17.2–17.5 GB and climbing (watcher, 20 s cadence); no
+  bench processes running; only the standing stacks (uvicorn 2 GB + 3 CH
+  ~1.1 GB each) resident.
+- F8 tip bbd710b pulled clean; wave-1 (7 axis-(b) suites) + linkedin-comps
+  + final pass + Stage-4B ALL READY to fire on owner's word.
+- SUGGESTION (not applied — owner's call): owner renames the flag (e.g.
+  MEM_ABORT.resolved.1312) to release; bench to add an inter-suite gate —
+  do not launch the next heavy CH suite until avail >= 2000 MB (protects
+  against the f5f7-tail pattern that caused this breach).
