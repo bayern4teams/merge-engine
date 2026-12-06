@@ -54,6 +54,12 @@ carries the flag **`provisional-key`** except `google_v1` (owner-final).
 | google_v1 | final | s5google_full | 573 s | FAILED in load_data — null_identity_share 0.125 (company); largest_cluster_share 0.5 (company_relation, contact, product, staff) | — | — | — | — | — | 120/133 = 0.902 (up from 0.511) | `20261203-1732_e515aa4_s5google_full_DRAFT`; F6a LOUD path not exercised this run, see ²¹ |
 | diffbot_zoominfo | provisional-key | s5dbz_full | 2778 s | FAILED in load_data — null_identity_share 0.321 (company, experience); largest_cluster_share 0.0686 vs 0.00694 (company, company_relation, experience, investment_round) | — | — | — | — | — | 157/169 = 0.929 | `20261203-1742_e515aa4_s5dbz_full_DRAFT`; FIRST pass of resolve WITHOUT OOM under 10 G — see ²¹ |
 | zoominfo | provisional-key | s5zoom_full | 1106 s | FAILED in load_data — null_identity_share 0.079 + largest_cluster_share 0.0122 vs 0.00117 (experience); flagged_clusters 71 vs 10 | — | — | — | — | — | 41/45 = 0.911 | `20261203-1831_e515aa4_s5zoom_full_DRAFT`; resolve now passes under cap (was s4 oom-kill), see ²¹ |
+| chinook | provisional-key | s6chink_full | — | FAILED in load_data — flagged_clusters 370 vs floor 0.5 (album, invoice, track)²² | — | — | — | — | — | 52/56 = 0.929 | `20261206-0938_9250cec_s6chink_full`; see ²² |
+| zoominfo | provisional-key | s6zoom_full | — | FAILED in load_data — null_identity_share 0.079 + flagged_clusters (experience)²² | — | — | — | — | — | 41/45 = 0.911 | `20261206-0951_fbe6bfe-dirty_s6zoom_full` ⚠-dirty(fixer WIP); see ²² |
+| pagila | provisional-key | s6pagila_full | — | FAILED in load_data — mapping_coverage 0.333 vs median 0.348 (contract)²² | — | — | — | — | — | 59/65 = 0.908 | `20261206-1010_61d8226_s6pagila_full`; see ²² |
+| diffbot | provisional-key | s6diffb_full | — | FAILED in load_data — null_identity_share 0.95 (company) + largest_cluster_share²² | — | — | — | — | — | 116/124 = 0.935 | `20261206-1025_61d8226_s6diffb_full`; see ²² |
+| diffbot_zoominfo | provisional-key | s6dbz_full | — | FAILED in load_data — null_identity_share 0.321 (company, experience) + largest_cluster_share²² | — | — | — | — | — | 157/169 = 0.929 | `20261206-1201_61d8226_s6dbz_full`; see ²² |
+| linkedin | provisional-key | s6link_full | — | FAILED in load_data — null_identity_share 0.386 (location, social_profile) + largest_cluster_share 0.987²² | — | — | — | — | — | 141/143 = 0.986 | `20261206-1407_61d8226_s6link_full`; see ²² |
 
 **Crosswalk note:** google_v1 crosswalk scoring demands the truth's XW row
 ids, which no app run can observe; emitting app cluster ids would be
@@ -394,6 +400,23 @@ abort); scope-LLM did NOT fail this run so F6a's LOUD path is UNVERIFIED,
 not passing. Bench is PAUSING heavy re-runs (linkedin comps etc.) until the
 fixer's next unit addresses axis-(b) or the owner rules on the invariants;
 final 20-suite pass held to a green-tree window.
+
+²² **WAVE-1 on F8/F6b tips — the estimator fix CONFIRMED, the wall is real
+offenders, not estimator artifacts.** All six axis-(b) suites now complete
+resolve+cluster and abort pre-load with the SAME measured values as s4/s5
+(chinook 370 flags, zoominfo null 0.079, diffbot null 0.95, linkedin null
+0.386/cluster 0.987, dbz null 0.321, pagila coverage 0.333) — while the
+THRESHOLDS moved under F8 (relative caps now proposed from movers; floors
+strictly >0 per owner). Conclusion: F8 did its job (silent-population veto
+gone — thresholds now sane numbers like 2.49e-05 instead of pinned 0);
+the remaining aborts are genuine data-shape violations. Owner-gate
+'COMPLETED x20' is UNREACHABLE until either clustering improves (why is
+95% of diffbot's destination identity NULL? D4 forensics to follow) or the
+owner adjusts these thresholds. google_v1/s6google = ENVIRONMENTAL DEATH
+(rc=1 in 4 s): fixer's UNCOMMITTED WIP carried a live SyntaxError at
+extract_data.py:766 into the launch window (⚠- dirty tip) — app never
+booted; re-run queued in wave-2 on clean tip. WIP-contention ping filed to
+fixer: push-or-stash before wave windows.
 
 ## Suite-level verdicts so far
 

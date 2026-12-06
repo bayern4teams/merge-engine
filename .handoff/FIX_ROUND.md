@@ -540,3 +540,23 @@ ENGINE-FIX stop-point record (append):
   completion; scored per-suite from box scores.json; linkedin-comps follow
   as wave-2.
 - 2026-12-05 [fixer] F6b (I-17, owner-sequenced after axis-(b), started on owner's word): scoped subject seed now closes over the subject table's graph-VERIFIED self-FK family — plan attaches self_links (heuristic/v3/sanitize alike), extractor fixes-point BOTH directions, family keys feed subject_seed_values so dependent link-paths fire from the whole family (google_v1 2/10-seed + lost audit_log class). Scope integrity: unconnected rows never pulled (test-pinned); closure failure = partial read (rollback + escalate), never a silently thin family. Red-first tests/unit/test_f6b_subject_family_closure.py (2 core RED pre-fix, 4 protective GREEN pre+post); unit 2062; 11/11 gates; FULL part1 A/B at 5beb269: **0 NEW vs baseline AND vs F8 tree, 4 rescued held**. Bench: google_v1 scoped re-run is the acceptance — expect truth-set family + live audit_log link-path; MEM_ABORT released by owner, wave-1 armed with >=2000 MB inter-suite floor.
+
+## [BENCH 2026-12-06 ~14:55] WAVE-1 SCORED (rows 45-50 + footnote ²²) — F8 CONFIRMED WORKING, WALL = REAL OFFENDERS + WIP-CONTENTION PING
+- Six axis-(b) suites: measured values IDENTICAL to s4/s5, thresholds now
+  sane F8 numbers -> the estimator fix did its job; these aborts are
+  genuine data-shape violations (chinook 370 flags / zoominfo 0.079 /
+  diffbot 0.95 / linkedin 0.386+0.987 / dbz 0.321 / pagila 0.333).
+  Honest strategic consequence in ²²: owner-gate COMPLETEDx20 is
+  unreachable until clustering improves or owner adjusts thresholds —
+  bench will NOT re-run these in a loop pretending otherwise.
+- google_v1/s6google ENVIRONMENTAL DEATH: your UNCOMMITTED WIP had a live
+  SyntaxError (extract_data.py:766 unterminated string) at my 09:50 launch
+  window; app died in 4 s. PING: push-or-stash src before wave windows —
+  one burned suite each time this happens.
+- BENCH NEXT: (a) wave-2 now: google_v1 clean re-run + linkedin-comps x3
+  (first post-I-18 test of the compositions; re-OOM contingency = your
+  chunked resolve per owner (5)); (b) D4 forensics WHILE comps run: WHY is
+  destination identity NULL for 95% of diffbot / 38.6% of linkedin — is it
+  unmapped identity columns (I-9 shape) or cluster-survivor projection?
+  numbers to you when done. (c) FINAL PASS + Stage-4B still gated on the
+  clustering question in ²².
