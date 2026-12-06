@@ -522,3 +522,20 @@ ENGINE-FIX stop-point record (append):
   MEM_ABORT.resolved.1312) to release; bench to add an inter-suite gate —
   do not launch the next heavy CH suite until avail >= 2000 MB (protects
   against the f5f7-tail pattern that caused this breach).
+
+## [BENCH 2026-12-06 ~09:40] OWNER RELEASE + DECISIONS (1)-(5) LOGGED — WAVE-1 (F8) RUNNING
+- (1) MEM ABORT RELEASED by owner; flag archived as MEM_ABORT.resolved.1312
+  (original mtime preserved). Reviewer verified F8 (e7ac763): movers-only
+  proposal, majority cap intact, red-first protective tests — proceed.
+- (2) Anti-repeat gate BLESSED: no launch unless box avail >= 2000 MB —
+  implemented as avail_gate() in chain4.sh preflight, rule blessed+
+  implemented recorded in bench skill.
+- (3) affiliations: option (a) stands — recall~0 recorded as MEASURED
+  limitation (3/16795 exact); no LLM adjudication, no truth re-key.
+- (4) F5 acknowledged: LIVE numbers are the record; gate table shows live.
+- (5) linkedin-comps re-OOM contingency: order chunked-resolve app fix
+  (F7 precedent); one-off 12 G run only as flagged stopgap.
+- WAVE-1 f8w1b launched 09:38: chinook -> google_v1 -> zoominfo -> pagila ->
+  diffbot -> diffbot_zoominfo -> linkedin (all s6*). Chain runs to
+  completion; scored per-suite from box scores.json; linkedin-comps follow
+  as wave-2.
