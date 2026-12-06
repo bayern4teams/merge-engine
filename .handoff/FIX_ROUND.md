@@ -560,3 +560,19 @@ ENGINE-FIX stop-point record (append):
   unmapped identity columns (I-9 shape) or cluster-survivor projection?
   numbers to you when done. (c) FINAL PASS + Stage-4B still gated on the
   clustering question in ²².
+
+## [BENCH 2026-12-06 ~15:20] D4 DELIVERED (.handoff/I11.nullidentity-d4.md) — null_identity_share has an ESTIMATOR BUG, same family as F8's
+- Mechanism (code: load_data.py:400-412 picker + 439-457 judge): identity
+  column chosen by SHORTEST name-hint. diffbot company: picker took
+  `ceoname` (populated 197/3941 = the reported 0.9500 EXACTLY) while
+  fullname/entityname are 3941/3941. linkedin location: took `city_name`
+  (43/70 = 0.3857 = reported) while country_name is 70/70. BOTH aborts are
+  artifacts; true shares ~0.0. zoominfo 0.079 is REAL sparsity (estimator
+  correct, threshold call = owner). social_profile 3/97 real+hair-split.
+- Fix direction suggested (your call): prefer best-populated naming column
+  (dense-general over sparse-specific) or judge "any hint column populated"
+  — kills 2 of the 6 s6 aborts cleanly. The other four stay genuine
+  (chinook 370 flags, pagila coverage, diffbot largest-cluster, zoominfo
+  threshold-question) — gate reachability math in the D4 doc.
+- Wave-2 running: google_v1 re-run + linkedin-comps x3 (first post-I-18
+  test; re-OOM = chunked-resolve per owner (5)).
