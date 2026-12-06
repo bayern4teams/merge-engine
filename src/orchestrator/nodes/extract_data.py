@@ -237,6 +237,20 @@ async def extract_data(state: dict[str, Any]) -> dict[str, Any]:
     # rather than the bug it was.
     required_seed_columns: dict[str, set[str]] = {}
     if scope_active:
+        # F6b (I-17): the subject's own self-link columns (family closure,
+        # see _close_subject_family) are seed inputs too — the ancestor
+        # direction starts from the name-pass rows' parent values.
+        for _entry in scope_entities.get(subject_entity_name) or []:
+            if not isinstance(_entry, dict) or _entry.get("mode") != "match":
+                continue
+            _oid = _entry.get("origin_id")
+            for _link in _entry.get("self_links") or []:
+                if not isinstance(_link, dict) or not _oid:
+                    continue
+                for _key in ("child_column", "parent_column"):
+                    _col = _link.get(_key)
+                    if _col:
+                        required_seed_columns.setdefault(str(_oid), set()).add(str(_col))
         for _ent, _entries in scope_entities.items():
             if _ent == subject_entity_name:
                 continue
@@ -345,6 +359,7 @@ async def extract_data(state: dict[str, Any]) -> dict[str, Any]:
                 # skipped rather than read in full, because reading it whole
                 # would pull in every other organisation's rows.
                 scope_filter = None
+                entry: dict[str, Any] | None = None
                 if scope_active and entity_type in scope_entities:
                     entry = _scope_entry_for(scope_entities[entity_type], origin_id, table_name)
                     if entry is None:
@@ -700,6 +715,53 @@ async def extract_data(state: dict[str, Any]) -> dict[str, Any]:
                         "rows_extracted": total_fetched,
                     }
 
+                # F6b (I-17, google_v1): family closure along the subject
+                # table's graph-VERIFIED self-edges. The name pass above only
+                # ever sees family members whose NAME matches the subject;
+                # a parent_company_id chain is how the rest of the family —
+                # and everything linked to them (the lost audit_log rows) —
+                # is reached. A failing closure means the family is NOT
+                # complete: treat the table like any partial read (roll
+                # back, escalate), never continue on a silently-thin family.
+                if (
+                    scope_active
+                    and entry is not None
+                    and entity_type == subject_entity_name
+                    and pk_columns
+                    and entry.get("self_links")
+                ):
+                    closure_failed, family_added = await _close_subject_family(
+                        origin_config=origin_config,
+                        origin_id=origin_id,
+                        table_name=table_name,
+                        columns=columns,
+                        pk_columns=pk_columns,
+                        self_links=entry["self_links"],
+                        spool=spool,
+                        entity_type=entity_type,
+                        seed_values=subject_seed_values.setdefault(origin_id, {}),
+                        seed_columns=(
+                            set(required_seed_columns.get(origin_id, ())) | {pk_columns[0]}
+                        ),
+                    )
+                    if closure_failed:
+                        errors.append(closure_failed)
+                        entity_had_failure = True
+                        discarded = spool.truncate_after(entity_type, rows_before_table)
+                        rows_written = rows_before_table
+                        failed_tables.append(
+                            {
+                                "entity_type": entity_type,
+                                "origin_id": origin_id,
+                                "table_name": table_name,
+                                "rows_discarded": discarded,
+                                "detail": closure_failed,
+                            }
+                        )
+                        continue
+                    rows_written += family_added
+                    total_fetched += family_added
+
                 logger.info(
                     "Extracted %d rows from %s:%s for entity '%s'",
                     total_fetched,
@@ -879,6 +941,153 @@ async def _resolve_link_path(
         if not known_values:
             return []
     return known_values
+
+
+async def _fetch_in_filtered(
+    origin_config: dict[str, Any],
+    table_name: str,
+    columns: list[str],
+    filter_column: str,
+    values: set[Any],
+    pk_columns: list[str],
+) -> list[dict[str, Any]]:
+    """Fetch rows WHERE filter_column IN values, chunked like every other
+    scoped fetch (a big family is many ids, not one unbounded IN)."""
+    rows: list[dict[str, Any]] = []
+    for filter_chunk in _chunked_filters({filter_column: {"op": "in", "value": list(values)}}):
+        cursor = None
+        while True:
+            result = await extract_data_impl(
+                origin_config=origin_config,
+                table_name=table_name,
+                columns=columns,
+                batch_size=2000,
+                cursor=cursor,
+                pk_columns=pk_columns,
+                filter=filter_chunk,
+            )
+            rows.extend(result.get("rows", []))
+            cursor = result.get("next_cursor")
+            if cursor is None:
+                break
+    return rows
+
+
+async def _close_subject_family(
+    *,
+    origin_config: dict[str, Any],
+    origin_id: str,
+    table_name: str,
+    columns: list[str],
+    pk_columns: list[str],
+    self_links: list[dict[str, Any]],
+    spool: Any,
+    entity_type: str,
+    seed_values: dict[str, list[Any]],
+    seed_columns: set[str],
+) -> tuple[str | None, int]:
+    """Transitive family closure along the subject table's self-edges (F6b).
+
+    The subject name-match pass only reaches family members whose NAME
+    matches (google_v1: 2/10 family companies, and the audit_log rows of
+    the other 8 were filtered out with them). Both directions close to a
+    fixpoint: CHILD rows (self-column IN known pks) and PARENT rows
+    (pk IN known self-column values) — so ancestors of a seed, descendants,
+    and descendants-of-ancestors (the full family) all arrive. Only rows
+    connected through the verified self-edge are ever pulled: an unrelated
+    company stays out of scope, exactly as before. Family key values are
+    appended to ``seed_values`` so dependent link-paths fire from the WHOLE
+    family. Returns ``(error, rows_added)``: any query failure is reported,
+    never swallowed into a silently-thin family.
+    """
+    pk_col = pk_columns[0]
+    seed_pks = {v for v in seed_values.get(pk_col, ()) if v is not None}
+    pairs = [
+        (str(link.get("child_column")), str(link.get("parent_column")))
+        for link in self_links or []
+        if isinstance(link, dict) and link.get("child_column") and link.get("parent_column")
+    ]
+    if not seed_pks or not pairs:
+        return None, 0
+    known = set(seed_pks)
+    family: dict[Any, dict[str, Any]] = {}
+    child_frontier: set[Any] = set(seed_pks)
+    parent_pending: list[set[Any]] = [
+        {v for v in seed_values.get(child_col, ()) if v is not None} - known
+        for child_col, _parent_col in pairs
+    ]
+    try:
+        while child_frontier or any(parent_pending):
+            new_pks: set[Any] = set()
+            for i, (child_col, parent_col) in enumerate(pairs):
+                if child_frontier:
+                    for row in await _fetch_in_filtered(
+                        origin_config, table_name, columns, child_col, child_frontier, pk_columns
+                    ):
+                        pk = row.get(pk_col)
+                        if pk is None or pk in known or pk in family:
+                            continue
+                        family[pk] = row
+                        new_pks.add(pk)
+                        val = row.get(child_col)
+                        if val is not None:
+                            parent_pending[i].add(val)
+                if parent_pending[i]:
+                    queried = set(parent_pending[i])
+                    parent_pending[i] = set()  # consumed whether or not a row answers
+                    for row in await _fetch_in_filtered(
+                        origin_config,
+                        table_name,
+                        columns,
+                        parent_col,
+                        queried,
+                        pk_columns,
+                    ):
+                        pk = row.get(pk_col)
+                        if pk is None or pk in known or pk in family:
+                            continue
+                        family[pk] = row
+                        new_pks.add(pk)
+                        val = row.get(child_col)
+                        if val is not None:
+                            parent_pending[i].add(val)
+            for pending in parent_pending:
+                pending -= known
+                pending -= set(family)
+            known |= new_pks
+            child_frontier = new_pks
+    except Exception as exc:
+        classified = classify_exception(exc)
+        return (
+            f"{origin_id}:{table_name} subject family closure failed after "
+            f"{len(family)} family row(s) found: {type(classified).__name__}: {classified} "
+            "— a partial family is a wrong scope, not a thin one",
+            0,
+        )
+
+    rows_to_add = list(family.values())
+    if rows_to_add:
+        for offset, row in enumerate(rows_to_add):
+            row["_origin_id"] = origin_id
+            row["_origin_table"] = table_name.split(".")[-1]
+            row["_origin_id_row"] = _stable_row_key(row, pk_columns, offset)
+        spool.append(entity_type, rows_to_add)
+        for col in seed_columns:
+            per_col = seed_values.setdefault(col, [])
+            seen_vals = set(per_col)
+            for row in rows_to_add:
+                val = row.get(col)
+                if val is not None and val not in seen_vals:
+                    per_col.append(val)
+                    seen_vals.add(val)
+    logger.info(
+        "Scoped merge: subject family closure added %d row(s) to %s:%s (self-links: %s).",
+        len(rows_to_add),
+        origin_id,
+        table_name,
+        ", ".join(f"{c}->{p}" for c, p in pairs),
+    )
+    return None, len(rows_to_add)
 
 
 def _scope_filter_for(

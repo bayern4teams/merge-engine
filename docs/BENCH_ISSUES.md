@@ -538,7 +538,27 @@ healthy plan shows no warning). Acceptance: bench re-runs google_v1
 scoped — the timeout must be visible at the gate (and expect the truth-
 set 10 companies once F6(b) lands).
 
-**F6(b) EXTRACTION QUALITY: OPEN.** Even without a timeout the plan was
-thin: heuristic reached 2/10 companies; `parent_company_id` link-path
-lost `audit_log`. Needs the scope-plan path-search/verification work;
-tracked here so the loudness fix cannot be mistaken for the whole fix.
+**F6(b) EXTRACTION QUALITY: FIXED.** The thinness was structural, not
+vocabulary: a company family is joined by the self-referential
+`parent_company_id` FK, and the subject `match` entry seeded ONLY
+name-matched rows — everything hanging off a non-name-matched family member
+(the `audit_log` rows) was filtered out with them. The join graph already
+kept the self-edge (declared FKs enter unconditionally); plan and extractor
+simply never looked. Fix (engine-side, no LLM, no new constants):
+`plan_scope` attaches graph-VERIFIED `self_links` (child_column ->
+parent_column) to the subject match entry — heuristic floor, v3_discovery
+and the LLM-sanitize path alike (a schema property, not plan-author
+opinion); the `extract_data` node then closes the subject seed over those
+columns to a fixpoint in BOTH directions (parents of members, children of
+members, so ancestors, descendants and descendants-of-ancestors all reach),
+spools family rows as subject rows, and feeds their key values into
+`subject_seed_values` so every dependent link-path fires from the WHOLE
+family. Scope integrity: closure only ever traverses the verified self-edge
+— an unconnected row stays out (pinned by test); a failing closure query
+rolls the table back and escalates like any partial read — never a silently
+thin family. Red-first: `tests/unit/test_f6b_subject_family_closure.py`
+(plan marks the self-edge; family {2/10 name-seed} closes to the full
+family both directions; dependent audits arrive from deep members; unrelated
+company's audit stays out; no self-edge -> today's behaviour; failure loud).
+Acceptance: bench google_v1 scoped re-run — expect the truth-set family and
+the `audit_log` link-path live.

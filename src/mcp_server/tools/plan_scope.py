@@ -204,16 +204,17 @@ def _heuristic_plan(
                     [cols[1]] if len(cols) > 1 else cols[:1]
                 )
                 if match_cols:
-                    plan[entity].append(
-                        {
-                            "origin_id": origin_id,
-                            "table": full,
-                            "mode": "match",
-                            "columns": match_cols[:2],
-                            "enabled": True,
-                            "reason": "subject entity's own record (heuristic)",
-                        }
-                    )
+                    entry: dict[str, Any] = {
+                        "origin_id": origin_id,
+                        "table": full,
+                        "mode": "match",
+                        "columns": match_cols[:2],
+                        "enabled": True,
+                        "reason": "subject entity's own record (heuristic)",
+                    }
+                    if sl := _self_links_for(graph, origin_id, name):
+                        entry["self_links"] = sl
+                    plan[entity].append(entry)
                 continue
 
             # Dependent entity: shortest verified route from any of this
@@ -312,16 +313,17 @@ def _v3_discovery_plan(
                 [cols[1]] if len(cols) > 1 else cols[:1]
             )
             if match_cols:
-                plan[subject_entity].append(
-                    {
-                        "origin_id": origin_id,
-                        "table": full,
-                        "mode": "match",
-                        "columns": match_cols[:2],
-                        "enabled": True,
-                        "reason": "subject entity's own record (v3_discovery)",
-                    }
-                )
+                entry: dict[str, Any] = {
+                    "origin_id": origin_id,
+                    "table": full,
+                    "mode": "match",
+                    "columns": match_cols[:2],
+                    "enabled": True,
+                    "reason": "subject entity's own record (v3_discovery)",
+                }
+                if sl := _self_links_for(graph, origin_id, name):
+                    entry["self_links"] = sl
+                plan[subject_entity].append(entry)
 
     anchor_nodes = [n for nodes in subject_nodes.values() for n in nodes]
     traversal = traverse_subgraph(graph, anchor_nodes, policy)
@@ -354,6 +356,35 @@ def _v3_discovery_plan(
             )
 
     return plan
+
+
+def _self_links_for(graph: JoinGraph, origin_id: str, bare_table: str) -> list[dict[str, str]]:
+    """Verified self-edges of one table (F6b, google_v1 `parent_company_id`).
+
+    A company family is joined by a self-referential FK: the name-match seed
+    only ever sees members whose NAME matches the subject, so the extractor
+    must be told which self-edges to close over — otherwise every dependent
+    row hanging off a non-name-matched family member (the `audit_log` case)
+    is silently scoped out. Only REAL graph edges qualify (declared FK or
+    value-verified inclusion), never a name guess; the closure itself runs
+    in extract_data, keyed by these columns.
+    """
+    links: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for edge in graph.neighbors((origin_id, bare_table)):
+        same = (
+            edge.child_origin == edge.parent_origin == origin_id
+            and edge.child_table.lower() == edge.parent_table.lower() == bare_table.lower()
+            and edge.child_column.lower() != edge.parent_column.lower()
+        )
+        if not same:
+            continue
+        pair = (edge.child_column, edge.parent_column)
+        if pair in seen:
+            continue
+        seen.add(pair)
+        links.append({"child_column": edge.child_column, "parent_column": edge.parent_column})
+    return links
 
 
 def _concept_link_fallback(
@@ -682,16 +713,21 @@ def _sanitize_plan(
                         "Scope plan match entry for %s has no columns — dropped.", resolved
                     )
                     continue
-                clean[entity].append(
-                    {
-                        "origin_id": resolved_origin,
-                        "table": resolved_table,
-                        "mode": "match",
-                        "columns": columns[:3],
-                        "enabled": True,
-                        "reason": reason or "",
-                    }
-                )
+                match_entry: dict[str, Any] = {
+                    "origin_id": resolved_origin,
+                    "table": resolved_table,
+                    "mode": "match",
+                    "columns": columns[:3],
+                    "enabled": True,
+                    "reason": reason or "",
+                }
+                # F6b: the family self-edge is a property of the SCHEMA, not
+                # of the plan author — attach it from the graph whether or
+                # not the LLM mentioned it (a graph edge is the only source).
+                bare = _bare_table_name(schemas, resolved_origin, resolved_table)
+                if bare and (sl := _self_links_for(graph, resolved_origin, bare)):
+                    match_entry["self_links"] = sl
+                clean[entity].append(match_entry)
                 continue
 
             bare_table = _bare_table_name(schemas, resolved_origin, resolved_table)
