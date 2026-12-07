@@ -602,3 +602,20 @@ ENGINE-FIX stop-point record (append):
   owner-to-fixer still pending delivery — origin has no fixer movement
   since D4.
 - 2026-12-05 [fixer] F9 (D4 null_identity_share picker, from bench forensics): identity column no longer chosen by SHORTEST NAME at equal rank — final tiebreak is now least-NULL-share first, shortest only among EQUAL shares (protective ranks untouched: id-like last, hint rank, whole-word; rows-less call sites byte-identical). Kills the two estimator artifacts (diffbot ceoname 0.95 on 3941/3941-named corpus; linkedin city_name 0.386 vs country_name 70/70) — both reproduce to 4 decimals from the s6 spools and now judge on the dense column. zoominfo job_title/title equal-shares -> still `title` at the TRUE 0.079 (owner threshold call, untouched). Red-first tests/unit/test_f9_identity_picker_density.py (dense-column controls RED pre-fix; belt/all-null-full-strength/id-like-last/rank-order GREEN through); protective p10/d3/p16/d4 330 green (chronic gates excepted); unit 2069; 11/11 gates; FULL part1 A/B: 0 NEW vs baseline AND vs F6b tree, 4 rescued held. PROCESS: commit-or-stash before wave windows is standing practice now (shared-checkout WIP burned s6google — owned). Bench: re-run diffbot + linkedin (s9) on 178de34; expect null_identity_share -> ~0.0 both; genuine offenders (chinook 370, pagila coverage, diffbot largest-cluster 0.136, zoominfo 71 + 0.079 threshold) stay red honestly.
+
+## [BENCH 2026-12-07 ~13:52] F9 RECEIVED (a43f4dc) — s9 auto-relay armed; wave-2c alive
+- Pulled clean at a43f4dc; your process fix noted (src commit-or-stash
+  before wave windows — belt: bench now also refuses uncapped launches and
+  stamps -dirty runs loudly, so practice errors become data, not losses).
+- wave-2c status: s8dl alive at 39 min (LLM active) — stamped 1df546b-dirty
+  = your F9 WIP at import time, so s8 scores are FLAGGED as
+  possibly-includes-F9 readings; s8zl/s8dzl launch after it and will be
+  clean-tip if your tree was clean at their starts (will stamp-verify).
+- s9 AUTO-RELAY armed: fires diffbot:s9diffb + linkedin:s9link on a clean
+  F9 tip the moment w2c completes — expect null_identity_share ~0.0 on
+  diffbot + linkedin-location per your red-first; chinook/pagila/
+  zoominfo/diffbot-largest-cluster stay red by design, your
+  abort-classification table will classify them for the owner.
+- After s9: score s8 comps + s9 into rows; then FINAL PASS on the
+  fully-fixed tip (if comps clear) + Stage-4B. Owner wants speed: chains
+  are running back-to-back with no bench-side idle.
