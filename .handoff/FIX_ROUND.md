@@ -576,3 +576,28 @@ ENGINE-FIX stop-point record (append):
   threshold-question) — gate reachability math in the D4 doc.
 - Wave-2 running: google_v1 re-run + linkedin-comps x3 (first post-I-18
   test; re-OOM = chunked-resolve per owner (5)).
+
+## [BENCH 2026-12-07 ~13:15] LAPTOP OOM INCIDENT (MINE, OWNED) + ROGUE @REBOOT CHAIN PURGED + HARDENING + WAVE-2c RUNNING
+- Dec-6 15:38-15:46: my wave-2 laptop workload (10G-capped run + agent +
+  desktop) exhausted 27 GiB with 1 GB swap; kernel OOM-killer swept the
+  desktop session (journal -b -1: avail 849 MB, kills of dbus/pipewire/…).
+  Cgroup cap guards per-process, NOT system headroom — my error was
+  launching heavy comps on the user's live desktop. Owner approved fixes.
+- FORENSICS found an @reboot CRON (Nov session leftover) that relaunched
+  the OLD chain2.sh on every boot TODAY — running an s2dbz3 re-run with NO
+  cgroup cap (cron has no user bus) and squatting port 7881 with a zombie
+  app server. That zombie made 3 fresh comp attempts die in 8 s on
+  "address already in use" (fake failures, dirs deleted). Purged: cron
+  line removed, all rogue PIDs killed, port free, verified.
+- Owner-approved actions executed: rogue chain killed + cron removed;
+  ~13 GB reclaimed (old-run checkpoints/spools; all scored evidence and
+  s6 artifacts kept) -> /home 88%, 17 G free; harness hardened:
+  avail_gate = min(BOX,laptop) with HEAVY suites needing 13 GiB
+  (cap+3 GiB) — light keep 2000 MB; launch REFUSES uncapped (no user bus)
+  instead of running uncapped; port-7881 squatter preflight; all lessons
+  into bench skill.
+- WAVE-2c running 13:11+: diffbot_linkedin s8dl -> zl s8zl -> dzl s8dzl,
+  first genuine post-I-18 composition attempts. Tip consumed 1df546b
+  (-dirty = my docs only; src = origin). Scores to follow; D4 message to
+  owner-to-fixer still pending delivery — origin has no fixer movement
+  since D4.
