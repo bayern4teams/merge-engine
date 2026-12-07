@@ -391,6 +391,28 @@ linkedin largest_cluster_share 0.987, diffbot null 0.95, google null 0.125
 pinned; whether those corpora are "legitimate runs" is the reopened owner
 ruling, not an estimator defect.
 
+FIXED (F9, D4 follow-up) for a SECOND estimator defect inside the same
+invariant: `_identity_column` ranked identity candidates by name
+properties and broke ties on SHORTEST NAME, so a legitimately sparse
+qualifier impersonated the entity's identity — diffbot company judged on
+`ceoname` (197/3941 populated -> reported null share 0.95 reproducing the
+gate output exactly) while `fullname`/`entityname` were 3941/3941; linkedin
+location judged on `city_name` (43/70 -> 0.386) while `country_name` was
+70/70. Both aborts were estimator artifacts on fully-named corpora. Fix
+keeps every protective rank pinned by p10 (id-like last, hint rank,
+whole-word before buried) and replaces only the FINAL shortest-name
+tiebreak with least-NULL-share-first, shortest name among EQUAL shares —
+data-driven only at the judge site that holds the shape's rows; every
+rows-less call site keeps the pinned ordering byte-for-byte. zoominfo
+{job_title,title} (both 7110/7720, equal shares) still judges `title` at
+the true 0.079 — that one remains the owner threshold call. Red-first:
+`tests/unit/test_f9_identity_picker_density.py` (dense-column controls RED
+pre-fix; equal-share-shortest, all-null-full-strength, id-like-last and
+rank-order controls green through). Remaining bring-numbers-back list
+after F9: zoominfo flagged 71 + experience 0.079 threshold, chinook
+flagged 370, linkedin largest_cluster_share 0.987, diffbot
+largest_cluster_share 0.136, pagila coverage (I-9) — genuine offenders.
+
 ## I-18  a large fit OOMs the box: comparison matrix AND evidence map scale per candidate pair
 
 **SEVERITY**: major (run-killer at scale)

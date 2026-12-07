@@ -397,16 +397,36 @@ def _display_names(records: list[dict[str, Any]]) -> dict[str, str | None]:
     return out
 
 
-def _identity_column(fields: set[str]) -> str | None:
+def _identity_column(fields: set[str], rows: list[dict[str, Any]] | None = None) -> str | None:
     """The identity field among ``fields``: a name hint, never an id-like column while
     another is left (``company_id`` populated must not hide a NULL ``label``), then by
     hint rank, a hint that is a whole word (``first_name``) before one buried in a word
-    (``nickname``, ``username``), then the shortest."""
+    (``nickname``, ``username``), then — F9/D4, measured on the s6 spools — the LEAST
+    NULL-populated column, the shortest name only among EQUAL shares.
+
+    Without ``rows`` (every shape-free call site) the density key is constant and
+    the ordering is byte-for-byte the pinned historical one. The judge site passes
+    the shape's records, so a legitimately sparse qualifier (a CEO-name on a fully
+    named company corpus, a city-name on a fully-countried location corpus) can no
+    longer impersonate the entity's identity and abort a run over data that names
+    every record; a corpus with no usable name anywhere measures its true NULL share
+    unchanged (equal shares -> old shortest rule).
+    """
+
+    def null_share(k: str) -> float:
+        return sum(1 for r in rows if not _has_value(r.get(k))) / len(rows) if rows else 0
 
     def rank(k: str) -> tuple[Any, ...]:
         kl = k.lower()
         i = min(i for i, h in enumerate(_NAME_FIELD_HINTS) if h in kl)
-        return (kl.endswith("id"), i, _NAME_FIELD_HINTS[i] not in _WORD_SPLIT.split(kl), len(k), k)
+        return (
+            kl.endswith("id"),
+            i,
+            _NAME_FIELD_HINTS[i] not in _WORD_SPLIT.split(kl),
+            null_share(k),
+            len(k),
+            k,
+        )
 
     hinted = [k for k in fields if any(h in k.lower() for h in _NAME_FIELD_HINTS)]
     return min(hinted, key=rank, default=None)
@@ -448,7 +468,7 @@ def _entity_measures(state: dict[str, Any], entity: str) -> dict[str, float]:
         nulls = judged = 0
         for (table, cols), rows in shapes.items():
             wider = set().union(*(c for t, c in shapes if t == table and cols <= c))
-            identity = _identity_column(wider or {k for r in rows for k in r if k[:1] != "_"})
+            identity = _identity_column(wider or {k for r in rows for k in r if k[:1] != "_"}, rows)
             if identity:
                 judged += len(rows)
                 nulls += sum(not _has_value(r.get(identity)) for r in rows)
