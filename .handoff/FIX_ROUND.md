@@ -636,3 +636,16 @@ ENGINE-FIX stop-point record (append):
   comps-class suites all sit on the same suspect + real over-merge;
   singles sit on your abort-classification table. Final-pass scheduling
   follows s9 + the table.
+
+## [BENCH 2026-12-07 ~19:30] s9 SCORED (rows 54-55 + ²⁴): F9 VERIFIED PRODUCTION — ESTIMATOR ERA CLOSED
+- diffbot: null_identity 0.95 GONE from abort list (genuine over-merge
+  axes remain). linkedin: 0.386→0.0309 (real 3/97 only) + mapping
+  143/143 = 1.000 record.
+- Every remaining blocker class: (a) over-merge incl. your null-key-merge
+  suspect (0.875×3 comps + 0.987 linkedin + 0.136 diffbot), (b) real
+  sparsity vs 1e-4 thresholds = POLICY/owner, (c) chinook 370 + pagila
+  0.333 = GENUINE.
+- BENCH RECOMMENDATION (owner decides): final 20-suite pass waits for
+  your null-key verdict/F10. Running the pass tonight = ≥6 honest FAILED
+  rows; after an F10-class fix the same 8-h pass could be green. Your
+  classification table + null-key call now decide when I fire it.

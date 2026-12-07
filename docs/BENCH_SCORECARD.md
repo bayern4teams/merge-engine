@@ -63,6 +63,8 @@ carries the flag **`provisional-key`** except `google_v1` (owner-final).
 | diffbot_linkedin | provisional-key | s8dl_full | 9540 s | FAILED in load_data — null_identity_share 0.0309 (social_profile); largest_cluster_share 0.875 vs 0.0179; flagged_clusters 120 | — | — | — | — | — | — | `20261207-1311_1df546b-dirty_s8dl_full` ⚠-dirty(F9 WIP at import); FIRST comp to reach the gate; see ²³ |
 | zoominfo_linkedin | provisional-key | s8zl_full | 2910 s | FAILED in load_data — null_identity_share 0.0693 (experience, social_profile); largest_cluster_share 0.875 vs 0.0508; flagged_clusters 911 | — | — | — | — | — | — | `20261207-1528_9d3fde6_s8zl_full`; clean F9 tip; see ²³ |
 | diffbot_zoominfo_linkedin | provisional-key | s8dzl_full | 5710 s | FAILED in load_data — null_identity_share 0.0693 (experience, social_profile); largest_cluster_share 0.875 vs 0.0208; flagged_clusters 140 | — | — | — | — | — | — | `20261207-1617_9d3fde6_s8dzl_full`; clean F9 tip; see ²³ |
+| diffbot | provisional-key | s9diffb_full | 3050 s | FAILED in load_data — largest_cluster_share 0.136 vs 0.0157 (company, investment_round); flagged_clusters 120 — null_identity_share GONE (was 0.95){f24} | — | — | — | — | — | 116/124 = 0.935 | `20261207-1753_9d3fde6_s9diffb_full`; clean F9 tip; see {f24} |
+| linkedin | provisional-key | s9link_full | 2250 s | FAILED in load_data — null_identity_share 0.0309 (social_profile only, real 3/97); largest_cluster_share 0.987 vs 0.377{f24} | — | — | — | — | — | 143/143 = 1.000 | `20261207-1844_7f94e20_s9link_full`; clean F9 tip; mapping record; see {f24} |
 
 **Crosswalk note:** google_v1 crosswalk scoring demands the truth's XW row
 ids, which no app run can observe; emitting app cluster ids would be
@@ -437,6 +439,19 @@ flagged_clusters counts (911 on zl!) plausibly follow the same mechanism.
 This is exactly the input the fixer's pending GENUINE-vs-POLICY
 classification table needs. s8dl ran against F9-WIP (-dirty stamp);
 s8zl/s8dzl consumed the clean pushed tip 9d3fde6.
+
+²⁴ **F9 VERIFIED IN PRODUCTION (s9, clean tips).** diffbot's fake 0.95
+null-identity abort is GONE (abort list now = only the genuine over-merge
+axes); linkedin null-identity 0.386→0.0309 with only the real 3/97
+social_profile sparsity left; linkedin mapping hit 143/143 = 1.000 — the
+I-9 fan-out fix fully landed. Every single-suite blocker is now classified:
+estimator bugs (F8+F9) are closed; what remains = (a) real over-merge
+(0.136/0.987/comp 0.875×3 — the null-key-merge suspect, footnote ²³),
+(b) real source sparsity vs hair-split thresholds (POLICY, owner),
+(c) chinook flags + pagila coverage (GENUINE). Bench RECOMMENDS the final
+20-suite pass waits for the fixer's null-key verdict — if it is a real
+bug, one more fix unit turns the final pass from ≥6 red rows to maybe
+0–2, saving a wasted 8-hour pass and a re-pass.
 
 ## Suite-level verdicts so far
 
