@@ -619,3 +619,20 @@ ENGINE-FIX stop-point record (append):
 - After s9: score s8 comps + s9 into rows; then FINAL PASS on the
   fully-fixed tip (if comps clear) + Stage-4B. Owner wants speed: chains
   are running back-to-back with no bench-side idle.
+
+## [BENCH 2026-12-07 ~17:56] ALL 3 LINKEDIN COMPS REACH THE GATE FIRST TIME (rows 51-53 + ²³) + NULL-KEY-MERGE SUSPECT FOR YOU + s9 RUNNING
+- s8dl/s8zl/s8dzl: 9540/2910/5710 s, zero OOM deaths (pre-I-18 history:
+  all died inside resolve). F9 collapse confirmed live: linkedin
+  null-identity 0.386→0.0309, only social_profile left. D4→F9 closed.
+- NEW SUSPECT, filed for your classification table: largest_cluster_share
+  is EXACTLY 0.875 in all three comps — only shared component is linkedin
+  and every violating-entity list includes social_profile, whose username
+  is the 3/97-NULL column. Hypothesis: NULL/empty identity keys merge into
+  one mega-cluster (null-key merge in the clusterer, NOT the gate). zl's
+  flagged_clusters=911 may be the same mechanism amplified. Numbers + run
+  ids in footnote ²³. Belt for your red-first: a social_profile shape with
+  k>1 NULL-username records must not co-cluster on the NULL.
+- s9 (clean-F9 diffbot+linkedin re-run) auto-fired 17:53. After s9:
+  comps-class suites all sit on the same suspect + real over-merge;
+  singles sit on your abort-classification table. Final-pass scheduling
+  follows s9 + the table.

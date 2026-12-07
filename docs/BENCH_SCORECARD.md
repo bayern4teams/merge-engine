@@ -60,6 +60,9 @@ carries the flag **`provisional-key`** except `google_v1` (owner-final).
 | diffbot | provisional-key | s6diffb_full | — | FAILED in load_data — null_identity_share 0.95 (company) + largest_cluster_share²² | — | — | — | — | — | 116/124 = 0.935 | `20261206-1025_61d8226_s6diffb_full`; see ²² |
 | diffbot_zoominfo | provisional-key | s6dbz_full | — | FAILED in load_data — null_identity_share 0.321 (company, experience) + largest_cluster_share²² | — | — | — | — | — | 157/169 = 0.929 | `20261206-1201_61d8226_s6dbz_full`; see ²² |
 | linkedin | provisional-key | s6link_full | — | FAILED in load_data — null_identity_share 0.386 (location, social_profile) + largest_cluster_share 0.987²² | — | — | — | — | — | 141/143 = 0.986 | `20261206-1407_61d8226_s6link_full`; see ²² |
+| diffbot_linkedin | provisional-key | s8dl_full | 9540 s | FAILED in load_data — null_identity_share 0.0309 (social_profile); largest_cluster_share 0.875 vs 0.0179; flagged_clusters 120 | — | — | — | — | — | — | `20261207-1311_1df546b-dirty_s8dl_full` ⚠-dirty(F9 WIP at import); FIRST comp to reach the gate; see ²³ |
+| zoominfo_linkedin | provisional-key | s8zl_full | 2910 s | FAILED in load_data — null_identity_share 0.0693 (experience, social_profile); largest_cluster_share 0.875 vs 0.0508; flagged_clusters 911 | — | — | — | — | — | — | `20261207-1528_9d3fde6_s8zl_full`; clean F9 tip; see ²³ |
+| diffbot_zoominfo_linkedin | provisional-key | s8dzl_full | 5710 s | FAILED in load_data — null_identity_share 0.0693 (experience, social_profile); largest_cluster_share 0.875 vs 0.0208; flagged_clusters 140 | — | — | — | — | — | — | `20261207-1617_9d3fde6_s8dzl_full`; clean F9 tip; see ²³ |
 
 **Crosswalk note:** google_v1 crosswalk scoring demands the truth's XW row
 ids, which no app run can observe; emitting app cluster ids would be
@@ -417,6 +420,23 @@ owner adjusts these thresholds. google_v1/s6google = ENVIRONMENTAL DEATH
 extract_data.py:766 into the launch window (⚠- dirty tip) — app never
 booted; re-run queued in wave-2 on clean tip. WIP-contention ping filed to
 fixer: push-or-stash before wave windows.
+
+²³ **THE COMPOSITIONS BREACHED — first-ever gate arrival, and a new suspect.**
+All three linkedin compositions survived extract+resolve under 10 G
+(9540/2910/5710 s) — their entire pre-I-18 history was OOM death inside
+resolve — and all three reached the pre-load gate, failing on the SAME
+two axes. F9's collapse is visible: linkedin null-identity dropped
+0.386→0.0309 (s8dl) with only social_profile left; D4→F9 chain closed in
+production. **NEW SUSPECT (numbers, not vibes): largest_cluster_share is
+EXACTLY 0.875 in all three runs** despite different diffbot/zoominfo
+contents — the only shared component is linkedin, and every run's
+violating-entity list includes `social_profile`, whose username column is
+the sparse one (3/97 NULL, D4). Hypothesis filed to the fixer: NULL/empty
+identity keys clustering into one mega-cluster (null-key merge). The
+flagged_clusters counts (911 on zl!) plausibly follow the same mechanism.
+This is exactly the input the fixer's pending GENUINE-vs-POLICY
+classification table needs. s8dl ran against F9-WIP (-dirty stamp);
+s8zl/s8dzl consumed the clean pushed tip 9d3fde6.
 
 ## Suite-level verdicts so far
 
