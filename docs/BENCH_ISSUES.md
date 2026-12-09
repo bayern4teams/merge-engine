@@ -584,3 +584,38 @@ family both directions; dependent audits arrive from deep members; unrelated
 company's audit stays out; no self-edge -> today's behaviour; failure loud).
 Acceptance: bench google_v1 scoped re-run — expect the truth-set family and
 the `audit_log` link-path live.
+
+
+## I-19  linkedin mega-cluster: blank-vs-blank scored as identity, and a shared domain with distinct paths scored EXACT (FIXED, F10)
+
+Symptom (bench, linkedin comps): largest_cluster_share hit the same value in
+all three linkedin comps and every violating list contained social_profile —
+the 3-NULL-username entity. The rows are real: in the linkedin delta the
+username is the EMPTY STRING on three social_profile rows, and the P10 gate
+counts an empty string as missing for null_identity_share.
+
+Root cause 1 (blanks): every evidence guard in the resolver asked for None,
+so ''=='' became a full EXACT field agreement — the pinned "missing is not
+evidence either way" contract never covered the empty-string spelling.
+Root cause 2 (domains): url projects to canonical 'domain' and C0c compared
+registrable domains only; every profile on a platform shares that domain, so
+different profile URLs (linkedin.com/in/<person>) scored EXACT for every
+pair — the fitted/relational pass then welded the platform into one mega-
+cluster (person truth expects 4839 clusters; the s9 run reported 80).
+
+Fix (F10, red-first tests/unit/test_f10_empty_string_not_evidence.py — the
+bench belt "k>1 blank-username records must not co-cluster" plus levels,
+deterministic keys and conflict-symmetry pins): _no_evidence() treats
+None/blank uniformly at _comparison_level, the heuristic loop, the
+deterministic pair builder and _has_conflicting_identity; a same-domain pair
+whose BOTH sides carry non-empty DIFFERENT paths is compared on the paths
+(the identity lives there), never on the shared prefix. The pinned boeing
+contract is untouched: bare/root domain vs a path URL stays one website;
+byte-identical values stay EXACT.
+
+Measured on the real delta rows (heuristic): stackoverflow/facebook blank
+pair 0.406 -> 0.232; same-platform blank pair 0.874 -> 0.735 (no auto edge,
+review-only); same-domain distinct linkedin profiles 0.65-0.67 -> 0.40-0.42.
+Full unit suite 2080 passed; checks 11/11; d15-g1 clean. On the bench's
+s10 re-run the linkedin comps' largest_cluster_share should collapse with
+the mega-cluster; person cluster counts should approach the truth's 4839.

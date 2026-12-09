@@ -2263,7 +2263,7 @@ def _comparison_level(
     common ones agree" (report D-14 ceiling). Deferred: a continuous
     ``sum(-log2(df/N))`` text weight, once this version is measured.
     """
-    if v1 is None or v2 is None:
+    if _no_evidence(v1) or _no_evidence(v2):
         return LEVEL_NULL, None
 
     # C0c: type-aware comparison for domain/URL fields
@@ -2271,9 +2271,14 @@ def _comparison_level(
         d1, d2 = _domain_of(v1), _domain_of(v2)
         if not d1 or not d2:
             return LEVEL_NULL, None
-        if d1 == d2:
+        if d1 != d2:
+            return LEVEL_DISAGREE, None
+        if not _domain_carries_distinct_identities(v1, v2):
             return LEVEL_EXACT, d1
-        return LEVEL_DISAGREE, None
+        # Same domain, distinct non-empty paths: the paths carry the
+        # identity, so compare the PATHS — the shared domain prefix must not
+        # pad the similarity of two different pages.
+        v1, v2 = _url_path_of(v1), _url_path_of(v2)
 
     n1, n2 = normalise(v1), normalise(v2)
     if not n1 or not n2:
@@ -2417,6 +2422,43 @@ def _domain_of(value: Any) -> str:
     return s
 
 
+def _url_path_of(value: Any) -> str:
+    """The path part of a URL-shaped value, without leading/trailing slashes
+    (``''`` when the value is a bare domain or root): the ``careers`` in
+    ``https://www.boeing.com/careers``.
+    """
+    s = str(value).strip().lower()
+    if "://" in s:
+        s = s.split("://", 1)[1]
+    s = s.split("?", 1)[0].split("#", 1)[0]
+    _host, sep, tail = s.partition("/")
+    return tail.strip("/") if sep else ""
+
+
+def _domain_carries_distinct_identities(v1: Any, v2: Any) -> bool:
+    """True when two values share a registrable domain yet each carries a
+    non-empty path, and the paths differ: the domain is shared infrastructure
+    and the PATH is where the identity lives (profile URLs on social
+    platforms are the archetype — every profile shares the platform domain).
+
+    A bare/root domain on either side is deliberately NOT a conflict: the
+    pinned contract says ``https://www.boeing.com/careers`` and ``boeing.com``
+    are one website. Byte-identical values never reach a conflict either —
+    the plain equality path scores them EXACT first.
+    """
+    p1, p2 = _url_path_of(v1), _url_path_of(v2)
+    return bool(p1 and p2 and p1 != p2)
+
+
+def _no_evidence(value: Any) -> bool:
+    """Missing is missing: ``None``, and the empty/whitespace-only strings
+    feeds use as "no value". Blank-vs-blank agreement is not an identity
+    agreement — the same rule the pinned contract applies to ``None``
+    ("not evidence either way"), applied to its empty-string spelling.
+    """
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
 def _deterministic_id_fields(
     records: list[dict[str, Any]], extra: list[str] | None = None
 ) -> set[str]:
@@ -2451,9 +2493,14 @@ def _deterministic_values(
     out: list[tuple[str, str]] = []
     for f in fields:
         v1, v2 = fields1.get(f), fields2.get(f)
-        if v1 is None or v2 is None:
+        if _no_evidence(v1) or _no_evidence(v2):
             continue
         if any(h in f.lower() for h in _DOMAIN_FIELD_HINTS):
+            if _domain_carries_distinct_identities(v1, v2):
+                # Same domain, distinct non-empty paths: as a deterministic
+                # key this field settles nothing (neither match nor conflict)
+                # — the paths identify different pages of one host.
+                continue
             n1, n2 = _domain_of(v1), _domain_of(v2)
         else:
             n1, n2 = _normalize(v1), _normalize(v2)
@@ -2660,7 +2707,7 @@ def _compute_heuristic_confidence(
         v1 = proj1[field]
         v2 = proj2[field]
 
-        if v1 is None or v2 is None:
+        if _no_evidence(v1) or _no_evidence(v2):
             continue
         # P6: a suppressed (conflicting exclusive) field and a generic value
         # carry no evidence either way.
@@ -2674,11 +2721,16 @@ def _compute_heuristic_confidence(
         # C0c: type-aware comparison for domain/URL fields
         if _is_domain_field(field):
             d1, d2 = _domain_of(v1), _domain_of(v2)
-            if d1 and d2 and d1 == d2:
-                score += 1.0
-            elif d1 and d2:
-                score += 0.0  # different domains = disagree
-            continue
+            if d1 and d2:
+                if d1 != d2:
+                    continue  # different domains = disagree (adds no score)
+                if not _domain_carries_distinct_identities(v1, v2):
+                    score += 1
+                    continue
+                # Shared domain, distinct non-empty paths: the paths carry
+                # the identity — compare the paths, not the shared-domain
+                # prefix, then fall through to the plain text comparison.
+                v1, v2 = _url_path_of(v1), _url_path_of(v2)
 
         # An *inferred* cross-origin name alignment (e.g. `company_name` and
         # `org_title` both mapped to the `name` slot) is a judgment call,
@@ -3239,7 +3291,7 @@ def _has_conflicting_identity(
         ):
             continue
         val2 = fields2.get(key1)
-        if val1 is None or val2 is None:
+        if _no_evidence(val1) or _no_evidence(val2):
             continue
         if _normalize(val1) != _normalize(val2) and not _same_value_ignoring_separators(val1, val2):
             return True
