@@ -585,7 +585,6 @@ company's audit stays out; no self-edge -> today's behaviour; failure loud).
 Acceptance: bench google_v1 scoped re-run — expect the truth-set family and
 the `audit_log` link-path live.
 
-
 ## I-19  linkedin mega-cluster: blank-vs-blank scored as identity, and a shared domain with distinct paths scored EXACT (FIXED, F10)
 
 Symptom (bench, linkedin comps): largest_cluster_share hit the same value in
