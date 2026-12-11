@@ -472,3 +472,54 @@ dblp_acm (running) → abt_buy, amazon_google, febrl, geo_settlements,
 affiliations, pagila, chinook, musicbrainz20k, diffbot, zoominfo, linkedin →
 diffbot_zoominfo, diffbot_linkedin, zoominfo_linkedin → gleif_sirene,
 gleif_norway → diffbot_zoominfo_linkedin (last).
+
+---
+
+## FINAL OWNER-GATE PASS — 2026-12-10/11, single tip `657117b` (code = F10 `d2d4c66` + docs-only after)
+
+Rules applied verbatim: one clean green tip, zero mid-flight changes (no commits to the
+checkout during the pass; every number machine-read from the box `scores.json` /
+`final_status.json` via `.tmp/bench_tools/pass_report.py`; every failing suite honestly
+red; `provisional-key` flags as always. 21 suites on the box were all run (owner text
+says 20 — the extra is `dblp_scholar_sub8k`, the labeled sub-sample variant; counted
+openly). POLICY ceilings per owner ruling 2026-12-09 ride the gate's operator-
+thresholds path (`api/main.py:809`); zero constant/gate-code changes.²⁰
+
+| suite | verdict | pairwise P/R/F1 (all) | xw F1 | bc F1 | mapping | operator ceiling | gate violations (measured vs threshold) | run id |
+|---|---|---|---|---|---|---|---|---|
+| febrl | **GREEN** (266s) | 0.991/0.998/0.995 | 0.989 | 0.998 | 60/60 | — | — | `20261210-1814_657117b_fpfebrl_full_DRAFT` |
+| geo_settlements | **GREEN** (205s) | 0.995/0.422/0.593 | 0.593 | 0.732 | 32/32 | — | — | `20261210-1819_657117b_fpgeo_full_DRAFT` |
+| chinook | **RED** — load-gate abort (319s) | gate refuses: nothing written | — | — | — | — | flagged_clusters 371 vs 0.5 | `20261210-1822_657117b_fpchinook_full_DRAFT` |
+| pagila | **RED** — load-gate abort (938s) | gate refuses: nothing written | — | — | — | YES²⁰ | mapping_coverage 0.333 vs 0.348 | `20261210-1828_657117b_fppagila_full_DRAFT` |
+| affiliations | **GREEN** (562s) | 0.938/0.029/0.056 | 0.000 | 0.304 | 3/3 | — | — | `20261210-1844_657117b_fpaffil_full_DRAFT` |
+| amazon_google | **GREEN** (539s) | 0.074/0.060/0.066 | 0.041 | 0.793 | 12/12 | — | — | `20261210-1854_657117b_fpazgd_full_DRAFT` |
+| google_v1 | **GREEN** (778s) | n/a | 0.000 | 0.816 | 121/133 | — | — | `20261210-1903_657117b_fpgoogle_full_DRAFT` |
+| dblp_acm | **GREEN** (1426s) | 0.921/0.957/0.938 | 0.969 | 0.979 | 12/12 | — | — | `20261210-1916_657117b_fpdblpacm_full_DRAFT` |
+| dblp_scholar | **GREEN** (3280s) | 0.302/0.179/0.225 | 0.479 | 0.944 | 12/12 | — | — | `20261210-1940_657117b_fpdblpsch_full_DRAFT` |
+| gleif_norway | **GREEN** (633s) | 0.232/0.697/0.348 | 0.528 | 0.757 | 37/45 | — | — | `20261210-2035_657117b_fpgleifn_full_DRAFT` |
+| gleif_sirene | **GREEN** (496s) | 0.201/0.567/0.296 | 0.627 | 0.754 | 28/33 | — | — | `20261210-2046_657117b_fpgleifs_full_DRAFT` |
+| linkedin | **RED** — load-gate abort (1073s) | gate refuses: nothing written | — | — | — | YES²⁰ | largest_cluster_share 0.188 vs 0.00666; flagged_clusters 78 vs 0.5 | `20261210-1756_657117b_fplink_full_DRAFT` |
+| abt_buy | **GREEN** (319s) | 0.135/0.037/0.058 | 0.060 | 0.669 | 11/11 | — | — | `20261210-2055_657117b_fpabtbuy_full_DRAFT` |
+| zoominfo | **RED** — load-gate abort (1196s) | gate refuses: nothing written | — | — | — | YES²⁰ | largest_cluster_share 0.0122 vs 0.0105; flagged_clusters 71 vs 10 | `20261210-2100_657117b_fpzoom_full_DRAFT` |
+| diffbot | **RED** — load-gate abort (7430s) | gate refuses: nothing written | — | — | — | — | largest_cluster_share 0.136 vs 0.0108; flagged_clusters 121 vs 0.5 | `20261210-2120_657117b_fpdiffbot_full_DRAFT` |
+| dblp_scholar_sub8k | **GREEN** (462s) | 0.487/0.288/0.362 | 0.512 | 0.971 | 12/12 | — | — | `20261210-2325_657117b_fpdblpsub_full_DRAFT` |
+| diffbot_zoominfo | **RED** — load-gate abort (4275s) | gate refuses: nothing written | — | — | — | — | null_identity_share 0.079 vs 2.49e-05; largest_cluster_share 0.0686 vs 0.0133; flagged_clusters 143 vs 0 | `20261210-2333_657117b_fpdbz_full_DRAFT` |
+| musicbrainz20k | **GREEN** (670s) | 0.911/0.334/0.489 | 0.496 | 0.802 | 50/50 | — | — | `20261211-0046_657117b_fpmb20k_full_DRAFT` |
+| diffbot_linkedin | **RED** — load-gate abort (5289s) | gate refuses: nothing written | — | — | — | YES²⁰ | largest_cluster_share 0.115 vs 0.0133; flagged_clusters 121 vs 0.5 | `20261211-0057_657117b_fpdlink_full_DRAFT` |
+| zoominfo_linkedin | **RED** — load-gate abort (1934s) | gate refuses: nothing written | — | — | — | YES²⁰ | largest_cluster_share 0.0254 vs 0.0111; flagged_clusters 916 vs 0.5 | `20261211-0226_657117b_fpzlink_full_DRAFT` |
+| diffbot_zoominfo_linkedin | **RED** — load-gate abort (6443s) | gate refuses: nothing written | — | — | — | YES²⁰ | largest_cluster_share 0.0543 vs 0.0133; flagged_clusters 141 vs 0.5 | `20261211-0259_657117b_fpdzl_full_DRAFT` |
+
+²⁰ Operator ceilings (owner ruling 2026-12-09, POLICY rows via the gate's operator-
+supplied-values path; formula: exact measured from the cited evidence run × 1.05 LLM-
+drift tolerance; owner may tighten/veto). Values & evidence: `linkedin` &
+`diffbot_linkedin` `null_identity_share ≤ 0.032474` (s10link 0.030928 — 3/97 source-
+empty usernames); `zoominfo` ≤ 0.082966 (s5zoom 0.079016 — experience sparsity, F9
+forensics); `zoominfo_linkedin` & `diffbot_zoominfo_linkedin` ≤ 0.072718 (s10zl
+0.069255); `pagila` `largest_cluster_share ≤ 0.0021042` (s1pagila 0.0020040 — truth
+confirms the tiny customer merge). Proof the path works exactly as ruled: in every
+ceilinged run the ruled row VANISHED from the violation list and only unruled rows
+remained — 4/4 (linkedin, pagila, zoominfo, and all three linkedin comps).
+
+**OPEN POLICY QUESTION for the owner (not self-extended):** `diffbot_zoominfo` is red
+partly on `null_identity_share 0.079` — the same zoominfo-sparsity mechanism as the
+ruled rows, but dbz was not among the three named. Left red per the letter of the ruling.
