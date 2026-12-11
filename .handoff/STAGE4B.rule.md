@@ -56,4 +56,5 @@ suite, and for which suites?**
   produced Stage 4; only inputs differ).
 
 ## Deviations observed while running (append as they happen)
-- (none yet)
+- D1 (2026-12-11): sweep executed on domain tau>=0.70; below 0.70 recorded null. Reason: the fix-round tree spools final scores only for retained (>=0.70) pairs; excluded pairs are <0.70 by construction, so prediction sets are COMPLETE for every tau>=0.70 and the decision rule (needs precision>=0.95) is unaffected.
+- D2 (2026-12-11): curve semantics = raw transitive closure of edges>=tau (the pre-registered definition). Official pairwise numbers = app output after guard/quality/human-review unwinding; verification deltas are reported per suite with this explanation, never hidden.

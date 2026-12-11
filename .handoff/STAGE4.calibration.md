@@ -76,3 +76,57 @@ Deviation recorded: LLM adjudication OFF for the sweep (pre-registered); the
 app's LLM tier can lift a handful of borderline pairs, and the app-side
 comparisons agree — app dblp_acm precision 0.925 (scorecard row 1) is also
 < 0.95, so the conclusion is the same with LLM on.
+
+---
+
+## Stage 4B — re-sweep on the fix-round fixed tree `657117b` (2026-12-11)
+
+Pre-registration honored: `.handoff/STAGE4B.rule.md` (written 2026-12-03 before any 4B run);
+
+swept from the reconstructed `.tmp/bench_tools/threshold_sweep.py` (original lost in the
+
+2026-12-10 bench_tools deletion — reconstructed to protocol; reconstruction + first-run
+
+leaf-count bug caught BY the built-in verification gate are in the FIX_ROUND ledger).
+
+Suite set: the 12 COMPLETED owner-gate-pass runs; the 9 gate-aborted suites are recorded
+
+'not swept — no scored-pair set', not silently dropped. Stage-4 rows above untouched.
+
+Scores source: resolve_cache `retained_pairs` = final pair scores as spooled, LLM-band
+
+adjudications included. Completeness argument: the run EXCLUDES iff score < 0.70, so the
+
+retained set is exactly the pairs with final score >= 0.70 -> prediction sets are COMPLETE
+
+for every tau >= 0.70. tau < 0.70 recorded null (excluded-pair scores are numeric-unknown;
+
+irrelevant to the decision rule, which needs precision >= 0.95).
+
+Verification gate (curve@0.95 raw-closure vs official scores.json app-output): deltas are
+
+SYSTEMATICALLY official <= closure on BOTH tp and fp — the app's guard/quality/human-review
+
+machinery unwinds raw-closure over-merges (gleif_sirene: closure fp 54855 -> official fp
+
+11753). Decision rule is applied to the pre-registered closure curve; the divergence is
+
+evidence for the flagged/guard design review, NOT post-hoc curve-fitting.
+
+
+| suite/entity | records | scored (>=0.70) | true pairs | tau* | P/R at tau* | mixed-truth clusters @0.95 | verdict |
+|---|---|---|---|---|---|---|---|
+| febrl/person | 21000 | 14170 | 13972 | **0.7** | 0.9683/1.0 | 107 | tau* exists |
+| geo_settlements/place | 3054 | 1911 | 4391 | **0.7** | 0.9766/0.5028 | 6 | tau* exists |
+| affiliations/organisation | 2260 | 9567 | 16795 | **0.99** | 0.9618/0.0165 | 9 | tau* exists |
+| amazon_google/product | 4589 | 2561 | 1553 | none | (P@0.95 0.0471) | 342 | no tau supports 0.95 |
+| google_v1/company | 16 | 1 | 20 | none | (P@0.95 None) | 0 | no tau supports 0.95 |
+| dblp_acm/publication | 4910 | 3092 | 2224 | none | (P@0.95 0.8625) | 96 | no tau supports 0.95 |
+| dblp_scholar/publication | 66879 | 22858 | 13763 | none | (P@0.95 0.2658) | 2734 | no tau supports 0.95 |
+| gleif_norway/company | 15718 | 29728 | 5105 | none | (P@0.95 0.095) | 1062 | no tau supports 0.95 |
+| gleif_sirene/company | 15916 | 22198 | 5205 | none | (P@0.95 0.0858) | 767 | no tau supports 0.95 |
+| abt_buy/product | 2173 | 1232 | 1118 | none | (P@0.95 0.0655) | 48 | no tau supports 0.95 |
+| dblp_scholar_sub8k/publication | 8000 | 1415 | 579 | none | (P@0.95 0.4559) | 103 | no tau supports 0.95 |
+| musicbrainz20k/track | 19375 | 13013 | 16250 | none | (P@0.95 0.8623) | 205 | no tau supports 0.95 |
+
+**Decision-rule outcome (verbatim rule):** tau* exists for SOME suites only (affiliations/organisation @ 0.99, febrl/person @ 0.7, geo_settlements/place @ 0.7). => Global 0.95 bar STAYS PROVISIONAL; acceptance items 8/9 stay BLOCKED. Per-type calibrated bars (with truth-derived type mapping): person 0.70 (febrl), place 0.70 (geo_settlements), organisation 0.99 (affiliations). All other swept entities: no tau supports 0.95 on the closure curve. No favourite-subset fitting: the rule was applied mechanically to all 12 swept suites.

@@ -1,0 +1,4931 @@
+{
+ "febrl": {
+  "person": {
+   "suite": "febrl",
+   "entity": "person",
+   "tree": "657117b",
+   "run": "20261210-1814_657117b_fpfebrl_full_DRAFT",
+   "records": 21000,
+   "scored_pairs": 14170,
+   "true_pairs": 13972,
+   "band": [
+    0.95,
+    0.7
+   ],
+   "llm_scored": 13,
+   "pending_band_pairs": 7,
+   "curve": [
+    {
+     "tau": 0.5,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.51,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.52,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.53,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.54,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.55,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.56,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.57,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.58,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.59,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.6,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.61,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.62,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.63,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.64,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.65,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.66,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.67,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.68,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.69,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.7,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.71,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.72,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.73,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.74,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.75,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.76,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.77,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.78,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.79,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.8,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.81,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.82,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.83,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.84,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.85,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.86,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.87,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.88,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.89,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.9,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.91,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.92,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.93,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.94,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.95,
+     "merged": 14430,
+     "tp": 13972,
+     "fp": 458,
+     "precision": 0.9683,
+     "recall": 1.0,
+     "mixed_truth_clusters": 107,
+     "supported": true
+    },
+    {
+     "tau": 0.96,
+     "merged": 13972,
+     "tp": 13972,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "mixed_truth_clusters": 0,
+     "supported": true
+    },
+    {
+     "tau": 0.97,
+     "merged": 13969,
+     "tp": 13969,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.9998,
+     "mixed_truth_clusters": 0,
+     "supported": true
+    },
+    {
+     "tau": 0.98,
+     "merged": 13969,
+     "tp": 13969,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.9998,
+     "mixed_truth_clusters": 0,
+     "supported": true
+    },
+    {
+     "tau": 0.99,
+     "merged": 13966,
+     "tp": 13966,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.9996,
+     "mixed_truth_clusters": 0,
+     "supported": true
+    }
+   ],
+   "tau_star": 0.7,
+   "verification_095": {
+    "curve_tp": 13972,
+    "curve_fp": 458,
+    "official_tp": 13948,
+    "official_fp": 129,
+    "note": "official includes oracle-approved band pairs (deviation D2); delta must be bounded by pending_band_pairs closure effect"
+   }
+  }
+ },
+ "geo_settlements": {
+  "place": {
+   "suite": "geo_settlements",
+   "entity": "place",
+   "tree": "657117b",
+   "run": "20261210-1819_657117b_fpgeo_full_DRAFT",
+   "records": 3054,
+   "scored_pairs": 1911,
+   "true_pairs": 4391,
+   "band": [
+    0.95,
+    0.7
+   ],
+   "llm_scored": 200,
+   "pending_band_pairs": 50,
+   "curve": [
+    {
+     "tau": 0.5,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.51,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.52,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.53,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.54,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.55,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.56,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.57,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.58,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.59,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.6,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.61,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.62,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.63,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.64,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.65,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.66,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.67,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.68,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.69,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.7,
+     "merged": 2261,
+     "tp": 2208,
+     "fp": 53,
+     "precision": 0.9766,
+     "recall": 0.5028,
+     "mixed_truth_clusters": 6,
+     "supported": true
+    },
+    {
+     "tau": 0.71,
+     "merged": 2221,
+     "tp": 2192,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4992,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.72,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.73,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.74,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.75,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.76,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.77,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.78,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.79,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.8,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.81,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.82,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.83,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.84,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.85,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.86,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.87,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.88,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.89,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.9,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.91,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.92,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.93,
+     "merged": 2218,
+     "tp": 2189,
+     "fp": 29,
+     "precision": 0.9869,
+     "recall": 0.4985,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.94,
+     "merged": 2195,
+     "tp": 2166,
+     "fp": 29,
+     "precision": 0.9868,
+     "recall": 0.4933,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.95,
+     "merged": 2193,
+     "tp": 2164,
+     "fp": 29,
+     "precision": 0.9868,
+     "recall": 0.4928,
+     "mixed_truth_clusters": 5,
+     "supported": true
+    },
+    {
+     "tau": 0.96,
+     "merged": 2111,
+     "tp": 2091,
+     "fp": 20,
+     "precision": 0.9905,
+     "recall": 0.4762,
+     "mixed_truth_clusters": 4,
+     "supported": true
+    },
+    {
+     "tau": 0.97,
+     "merged": 2104,
+     "tp": 2084,
+     "fp": 20,
+     "precision": 0.9905,
+     "recall": 0.4746,
+     "mixed_truth_clusters": 4,
+     "supported": true
+    },
+    {
+     "tau": 0.98,
+     "merged": 1525,
+     "tp": 1510,
+     "fp": 15,
+     "precision": 0.9902,
+     "recall": 0.3439,
+     "mixed_truth_clusters": 3,
+     "supported": true
+    },
+    {
+     "tau": 0.99,
+     "merged": 1264,
+     "tp": 1256,
+     "fp": 8,
+     "precision": 0.9937,
+     "recall": 0.286,
+     "mixed_truth_clusters": 3,
+     "supported": true
+    }
+   ],
+   "tau_star": 0.7,
+   "verification_095": {
+    "curve_tp": 2164,
+    "curve_fp": 29,
+    "official_tp": 1853,
+    "official_fp": 9,
+    "note": "official includes oracle-approved band pairs (deviation D2); delta must be bounded by pending_band_pairs closure effect"
+   }
+  }
+ },
+ "affiliations": {
+  "organisation": {
+   "suite": "affiliations",
+   "entity": "organisation",
+   "tree": "657117b",
+   "run": "20261210-1844_657117b_fpaffil_full_DRAFT",
+   "records": 2260,
+   "scored_pairs": 9567,
+   "true_pairs": 16795,
+   "band": [
+    0.95,
+    0.7
+   ],
+   "llm_scored": 200,
+   "pending_band_pairs": 50,
+   "curve": [
+    {
+     "tau": 0.5,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.51,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.52,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.53,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.54,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.55,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.56,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.57,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.58,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.59,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.6,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.61,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.62,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.63,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.64,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.65,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.66,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.67,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.68,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.69,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.7,
+     "merged": 1085943,
+     "tp": 13747,
+     "fp": 1072196,
+     "precision": 0.0127,
+     "recall": 0.8185,
+     "mixed_truth_clusters": 30,
+     "supported": false
+    },
+    {
+     "tau": 0.71,
+     "merged": 956259,
+     "tp": 13407,
+     "fp": 942852,
+     "precision": 0.014,
+     "recall": 0.7983,
+     "mixed_truth_clusters": 35,
+     "supported": false
+    },
+    {
+     "tau": 0.72,
+     "merged": 779734,
+     "tp": 13094,
+     "fp": 766640,
+     "precision": 0.0168,
+     "recall": 0.7796,
+     "mixed_truth_clusters": 36,
+     "supported": false
+    },
+    {
+     "tau": 0.73,
+     "merged": 601794,
+     "tp": 12704,
+     "fp": 589090,
+     "precision": 0.0211,
+     "recall": 0.7564,
+     "mixed_truth_clusters": 39,
+     "supported": false
+    },
+    {
+     "tau": 0.74,
+     "merged": 398545,
+     "tp": 12151,
+     "fp": 386394,
+     "precision": 0.0305,
+     "recall": 0.7235,
+     "mixed_truth_clusters": 43,
+     "supported": false
+    },
+    {
+     "tau": 0.75,
+     "merged": 314180,
+     "tp": 11676,
+     "fp": 302504,
+     "precision": 0.0372,
+     "recall": 0.6952,
+     "mixed_truth_clusters": 42,
+     "supported": false
+    },
+    {
+     "tau": 0.76,
+     "merged": 181623,
+     "tp": 11027,
+     "fp": 170596,
+     "precision": 0.0607,
+     "recall": 0.6566,
+     "mixed_truth_clusters": 46,
+     "supported": false
+    },
+    {
+     "tau": 0.77,
+     "merged": 135602,
+     "tp": 10286,
+     "fp": 125316,
+     "precision": 0.0759,
+     "recall": 0.6124,
+     "mixed_truth_clusters": 54,
+     "supported": false
+    },
+    {
+     "tau": 0.78,
+     "merged": 101267,
+     "tp": 9704,
+     "fp": 91563,
+     "precision": 0.0958,
+     "recall": 0.5778,
+     "mixed_truth_clusters": 56,
+     "supported": false
+    },
+    {
+     "tau": 0.79,
+     "merged": 82575,
+     "tp": 9000,
+     "fp": 73575,
+     "precision": 0.109,
+     "recall": 0.5359,
+     "mixed_truth_clusters": 55,
+     "supported": false
+    },
+    {
+     "tau": 0.8,
+     "merged": 55164,
+     "tp": 8120,
+     "fp": 47044,
+     "precision": 0.1472,
+     "recall": 0.4835,
+     "mixed_truth_clusters": 56,
+     "supported": false
+    },
+    {
+     "tau": 0.81,
+     "merged": 32131,
+     "tp": 7187,
+     "fp": 24944,
+     "precision": 0.2237,
+     "recall": 0.4279,
+     "mixed_truth_clusters": 55,
+     "supported": false
+    },
+    {
+     "tau": 0.82,
+     "merged": 16163,
+     "tp": 6290,
+     "fp": 9873,
+     "precision": 0.3892,
+     "recall": 0.3745,
+     "mixed_truth_clusters": 52,
+     "supported": false
+    },
+    {
+     "tau": 0.83,
+     "merged": 12223,
+     "tp": 5934,
+     "fp": 6289,
+     "precision": 0.4855,
+     "recall": 0.3533,
+     "mixed_truth_clusters": 53,
+     "supported": false
+    },
+    {
+     "tau": 0.84,
+     "merged": 8653,
+     "tp": 5374,
+     "fp": 3279,
+     "precision": 0.6211,
+     "recall": 0.32,
+     "mixed_truth_clusters": 52,
+     "supported": false
+    },
+    {
+     "tau": 0.85,
+     "merged": 6902,
+     "tp": 4610,
+     "fp": 2292,
+     "precision": 0.6679,
+     "recall": 0.2745,
+     "mixed_truth_clusters": 49,
+     "supported": false
+    },
+    {
+     "tau": 0.86,
+     "merged": 5457,
+     "tp": 4056,
+     "fp": 1401,
+     "precision": 0.7433,
+     "recall": 0.2415,
+     "mixed_truth_clusters": 48,
+     "supported": false
+    },
+    {
+     "tau": 0.87,
+     "merged": 4916,
+     "tp": 3717,
+     "fp": 1199,
+     "precision": 0.7561,
+     "recall": 0.2213,
+     "mixed_truth_clusters": 45,
+     "supported": false
+    },
+    {
+     "tau": 0.88,
+     "merged": 4089,
+     "tp": 3135,
+     "fp": 954,
+     "precision": 0.7667,
+     "recall": 0.1867,
+     "mixed_truth_clusters": 42,
+     "supported": false
+    },
+    {
+     "tau": 0.89,
+     "merged": 3086,
+     "tp": 2694,
+     "fp": 392,
+     "precision": 0.873,
+     "recall": 0.1604,
+     "mixed_truth_clusters": 32,
+     "supported": false
+    },
+    {
+     "tau": 0.9,
+     "merged": 2566,
+     "tp": 2213,
+     "fp": 353,
+     "precision": 0.8624,
+     "recall": 0.1318,
+     "mixed_truth_clusters": 30,
+     "supported": false
+    },
+    {
+     "tau": 0.91,
+     "merged": 2115,
+     "tp": 1797,
+     "fp": 318,
+     "precision": 0.8496,
+     "recall": 0.107,
+     "mixed_truth_clusters": 27,
+     "supported": false
+    },
+    {
+     "tau": 0.92,
+     "merged": 1783,
+     "tp": 1500,
+     "fp": 283,
+     "precision": 0.8413,
+     "recall": 0.0893,
+     "mixed_truth_clusters": 24,
+     "supported": false
+    },
+    {
+     "tau": 0.93,
+     "merged": 1420,
+     "tp": 1144,
+     "fp": 276,
+     "precision": 0.8056,
+     "recall": 0.0681,
+     "mixed_truth_clusters": 21,
+     "supported": false
+    },
+    {
+     "tau": 0.94,
+     "merged": 1202,
+     "tp": 951,
+     "fp": 251,
+     "precision": 0.7912,
+     "recall": 0.0566,
+     "mixed_truth_clusters": 19,
+     "supported": false
+    },
+    {
+     "tau": 0.95,
+     "merged": 701,
+     "tp": 612,
+     "fp": 89,
+     "precision": 0.873,
+     "recall": 0.0364,
+     "mixed_truth_clusters": 20,
+     "supported": false
+    },
+    {
+     "tau": 0.96,
+     "merged": 509,
+     "tp": 452,
+     "fp": 57,
+     "precision": 0.888,
+     "recall": 0.0269,
+     "mixed_truth_clusters": 16,
+     "supported": false
+    },
+    {
+     "tau": 0.97,
+     "merged": 430,
+     "tp": 389,
+     "fp": 41,
+     "precision": 0.9047,
+     "recall": 0.0232,
+     "mixed_truth_clusters": 14,
+     "supported": false
+    },
+    {
+     "tau": 0.98,
+     "merged": 359,
+     "tp": 335,
+     "fp": 24,
+     "precision": 0.9331,
+     "recall": 0.0199,
+     "mixed_truth_clusters": 13,
+     "supported": false
+    },
+    {
+     "tau": 0.99,
+     "merged": 288,
+     "tp": 277,
+     "fp": 11,
+     "precision": 0.9618,
+     "recall": 0.0165,
+     "mixed_truth_clusters": 9,
+     "supported": true
+    }
+   ],
+   "tau_star": 0.99,
+   "verification_095": {
+    "curve_tp": 612,
+    "curve_fp": 89,
+    "official_tp": 488,
+    "official_fp": 32,
+    "note": "official includes oracle-approved band pairs (deviation D2); delta must be bounded by pending_band_pairs closure effect"
+   }
+  }
+ },
+ "amazon_google": {
+  "product": {
+   "suite": "amazon_google",
+   "entity": "product",
+   "tree": "657117b",
+   "run": "20261210-1854_657117b_fpazgd_full_DRAFT",
+   "records": 4589,
+   "scored_pairs": 2561,
+   "true_pairs": 1553,
+   "band": [
+    0.95,
+    0.7
+   ],
+   "llm_scored": 200,
+   "pending_band_pairs": 50,
+   "curve": [
+    {
+     "tau": 0.5,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.51,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.52,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.53,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.54,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.55,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.56,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.57,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.58,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.59,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.6,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.61,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.62,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.63,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.64,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.65,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.66,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.67,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.68,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.69,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.7,
+     "merged": 8145,
+     "tp": 179,
+     "fp": 7966,
+     "precision": 0.022,
+     "recall": 0.1153,
+     "mixed_truth_clusters": 547,
+     "supported": false
+    },
+    {
+     "tau": 0.71,
+     "merged": 8037,
+     "tp": 175,
+     "fp": 7862,
+     "precision": 0.0218,
+     "recall": 0.1127,
+     "mixed_truth_clusters": 544,
+     "supported": false
+    },
+    {
+     "tau": 0.72,
+     "merged": 7743,
+     "tp": 173,
+     "fp": 7570,
+     "precision": 0.0223,
+     "recall": 0.1114,
+     "mixed_truth_clusters": 492,
+     "supported": false
+    },
+    {
+     "tau": 0.73,
+     "merged": 7729,
+     "tp": 173,
+     "fp": 7556,
+     "precision": 0.0224,
+     "recall": 0.1114,
+     "mixed_truth_clusters": 490,
+     "supported": false
+    },
+    {
+     "tau": 0.74,
+     "merged": 7087,
+     "tp": 156,
+     "fp": 6931,
+     "precision": 0.022,
+     "recall": 0.1005,
+     "mixed_truth_clusters": 465,
+     "supported": false
+    },
+    {
+     "tau": 0.75,
+     "merged": 7077,
+     "tp": 155,
+     "fp": 6922,
+     "precision": 0.0219,
+     "recall": 0.0998,
+     "mixed_truth_clusters": 464,
+     "supported": false
+    },
+    {
+     "tau": 0.76,
+     "merged": 7042,
+     "tp": 154,
+     "fp": 6888,
+     "precision": 0.0219,
+     "recall": 0.0992,
+     "mixed_truth_clusters": 460,
+     "supported": false
+    },
+    {
+     "tau": 0.77,
+     "merged": 7023,
+     "tp": 154,
+     "fp": 6869,
+     "precision": 0.0219,
+     "recall": 0.0992,
+     "mixed_truth_clusters": 456,
+     "supported": false
+    },
+    {
+     "tau": 0.78,
+     "merged": 6813,
+     "tp": 153,
+     "fp": 6660,
+     "precision": 0.0225,
+     "recall": 0.0985,
+     "mixed_truth_clusters": 461,
+     "supported": false
+    },
+    {
+     "tau": 0.79,
+     "merged": 6492,
+     "tp": 153,
+     "fp": 6339,
+     "precision": 0.0236,
+     "recall": 0.0985,
+     "mixed_truth_clusters": 461,
+     "supported": false
+    },
+    {
+     "tau": 0.8,
+     "merged": 6127,
+     "tp": 148,
+     "fp": 5979,
+     "precision": 0.0242,
+     "recall": 0.0953,
+     "mixed_truth_clusters": 463,
+     "supported": false
+    },
+    {
+     "tau": 0.81,
+     "merged": 6102,
+     "tp": 145,
+     "fp": 5957,
+     "precision": 0.0238,
+     "recall": 0.0934,
+     "mixed_truth_clusters": 457,
+     "supported": false
+    },
+    {
+     "tau": 0.82,
+     "merged": 5081,
+     "tp": 128,
+     "fp": 4953,
+     "precision": 0.0252,
+     "recall": 0.0824,
+     "mixed_truth_clusters": 441,
+     "supported": false
+    },
+    {
+     "tau": 0.83,
+     "merged": 5071,
+     "tp": 127,
+     "fp": 4944,
+     "precision": 0.025,
+     "recall": 0.0818,
+     "mixed_truth_clusters": 441,
+     "supported": false
+    },
+    {
+     "tau": 0.84,
+     "merged": 4702,
+     "tp": 122,
+     "fp": 4580,
+     "precision": 0.0259,
+     "recall": 0.0786,
+     "mixed_truth_clusters": 412,
+     "supported": false
+    },
+    {
+     "tau": 0.85,
+     "merged": 4691,
+     "tp": 118,
+     "fp": 4573,
+     "precision": 0.0252,
+     "recall": 0.076,
+     "mixed_truth_clusters": 413,
+     "supported": false
+    },
+    {
+     "tau": 0.86,
+     "merged": 4688,
+     "tp": 118,
+     "fp": 4570,
+     "precision": 0.0252,
+     "recall": 0.076,
+     "mixed_truth_clusters": 412,
+     "supported": false
+    },
+    {
+     "tau": 0.87,
+     "merged": 4607,
+     "tp": 116,
+     "fp": 4491,
+     "precision": 0.0252,
+     "recall": 0.0747,
+     "mixed_truth_clusters": 408,
+     "supported": false
+    },
+    {
+     "tau": 0.88,
+     "merged": 4605,
+     "tp": 116,
+     "fp": 4489,
+     "precision": 0.0252,
+     "recall": 0.0747,
+     "mixed_truth_clusters": 406,
+     "supported": false
+    },
+    {
+     "tau": 0.89,
+     "merged": 4288,
+     "tp": 116,
+     "fp": 4172,
+     "precision": 0.0271,
+     "recall": 0.0747,
+     "mixed_truth_clusters": 407,
+     "supported": false
+    },
+    {
+     "tau": 0.9,
+     "merged": 4209,
+     "tp": 114,
+     "fp": 4095,
+     "precision": 0.0271,
+     "recall": 0.0734,
+     "mixed_truth_clusters": 402,
+     "supported": false
+    },
+    {
+     "tau": 0.91,
+     "merged": 4201,
+     "tp": 114,
+     "fp": 4087,
+     "precision": 0.0271,
+     "recall": 0.0734,
+     "mixed_truth_clusters": 396,
+     "supported": false
+    },
+    {
+     "tau": 0.92,
+     "merged": 4141,
+     "tp": 109,
+     "fp": 4032,
+     "precision": 0.0263,
+     "recall": 0.0702,
+     "mixed_truth_clusters": 392,
+     "supported": false
+    },
+    {
+     "tau": 0.93,
+     "merged": 3381,
+     "tp": 104,
+     "fp": 3277,
+     "precision": 0.0308,
+     "recall": 0.067,
+     "mixed_truth_clusters": 399,
+     "supported": false
+    },
+    {
+     "tau": 0.94,
+     "merged": 2552,
+     "tp": 102,
+     "fp": 2450,
+     "precision": 0.04,
+     "recall": 0.0657,
+     "mixed_truth_clusters": 362,
+     "supported": false
+    },
+    {
+     "tau": 0.95,
+     "merged": 2104,
+     "tp": 99,
+     "fp": 2005,
+     "precision": 0.0471,
+     "recall": 0.0637,
+     "mixed_truth_clusters": 342,
+     "supported": false
+    },
+    {
+     "tau": 0.96,
+     "merged": 1478,
+     "tp": 85,
+     "fp": 1393,
+     "precision": 0.0575,
+     "recall": 0.0547,
+     "mixed_truth_clusters": 304,
+     "supported": false
+    },
+    {
+     "tau": 0.97,
+     "merged": 1369,
+     "tp": 80,
+     "fp": 1289,
+     "precision": 0.0584,
+     "recall": 0.0515,
+     "mixed_truth_clusters": 296,
+     "supported": false
+    },
+    {
+     "tau": 0.98,
+     "merged": 1196,
+     "tp": 69,
+     "fp": 1127,
+     "precision": 0.0577,
+     "recall": 0.0444,
+     "mixed_truth_clusters": 276,
+     "supported": false
+    },
+    {
+     "tau": 0.99,
+     "merged": 1026,
+     "tp": 60,
+     "fp": 966,
+     "precision": 0.0585,
+     "recall": 0.0386,
+     "mixed_truth_clusters": 233,
+     "supported": false
+    }
+   ],
+   "tau_star": null,
+   "verification_095": {
+    "curve_tp": 99,
+    "curve_fp": 2005,
+    "official_tp": 93,
+    "official_fp": 1162,
+    "note": "official includes oracle-approved band pairs (deviation D2); delta must be bounded by pending_band_pairs closure effect"
+   }
+  }
+ },
+ "google_v1": {
+  "company": {
+   "suite": "google_v1",
+   "entity": "company",
+   "tree": "657117b",
+   "run": "20261210-1903_657117b_fpgoogle_full_DRAFT",
+   "records": 16,
+   "scored_pairs": 1,
+   "true_pairs": 20,
+   "band": [
+    0.95,
+    0.7
+   ],
+   "llm_scored": 2,
+   "pending_band_pairs": 1,
+   "curve": [
+    {
+     "tau": 0.5,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.51,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.52,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.53,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.54,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.55,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.56,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.57,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.58,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.59,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.6,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.61,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.62,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.63,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.64,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.65,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.66,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.67,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.68,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.69,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.7,
+     "merged": 1,
+     "tp": 0,
+     "fp": 1,
+     "precision": 0.0,
+     "recall": 0.0,
+     "mixed_truth_clusters": 1,
+     "supported": false
+    },
+    {
+     "tau": 0.71,
+     "merged": 1,
+     "tp": 0,
+     "fp": 1,
+     "precision": 0.0,
+     "recall": 0.0,
+     "mixed_truth_clusters": 1,
+     "supported": false
+    },
+    {
+     "tau": 0.72,
+     "merged": 1,
+     "tp": 0,
+     "fp": 1,
+     "precision": 0.0,
+     "recall": 0.0,
+     "mixed_truth_clusters": 1,
+     "supported": false
+    },
+    {
+     "tau": 0.73,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.74,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.75,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.76,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.77,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.78,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.79,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.8,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.81,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.82,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.83,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.84,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.85,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.86,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.87,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.88,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.89,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.9,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.91,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.92,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.93,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.94,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.95,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.96,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.97,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.98,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    },
+    {
+     "tau": 0.99,
+     "merged": 0,
+     "tp": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0,
+     "mixed_truth_clusters": 0,
+     "supported": false
+    }
+   ],
+   "tau_star": null,
+   "verification_095": {
+    "curve_tp": 0,
+    "curve_fp": 0,
+    "official_tp": 0,
+    "official_fp": 0,
+    "note": "official includes oracle-approved band pairs (deviation D2); delta must be bounded by pending_band_pairs closure effect"
+   }
+  },
+  "contact": {
+   "not_swept": "true pairs 4 < 10 (rules: min-true-pairs filter)"
+  },
+  "product": {
+   "not_swept": "true pairs 7 < 10 (rules: min-true-pairs filter)"
+  },
+  "staff": {
+   "not_swept": "true pairs 4 < 10 (rules: min-true-pairs filter)"
+  }
+ },
+ "dblp_acm": {
+  "publication": {
+   "suite": "dblp_acm",
+   "entity": "publication",
+   "tree": "657117b",
+   "run": "20261210-1916_657117b_fpdblpacm_full_DRAFT",
+   "records": 4910,
+   "scored_pairs": 3092,
+   "true_pairs": 2224,
+   "band": [
+    0.95,
+    0.7
+   ],
+   "llm_scored": 200,
+   "pending_band_pairs": 50,
+   "curve": [
+    {
+     "tau": 0.5,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.51,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.52,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.53,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.54,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.55,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.56,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.57,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.58,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.59,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.6,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.61,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.62,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.63,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.64,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.65,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.66,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.67,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.68,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.69,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.7,
+     "merged": 3206,
+     "tp": 2160,
+     "fp": 1046,
+     "precision": 0.6737,
+     "recall": 0.9712,
+     "mixed_truth_clusters": 162,
+     "supported": false
+    },
+    {
+     "tau": 0.71,
+     "merged": 3185,
+     "tp": 2158,
+     "fp": 1027,
+     "precision": 0.6776,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 158,
+     "supported": false
+    },
+    {
+     "tau": 0.72,
+     "merged": 3185,
+     "tp": 2158,
+     "fp": 1027,
+     "precision": 0.6776,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 158,
+     "supported": false
+    },
+    {
+     "tau": 0.73,
+     "merged": 3185,
+     "tp": 2158,
+     "fp": 1027,
+     "precision": 0.6776,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 158,
+     "supported": false
+    },
+    {
+     "tau": 0.74,
+     "merged": 3175,
+     "tp": 2158,
+     "fp": 1017,
+     "precision": 0.6797,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 157,
+     "supported": false
+    },
+    {
+     "tau": 0.75,
+     "merged": 3175,
+     "tp": 2158,
+     "fp": 1017,
+     "precision": 0.6797,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 157,
+     "supported": false
+    },
+    {
+     "tau": 0.76,
+     "merged": 3175,
+     "tp": 2158,
+     "fp": 1017,
+     "precision": 0.6797,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 157,
+     "supported": false
+    },
+    {
+     "tau": 0.77,
+     "merged": 3175,
+     "tp": 2158,
+     "fp": 1017,
+     "precision": 0.6797,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 157,
+     "supported": false
+    },
+    {
+     "tau": 0.78,
+     "merged": 3171,
+     "tp": 2158,
+     "fp": 1013,
+     "precision": 0.6805,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 156,
+     "supported": false
+    },
+    {
+     "tau": 0.79,
+     "merged": 3170,
+     "tp": 2158,
+     "fp": 1012,
+     "precision": 0.6808,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 155,
+     "supported": false
+    },
+    {
+     "tau": 0.8,
+     "merged": 3170,
+     "tp": 2158,
+     "fp": 1012,
+     "precision": 0.6808,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 155,
+     "supported": false
+    },
+    {
+     "tau": 0.81,
+     "merged": 3166,
+     "tp": 2158,
+     "fp": 1008,
+     "precision": 0.6816,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 154,
+     "supported": false
+    },
+    {
+     "tau": 0.82,
+     "merged": 3166,
+     "tp": 2158,
+     "fp": 1008,
+     "precision": 0.6816,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 154,
+     "supported": false
+    },
+    {
+     "tau": 0.83,
+     "merged": 2790,
+     "tp": 2158,
+     "fp": 632,
+     "precision": 0.7735,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 147,
+     "supported": false
+    },
+    {
+     "tau": 0.84,
+     "merged": 2790,
+     "tp": 2158,
+     "fp": 632,
+     "precision": 0.7735,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 147,
+     "supported": false
+    },
+    {
+     "tau": 0.85,
+     "merged": 2790,
+     "tp": 2158,
+     "fp": 632,
+     "precision": 0.7735,
+     "recall": 0.9703,
+     "mixed_truth_clusters": 147,
+     "supported": false
+    },
+    {
+     "tau": 0.86,
+     "merged": 2705,
+     "tp": 2155,
+     "fp": 550,
+     "precision": 0.7967,
+     "recall": 0.969,
+     "mixed_truth_clusters": 136,
+     "supported": false
+    },
+    {
+     "tau": 0.87,
+     "merged": 2701,
+     "tp": 2155,
+     "fp": 546,
+     "precision": 0.7979,
+     "recall": 0.969,
+     "mixed_truth_clusters": 136,
+     "supported": false
+    },
+    {
+     "tau": 0.88,
+     "merged": 2685,
+     "tp": 2155,
+     "fp": 530,
+     "precision": 0.8026,
+     "recall": 0.969,
+     "mixed_truth_clusters": 137,
+     "supported": false
+    },
+    {
+     "tau": 0.89,
+     "merged": 2678,
+     "tp": 2155,
+     "fp": 523,
+     "precision": 0.8047,
+     "recall": 0.969,
+     "mixed_truth_clusters": 136,
+     "supported": false
+    },
+    {
+     "tau": 0.9,
+     "merged": 2651,
+     "tp": 2152,
+     "fp": 499,
+     "precision": 0.8118,
+     "recall": 0.9676,
+     "mixed_truth_clusters": 132,
+     "supported": false
+    },
+    {
+     "tau": 0.91,
+     "merged": 2648,
+     "tp": 2152,
+     "fp": 496,
+     "precision": 0.8127,
+     "recall": 0.9676,
+     "mixed_truth_clusters": 132,
+     "supported": false
+    },
+    {
+     "tau": 0.92,
+     "merged": 2631,
+     "tp": 2151,
+     "fp": 480,
+     "precision": 0.8176,
+     "recall": 0.9672,
+     "mixed_truth_clusters": 128,
+     "supported": false
+    },
+    {
+     "tau": 0.93,
+     "merged": 2623,
+     "tp": 2151,
+     "fp": 472,
+     "precision": 0.8201,
+     "recall": 0.9672,
+     "mixed_truth_clusters": 126,
+     "supported": false
+    },
+    {
+     "tau": 0.94,
+     "merged": 2490,
+     "tp": 2139,
+     "fp": 351,
+     "precision": 0.859,
+     "recall": 0.9618,
+     "mixed_truth_clusters": 101,
+     "supported": false
+    },
+    {
+     "tau": 0.95,
+     "merged": 2480,
+     "tp": 2139,
+     "fp": 341,
+     "precision": 0.8625,
+     "recall": 0.9618,
+     "mixed_truth_clusters": 96,
+     "supported": false
+    },
+    {
+     "tau": 0.96,
+     "merged": 2467,
+     "tp": 2138,
+     "fp": 329,
+     "precision": 0.8666,
+     "recall": 0.9613,
+     "mixed_truth_clusters": 95,
+     "supported": false
+    },
+    {
+     "tau": 0.97,
+     "merged": 2467,
+     "tp": 2138,
+     "fp": 329,
+     "precision": 0.8666,
+     "recall": 0.9613,
+     "mixed_truth_clusters": 95,
+     "supported": false
+    },
+    {
+     "tau": 0.98,
+     "merged": 2464,
+     "tp": 2137,
+     "fp": 327,
+     "precision": 0.8673,
+     "recall": 0.9609,
+     "mixed_truth_clusters": 94,
+     "supported": false
+    },
+    {
+     "tau": 0.99,
+     "merged": 2344,
+     "tp": 2124,
+     "fp": 220,
+     "precision": 0.9061,
+     "recall": 0.955,
+     "mixed_truth_clusters": 69,
+     "supported": false
+    }
+   ],
+   "tau_star": null,
+   "verification_095": {
+    "curve_tp": 2139,
+    "curve_fp": 341,
+    "official_tp": 2128,
+    "official_fp": 183,
+    "note": "official includes oracle-approved band pairs (deviation D2); delta must be bounded by pending_band_pairs closure effect"
+   }
+  }
+ },
+ "dblp_scholar": {
+  "publication": {
+   "suite": "dblp_scholar",
+   "entity": "publication",
+   "tree": "657117b",
+   "run": "20261210-1940_657117b_fpdblpsch_full_DRAFT",
+   "records": 66879,
+   "scored_pairs": 22858,
+   "true_pairs": 13763,
+   "band": [
+    0.95,
+    0.7
+   ],
+   "llm_scored": 200,
+   "pending_band_pairs": 50,
+   "curve": [
+    {
+     "tau": 0.5,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.51,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.52,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.53,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.54,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.55,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.56,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.57,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.58,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.59,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.6,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.61,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.62,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.63,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.64,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.65,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.66,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.67,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.68,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.69,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.7,
+     "merged": 76479,
+     "tp": 6323,
+     "fp": 70156,
+     "precision": 0.0827,
+     "recall": 0.4594,
+     "mixed_truth_clusters": 4663,
+     "supported": false
+    },
+    {
+     "tau": 0.71,
+     "merged": 75863,
+     "tp": 6258,
+     "fp": 69605,
+     "precision": 0.0825,
+     "recall": 0.4547,
+     "mixed_truth_clusters": 4608,
+     "supported": false
+    },
+    {
+     "tau": 0.72,
+     "merged": 67554,
+     "tp": 6217,
+     "fp": 61337,
+     "precision": 0.092,
+     "recall": 0.4517,
+     "mixed_truth_clusters": 4199,
+     "supported": false
+    },
+    {
+     "tau": 0.73,
+     "merged": 66979,
+     "tp": 6176,
+     "fp": 60803,
+     "precision": 0.0922,
+     "recall": 0.4487,
+     "mixed_truth_clusters": 4178,
+     "supported": false
+    },
+    {
+     "tau": 0.74,
+     "merged": 64921,
+     "tp": 6165,
+     "fp": 58756,
+     "precision": 0.095,
+     "recall": 0.4479,
+     "mixed_truth_clusters": 4154,
+     "supported": false
+    },
+    {
+     "tau": 0.75,
+     "merged": 63716,
+     "tp": 5940,
+     "fp": 57776,
+     "precision": 0.0932,
+     "recall": 0.4316,
+     "mixed_truth_clusters": 4113,
+     "supported": false
+    },
+    {
+     "tau": 0.76,
+     "merged": 63269,
+     "tp": 5911,
+     "fp": 57358,
+     "precision": 0.0934,
+     "recall": 0.4295,
+     "mixed_truth_clusters": 4084,
+     "supported": false
+    },
+    {
+     "tau": 0.77,
+     "merged": 61436,
+     "tp": 5857,
+     "fp": 55579,
+     "precision": 0.0953,
+     "recall": 0.4256,
+     "mixed_truth_clusters": 4059,
+     "supported": false
+    },
+    {
+     "tau": 0.78,
+     "merged": 57880,
+     "tp": 5572,
+     "fp": 52308,
+     "precision": 0.0963,
+     "recall": 0.4049,
+     "mixed_truth_clusters": 4031,
+     "supported": false
+    },
+    {
+     "tau": 0.79,
+     "merged": 55740,
+     "tp": 5513,
+     "fp": 50227,
+     "precision": 0.0989,
+     "recall": 0.4006,
+     "mixed_truth_clusters": 4005,
+     "supported": false
+    },
+    {
+     "tau": 0.8,
+     "merged": 54479,
+     "tp": 5148,
+     "fp": 49331,
+     "precision": 0.0945,
+     "recall": 0.374,
+     "mixed_truth_clusters": 3993,
+     "supported": false
+    },
+    {
+     "tau": 0.81,
+     "merged": 50692,
+     "tp": 4637,
+     "fp": 46055,
+     "precision": 0.0915,
+     "recall": 0.3369,
+     "mixed_truth_clusters": 3898,
+     "supported": false
+    },
+    {
+     "tau": 0.82,
+     "merged": 36687,
+     "tp": 4444,
+     "fp": 32243,
+     "precision": 0.1211,
+     "recall": 0.3229,
+     "mixed_truth_clusters": 3860,
+     "supported": false
+    },
+    {
+     "tau": 0.83,
+     "merged": 35410,
+     "tp": 4347,
+     "fp": 31063,
+     "precision": 0.1228,
+     "recall": 0.3158,
+     "mixed_truth_clusters": 3804,
+     "supported": false
+    },
+    {
+     "tau": 0.84,
+     "merged": 34424,
+     "tp": 4250,
+     "fp": 30174,
+     "precision": 0.1235,
+     "recall": 0.3088,
+     "mixed_truth_clusters": 3784,
+     "supported": false
+    },
+    {
+     "tau": 0.85,
+     "merged": 33296,
+     "tp": 4102,
+     "fp": 29194,
+     "precision": 0.1232,
+     "recall": 0.298,
+     "mixed_truth_clusters": 3749,
+     "supported": false
+    },
+    {
+     "tau": 0.86,
+     "merged": 30031,
+     "tp": 3706,
+     "fp": 26325,
+     "precision": 0.1234,
+     "recall": 0.2693,
+     "mixed_truth_clusters": 3665,
+     "supported": false
+    },
+    {
+     "tau": 0.87,
+     "merged": 26583,
+     "tp": 3677,
+     "fp": 22906,
+     "precision": 0.1383,
+     "recall": 0.2672,
+     "mixed_truth_clusters": 3624,
+     "supported": false
+    },
+    {
+     "tau": 0.88,
+     "merged": 23763,
+     "tp": 3421,
+     "fp": 20342,
+     "precision": 0.144,
+     "recall": 0.2486,
+     "mixed_truth_clusters": 3546,
+     "supported": false
+    },
+    {
+     "tau": 0.89,
+     "merged": 23072,
+     "tp": 3344,
+     "fp": 19728,
+     "precision": 0.1449,
+     "recall": 0.243,
+     "mixed_truth_clusters": 3494,
+     "supported": false
+    },
+    {
+     "tau": 0.9,
+     "merged": 20460,
+     "tp": 3189,
+     "fp": 17271,
+     "precision": 0.1559,
+     "recall": 0.2317,
+     "mixed_truth_clusters": 3273,
+     "supported": false
+    },
+    {
+     "tau": 0.91,
+     "merged": 15826,
+     "tp": 3078,
+     "fp": 12748,
+     "precision": 0.1945,
+     "recall": 0.2236,
+     "mixed_truth_clusters": 3205,
+     "supported": false
+    },
+    {
+     "tau": 0.92,
+     "merged": 15064,
+     "tp": 3051,
+     "fp": 12013,
+     "precision": 0.2025,
+     "recall": 0.2217,
+     "mixed_truth_clusters": 3133,
+     "supported": false
+    },
+    {
+     "tau": 0.93,
+     "merged": 13115,
+     "tp": 2965,
+     "fp": 10150,
+     "precision": 0.2261,
+     "recall": 0.2154,
+     "mixed_truth_clusters": 3036,
+     "supported": false
+    },
+    {
+     "tau": 0.94,
+     "merged": 11545,
+     "tp": 2873,
+     "fp": 8672,
+     "precision": 0.2489,
+     "recall": 0.2087,
+     "mixed_truth_clusters": 2897,
+     "supported": false
+    },
+    {
+     "tau": 0.95,
+     "merged": 10211,
+     "tp": 2714,
+     "fp": 7497,
+     "precision": 0.2658,
+     "recall": 0.1972,
+     "mixed_truth_clusters": 2734,
+     "supported": false
+    },
+    {
+     "tau": 0.96,
+     "merged": 8304,
+     "tp": 2153,
+     "fp": 6151,
+     "precision": 0.2593,
+     "recall": 0.1564,
+     "mixed_truth_clusters": 2415,
+     "supported": false
+    },
+    {
+     "tau": 0.97,
+     "merged": 7166,
+     "tp": 2012,
+     "fp": 5154,
+     "precision": 0.2808,
+     "recall": 0.1462,
+     "mixed_truth_clusters": 2154,
+     "supported": false
+    },
+    {
+     "tau": 0.98,
+     "merged": 5413,
+     "tp": 1750,
+     "fp": 3663,
+     "precision": 0.3233,
+     "recall": 0.1272,
+     "mixed_truth_clusters": 1790,
+     "supported": false
+    },
+    {
+     "tau": 0.99,
+     "merged": 3945,
+     "tp": 1367,
+     "fp": 2578,
+     "precision": 0.3465,
+     "recall": 0.0993,
+     "mixed_truth_clusters": 1487,
+     "supported": false
+    }
+   ],
+   "tau_star": null,
+   "verification_095": {
+    "curve_tp": 2714,
+    "curve_fp": 7497,
+    "official_tp": 2463,
+    "official_fp": 5702,
+    "note": "official includes oracle-approved band pairs (deviation D2); delta must be bounded by pending_band_pairs closure effect"
+   }
+  }
+ },
+ "gleif_norway": {
+  "company": {
+   "suite": "gleif_norway",
+   "entity": "company",
+   "tree": "657117b",
+   "run": "20261210-2035_657117b_fpgleifn_full_DRAFT",
+   "records": 15718,
+   "scored_pairs": 29728,
+   "true_pairs": 5105,
+   "band": [
+    0.95,
+    0.7
+   ],
+   "llm_scored": 200,
+   "pending_band_pairs": 50,
+   "curve": [
+    {
+     "tau": 0.5,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.51,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.52,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.53,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.54,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.55,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.56,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.57,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.58,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.59,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.6,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.61,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.62,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.63,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.64,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.65,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.66,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.67,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.68,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.69,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.7,
+     "merged": 2672369,
+     "tp": 4632,
+     "fp": 2667737,
+     "precision": 0.0017,
+     "recall": 0.9073,
+     "mixed_truth_clusters": 758,
+     "supported": false
+    },
+    {
+     "tau": 0.71,
+     "merged": 2552596,
+     "tp": 4628,
+     "fp": 2547968,
+     "precision": 0.0018,
+     "recall": 0.9066,
+     "mixed_truth_clusters": 766,
+     "supported": false
+    },
+    {
+     "tau": 0.72,
+     "merged": 2506251,
+     "tp": 4627,
+     "fp": 2501624,
+     "precision": 0.0018,
+     "recall": 0.9064,
+     "mixed_truth_clusters": 774,
+     "supported": false
+    },
+    {
+     "tau": 0.73,
+     "merged": 2494938,
+     "tp": 4625,
+     "fp": 2490313,
+     "precision": 0.0019,
+     "recall": 0.906,
+     "mixed_truth_clusters": 786,
+     "supported": false
+    },
+    {
+     "tau": 0.74,
+     "merged": 2433631,
+     "tp": 4624,
+     "fp": 2429007,
+     "precision": 0.0019,
+     "recall": 0.9058,
+     "mixed_truth_clusters": 797,
+     "supported": false
+    },
+    {
+     "tau": 0.75,
+     "merged": 2387735,
+     "tp": 4624,
+     "fp": 2383111,
+     "precision": 0.0019,
+     "recall": 0.9058,
+     "mixed_truth_clusters": 800,
+     "supported": false
+    },
+    {
+     "tau": 0.76,
+     "merged": 2242792,
+     "tp": 4624,
+     "fp": 2238168,
+     "precision": 0.0021,
+     "recall": 0.9058,
+     "mixed_truth_clusters": 813,
+     "supported": false
+    },
+    {
+     "tau": 0.77,
+     "merged": 2211127,
+     "tp": 4622,
+     "fp": 2206505,
+     "precision": 0.0021,
+     "recall": 0.9054,
+     "mixed_truth_clusters": 824,
+     "supported": false
+    },
+    {
+     "tau": 0.78,
+     "merged": 2194186,
+     "tp": 4622,
+     "fp": 2189564,
+     "precision": 0.0021,
+     "recall": 0.9054,
+     "mixed_truth_clusters": 832,
+     "supported": false
+    },
+    {
+     "tau": 0.79,
+     "merged": 2156248,
+     "tp": 4622,
+     "fp": 2151626,
+     "precision": 0.0021,
+     "recall": 0.9054,
+     "mixed_truth_clusters": 835,
+     "supported": false
+    },
+    {
+     "tau": 0.8,
+     "merged": 2137511,
+     "tp": 4622,
+     "fp": 2132889,
+     "precision": 0.0022,
+     "recall": 0.9054,
+     "mixed_truth_clusters": 848,
+     "supported": false
+    },
+    {
+     "tau": 0.81,
+     "merged": 2078954,
+     "tp": 4622,
+     "fp": 2074332,
+     "precision": 0.0022,
+     "recall": 0.9054,
+     "mixed_truth_clusters": 859,
+     "supported": false
+    },
+    {
+     "tau": 0.82,
+     "merged": 2049441,
+     "tp": 4616,
+     "fp": 2044825,
+     "precision": 0.0023,
+     "recall": 0.9042,
+     "mixed_truth_clusters": 865,
+     "supported": false
+    },
+    {
+     "tau": 0.83,
+     "merged": 736980,
+     "tp": 4557,
+     "fp": 732423,
+     "precision": 0.0062,
+     "recall": 0.8927,
+     "mixed_truth_clusters": 915,
+     "supported": false
+    },
+    {
+     "tau": 0.84,
+     "merged": 650115,
+     "tp": 4557,
+     "fp": 645558,
+     "precision": 0.007,
+     "recall": 0.8927,
+     "mixed_truth_clusters": 929,
+     "supported": false
+    },
+    {
+     "tau": 0.85,
+     "merged": 576063,
+     "tp": 4557,
+     "fp": 571506,
+     "precision": 0.0079,
+     "recall": 0.8927,
+     "mixed_truth_clusters": 949,
+     "supported": false
+    },
+    {
+     "tau": 0.86,
+     "merged": 550243,
+     "tp": 4556,
+     "fp": 545687,
+     "precision": 0.0083,
+     "recall": 0.8925,
+     "mixed_truth_clusters": 954,
+     "supported": false
+    },
+    {
+     "tau": 0.87,
+     "merged": 325093,
+     "tp": 4543,
+     "fp": 320550,
+     "precision": 0.014,
+     "recall": 0.8899,
+     "mixed_truth_clusters": 968,
+     "supported": false
+    },
+    {
+     "tau": 0.88,
+     "merged": 274031,
+     "tp": 4535,
+     "fp": 269496,
+     "precision": 0.0165,
+     "recall": 0.8883,
+     "mixed_truth_clusters": 968,
+     "supported": false
+    },
+    {
+     "tau": 0.89,
+     "merged": 243851,
+     "tp": 4531,
+     "fp": 239320,
+     "precision": 0.0186,
+     "recall": 0.8876,
+     "mixed_truth_clusters": 980,
+     "supported": false
+    },
+    {
+     "tau": 0.9,
+     "merged": 173898,
+     "tp": 4477,
+     "fp": 169421,
+     "precision": 0.0257,
+     "recall": 0.877,
+     "mixed_truth_clusters": 999,
+     "supported": false
+    },
+    {
+     "tau": 0.91,
+     "merged": 112783,
+     "tp": 4474,
+     "fp": 108309,
+     "precision": 0.0397,
+     "recall": 0.8764,
+     "mixed_truth_clusters": 1012,
+     "supported": false
+    },
+    {
+     "tau": 0.92,
+     "merged": 83654,
+     "tp": 4471,
+     "fp": 79183,
+     "precision": 0.0534,
+     "recall": 0.8758,
+     "mixed_truth_clusters": 1031,
+     "supported": false
+    },
+    {
+     "tau": 0.93,
+     "merged": 63669,
+     "tp": 4469,
+     "fp": 59200,
+     "precision": 0.0702,
+     "recall": 0.8754,
+     "mixed_truth_clusters": 1044,
+     "supported": false
+    },
+    {
+     "tau": 0.94,
+     "merged": 55933,
+     "tp": 4462,
+     "fp": 51471,
+     "precision": 0.0798,
+     "recall": 0.874,
+     "mixed_truth_clusters": 1050,
+     "supported": false
+    },
+    {
+     "tau": 0.95,
+     "merged": 46928,
+     "tp": 4460,
+     "fp": 42468,
+     "precision": 0.095,
+     "recall": 0.8737,
+     "mixed_truth_clusters": 1062,
+     "supported": false
+    },
+    {
+     "tau": 0.96,
+     "merged": 42775,
+     "tp": 4441,
+     "fp": 38334,
+     "precision": 0.1038,
+     "recall": 0.8699,
+     "mixed_truth_clusters": 1057,
+     "supported": false
+    },
+    {
+     "tau": 0.97,
+     "merged": 38250,
+     "tp": 4432,
+     "fp": 33818,
+     "precision": 0.1159,
+     "recall": 0.8682,
+     "mixed_truth_clusters": 1069,
+     "supported": false
+    },
+    {
+     "tau": 0.98,
+     "merged": 32813,
+     "tp": 4429,
+     "fp": 28384,
+     "precision": 0.135,
+     "recall": 0.8676,
+     "mixed_truth_clusters": 1064,
+     "supported": false
+    },
+    {
+     "tau": 0.99,
+     "merged": 21763,
+     "tp": 3360,
+     "fp": 18403,
+     "precision": 0.1544,
+     "recall": 0.6582,
+     "mixed_truth_clusters": 1057,
+     "supported": false
+    }
+   ],
+   "tau_star": null,
+   "verification_095": {
+    "curve_tp": 4460,
+    "curve_fp": 42468,
+    "official_tp": 3556,
+    "official_fp": 11785,
+    "note": "official includes oracle-approved band pairs (deviation D2); delta must be bounded by pending_band_pairs closure effect"
+   }
+  }
+ },
+ "gleif_sirene": {
+  "company": {
+   "suite": "gleif_sirene",
+   "entity": "company",
+   "tree": "657117b",
+   "run": "20261210-2046_657117b_fpgleifs_full_DRAFT",
+   "records": 15916,
+   "scored_pairs": 22198,
+   "true_pairs": 5205,
+   "band": [
+    0.95,
+    0.7
+   ],
+   "llm_scored": 200,
+   "pending_band_pairs": 50,
+   "curve": [
+    {
+     "tau": 0.5,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.51,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.52,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.53,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.54,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.55,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.56,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.57,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.58,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.59,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.6,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.61,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.62,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.63,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.64,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.65,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.66,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.67,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.68,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.69,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.7,
+     "merged": 578442,
+     "tp": 5164,
+     "fp": 573278,
+     "precision": 0.0089,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 634,
+     "supported": false
+    },
+    {
+     "tau": 0.71,
+     "merged": 563552,
+     "tp": 5164,
+     "fp": 558388,
+     "precision": 0.0092,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 636,
+     "supported": false
+    },
+    {
+     "tau": 0.72,
+     "merged": 561406,
+     "tp": 5164,
+     "fp": 556242,
+     "precision": 0.0092,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 639,
+     "supported": false
+    },
+    {
+     "tau": 0.73,
+     "merged": 419624,
+     "tp": 5164,
+     "fp": 414460,
+     "precision": 0.0123,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 654,
+     "supported": false
+    },
+    {
+     "tau": 0.74,
+     "merged": 407460,
+     "tp": 5164,
+     "fp": 402296,
+     "precision": 0.0127,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 655,
+     "supported": false
+    },
+    {
+     "tau": 0.75,
+     "merged": 390440,
+     "tp": 5164,
+     "fp": 385276,
+     "precision": 0.0132,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 657,
+     "supported": false
+    },
+    {
+     "tau": 0.76,
+     "merged": 382380,
+     "tp": 5164,
+     "fp": 377216,
+     "precision": 0.0135,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 665,
+     "supported": false
+    },
+    {
+     "tau": 0.77,
+     "merged": 370752,
+     "tp": 5164,
+     "fp": 365588,
+     "precision": 0.0139,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 666,
+     "supported": false
+    },
+    {
+     "tau": 0.78,
+     "merged": 305284,
+     "tp": 5164,
+     "fp": 300120,
+     "precision": 0.0169,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 669,
+     "supported": false
+    },
+    {
+     "tau": 0.79,
+     "merged": 265246,
+     "tp": 5164,
+     "fp": 260082,
+     "precision": 0.0195,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 671,
+     "supported": false
+    },
+    {
+     "tau": 0.8,
+     "merged": 259026,
+     "tp": 5164,
+     "fp": 253862,
+     "precision": 0.0199,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 674,
+     "supported": false
+    },
+    {
+     "tau": 0.81,
+     "merged": 258138,
+     "tp": 5164,
+     "fp": 252974,
+     "precision": 0.02,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 676,
+     "supported": false
+    },
+    {
+     "tau": 0.82,
+     "merged": 173415,
+     "tp": 5164,
+     "fp": 168251,
+     "precision": 0.0298,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 680,
+     "supported": false
+    },
+    {
+     "tau": 0.83,
+     "merged": 142701,
+     "tp": 5164,
+     "fp": 137537,
+     "precision": 0.0362,
+     "recall": 0.9921,
+     "mixed_truth_clusters": 641,
+     "supported": false
+    },
+    {
+     "tau": 0.84,
+     "merged": 123367,
+     "tp": 5158,
+     "fp": 118209,
+     "precision": 0.0418,
+     "recall": 0.991,
+     "mixed_truth_clusters": 644,
+     "supported": false
+    },
+    {
+     "tau": 0.85,
+     "merged": 118413,
+     "tp": 5158,
+     "fp": 113255,
+     "precision": 0.0436,
+     "recall": 0.991,
+     "mixed_truth_clusters": 654,
+     "supported": false
+    },
+    {
+     "tau": 0.86,
+     "merged": 114079,
+     "tp": 5158,
+     "fp": 108921,
+     "precision": 0.0452,
+     "recall": 0.991,
+     "mixed_truth_clusters": 655,
+     "supported": false
+    },
+    {
+     "tau": 0.87,
+     "merged": 112475,
+     "tp": 5158,
+     "fp": 107317,
+     "precision": 0.0459,
+     "recall": 0.991,
+     "mixed_truth_clusters": 662,
+     "supported": false
+    },
+    {
+     "tau": 0.88,
+     "merged": 109224,
+     "tp": 5151,
+     "fp": 104073,
+     "precision": 0.0472,
+     "recall": 0.9896,
+     "mixed_truth_clusters": 668,
+     "supported": false
+    },
+    {
+     "tau": 0.89,
+     "merged": 103848,
+     "tp": 5151,
+     "fp": 98697,
+     "precision": 0.0496,
+     "recall": 0.9896,
+     "mixed_truth_clusters": 679,
+     "supported": false
+    },
+    {
+     "tau": 0.9,
+     "merged": 90084,
+     "tp": 5149,
+     "fp": 84935,
+     "precision": 0.0572,
+     "recall": 0.9892,
+     "mixed_truth_clusters": 688,
+     "supported": false
+    },
+    {
+     "tau": 0.91,
+     "merged": 86104,
+     "tp": 5149,
+     "fp": 80955,
+     "precision": 0.0598,
+     "recall": 0.9892,
+     "mixed_truth_clusters": 694,
+     "supported": false
+    },
+    {
+     "tau": 0.92,
+     "merged": 76375,
+     "tp": 5147,
+     "fp": 71228,
+     "precision": 0.0674,
+     "recall": 0.9889,
+     "mixed_truth_clusters": 714,
+     "supported": false
+    },
+    {
+     "tau": 0.93,
+     "merged": 71057,
+     "tp": 5147,
+     "fp": 65910,
+     "precision": 0.0724,
+     "recall": 0.9889,
+     "mixed_truth_clusters": 724,
+     "supported": false
+    },
+    {
+     "tau": 0.94,
+     "merged": 64285,
+     "tp": 5147,
+     "fp": 59138,
+     "precision": 0.0801,
+     "recall": 0.9889,
+     "mixed_truth_clusters": 751,
+     "supported": false
+    },
+    {
+     "tau": 0.95,
+     "merged": 60002,
+     "tp": 5147,
+     "fp": 54855,
+     "precision": 0.0858,
+     "recall": 0.9889,
+     "mixed_truth_clusters": 767,
+     "supported": false
+    },
+    {
+     "tau": 0.96,
+     "merged": 54924,
+     "tp": 5139,
+     "fp": 49785,
+     "precision": 0.0936,
+     "recall": 0.9873,
+     "mixed_truth_clusters": 791,
+     "supported": false
+    },
+    {
+     "tau": 0.97,
+     "merged": 50234,
+     "tp": 4988,
+     "fp": 45246,
+     "precision": 0.0993,
+     "recall": 0.9583,
+     "mixed_truth_clusters": 800,
+     "supported": false
+    },
+    {
+     "tau": 0.98,
+     "merged": 46894,
+     "tp": 4967,
+     "fp": 41927,
+     "precision": 0.1059,
+     "recall": 0.9543,
+     "mixed_truth_clusters": 759,
+     "supported": false
+    },
+    {
+     "tau": 0.99,
+     "merged": 10304,
+     "tp": 70,
+     "fp": 10234,
+     "precision": 0.0068,
+     "recall": 0.0134,
+     "mixed_truth_clusters": 729,
+     "supported": false
+    }
+   ],
+   "tau_star": null,
+   "verification_095": {
+    "curve_tp": 5147,
+    "curve_fp": 54855,
+    "official_tp": 2950,
+    "official_fp": 11753,
+    "note": "official includes oracle-approved band pairs (deviation D2); delta must be bounded by pending_band_pairs closure effect"
+   }
+  }
+ },
+ "abt_buy": {
+  "product": {
+   "suite": "abt_buy",
+   "entity": "product",
+   "tree": "657117b",
+   "run": "20261210-2055_657117b_fpabtbuy_full_DRAFT",
+   "records": 2173,
+   "scored_pairs": 1232,
+   "true_pairs": 1118,
+   "band": [
+    0.95,
+    0.7
+   ],
+   "llm_scored": 200,
+   "pending_band_pairs": 50,
+   "curve": [
+    {
+     "tau": 0.5,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.51,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.52,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.53,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.54,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.55,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.56,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.57,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.58,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.59,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.6,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.61,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.62,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.63,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.64,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.65,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.66,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.67,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.68,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.69,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.7,
+     "merged": 1910,
+     "tp": 62,
+     "fp": 1848,
+     "precision": 0.0325,
+     "recall": 0.0555,
+     "mixed_truth_clusters": 283,
+     "supported": false
+    },
+    {
+     "tau": 0.71,
+     "merged": 1905,
+     "tp": 60,
+     "fp": 1845,
+     "precision": 0.0315,
+     "recall": 0.0537,
+     "mixed_truth_clusters": 280,
+     "supported": false
+    },
+    {
+     "tau": 0.72,
+     "merged": 1903,
+     "tp": 60,
+     "fp": 1843,
+     "precision": 0.0315,
+     "recall": 0.0537,
+     "mixed_truth_clusters": 279,
+     "supported": false
+    },
+    {
+     "tau": 0.73,
+     "merged": 1811,
+     "tp": 57,
+     "fp": 1754,
+     "precision": 0.0315,
+     "recall": 0.051,
+     "mixed_truth_clusters": 258,
+     "supported": false
+    },
+    {
+     "tau": 0.74,
+     "merged": 1811,
+     "tp": 57,
+     "fp": 1754,
+     "precision": 0.0315,
+     "recall": 0.051,
+     "mixed_truth_clusters": 258,
+     "supported": false
+    },
+    {
+     "tau": 0.75,
+     "merged": 1811,
+     "tp": 57,
+     "fp": 1754,
+     "precision": 0.0315,
+     "recall": 0.051,
+     "mixed_truth_clusters": 258,
+     "supported": false
+    },
+    {
+     "tau": 0.76,
+     "merged": 1810,
+     "tp": 56,
+     "fp": 1754,
+     "precision": 0.0309,
+     "recall": 0.0501,
+     "mixed_truth_clusters": 258,
+     "supported": false
+    },
+    {
+     "tau": 0.77,
+     "merged": 1810,
+     "tp": 56,
+     "fp": 1754,
+     "precision": 0.0309,
+     "recall": 0.0501,
+     "mixed_truth_clusters": 258,
+     "supported": false
+    },
+    {
+     "tau": 0.78,
+     "merged": 1806,
+     "tp": 56,
+     "fp": 1750,
+     "precision": 0.031,
+     "recall": 0.0501,
+     "mixed_truth_clusters": 257,
+     "supported": false
+    },
+    {
+     "tau": 0.79,
+     "merged": 1805,
+     "tp": 55,
+     "fp": 1750,
+     "precision": 0.0305,
+     "recall": 0.0492,
+     "mixed_truth_clusters": 257,
+     "supported": false
+    },
+    {
+     "tau": 0.8,
+     "merged": 1805,
+     "tp": 55,
+     "fp": 1750,
+     "precision": 0.0305,
+     "recall": 0.0492,
+     "mixed_truth_clusters": 257,
+     "supported": false
+    },
+    {
+     "tau": 0.81,
+     "merged": 1805,
+     "tp": 55,
+     "fp": 1750,
+     "precision": 0.0305,
+     "recall": 0.0492,
+     "mixed_truth_clusters": 257,
+     "supported": false
+    },
+    {
+     "tau": 0.82,
+     "merged": 1805,
+     "tp": 55,
+     "fp": 1750,
+     "precision": 0.0305,
+     "recall": 0.0492,
+     "mixed_truth_clusters": 257,
+     "supported": false
+    },
+    {
+     "tau": 0.83,
+     "merged": 1805,
+     "tp": 55,
+     "fp": 1750,
+     "precision": 0.0305,
+     "recall": 0.0492,
+     "mixed_truth_clusters": 257,
+     "supported": false
+    },
+    {
+     "tau": 0.84,
+     "merged": 1787,
+     "tp": 54,
+     "fp": 1733,
+     "precision": 0.0302,
+     "recall": 0.0483,
+     "mixed_truth_clusters": 256,
+     "supported": false
+    },
+    {
+     "tau": 0.85,
+     "merged": 1787,
+     "tp": 54,
+     "fp": 1733,
+     "precision": 0.0302,
+     "recall": 0.0483,
+     "mixed_truth_clusters": 256,
+     "supported": false
+    },
+    {
+     "tau": 0.86,
+     "merged": 1787,
+     "tp": 54,
+     "fp": 1733,
+     "precision": 0.0302,
+     "recall": 0.0483,
+     "mixed_truth_clusters": 256,
+     "supported": false
+    },
+    {
+     "tau": 0.87,
+     "merged": 1787,
+     "tp": 54,
+     "fp": 1733,
+     "precision": 0.0302,
+     "recall": 0.0483,
+     "mixed_truth_clusters": 256,
+     "supported": false
+    },
+    {
+     "tau": 0.88,
+     "merged": 1787,
+     "tp": 54,
+     "fp": 1733,
+     "precision": 0.0302,
+     "recall": 0.0483,
+     "mixed_truth_clusters": 256,
+     "supported": false
+    },
+    {
+     "tau": 0.89,
+     "merged": 1786,
+     "tp": 53,
+     "fp": 1733,
+     "precision": 0.0297,
+     "recall": 0.0474,
+     "mixed_truth_clusters": 256,
+     "supported": false
+    },
+    {
+     "tau": 0.9,
+     "merged": 1786,
+     "tp": 53,
+     "fp": 1733,
+     "precision": 0.0297,
+     "recall": 0.0474,
+     "mixed_truth_clusters": 256,
+     "supported": false
+    },
+    {
+     "tau": 0.91,
+     "merged": 1783,
+     "tp": 52,
+     "fp": 1731,
+     "precision": 0.0292,
+     "recall": 0.0465,
+     "mixed_truth_clusters": 256,
+     "supported": false
+    },
+    {
+     "tau": 0.92,
+     "merged": 1782,
+     "tp": 52,
+     "fp": 1730,
+     "precision": 0.0292,
+     "recall": 0.0465,
+     "mixed_truth_clusters": 255,
+     "supported": false
+    },
+    {
+     "tau": 0.93,
+     "merged": 1781,
+     "tp": 51,
+     "fp": 1730,
+     "precision": 0.0286,
+     "recall": 0.0456,
+     "mixed_truth_clusters": 255,
+     "supported": false
+    },
+    {
+     "tau": 0.94,
+     "merged": 299,
+     "tp": 19,
+     "fp": 280,
+     "precision": 0.0635,
+     "recall": 0.017,
+     "mixed_truth_clusters": 55,
+     "supported": false
+    },
+    {
+     "tau": 0.95,
+     "merged": 290,
+     "tp": 19,
+     "fp": 271,
+     "precision": 0.0655,
+     "recall": 0.017,
+     "mixed_truth_clusters": 48,
+     "supported": false
+    },
+    {
+     "tau": 0.96,
+     "merged": 245,
+     "tp": 16,
+     "fp": 229,
+     "precision": 0.0653,
+     "recall": 0.0143,
+     "mixed_truth_clusters": 48,
+     "supported": false
+    },
+    {
+     "tau": 0.97,
+     "merged": 227,
+     "tp": 15,
+     "fp": 212,
+     "precision": 0.0661,
+     "recall": 0.0134,
+     "mixed_truth_clusters": 39,
+     "supported": false
+    },
+    {
+     "tau": 0.98,
+     "merged": 213,
+     "tp": 10,
+     "fp": 203,
+     "precision": 0.0469,
+     "recall": 0.0089,
+     "mixed_truth_clusters": 39,
+     "supported": false
+    },
+    {
+     "tau": 0.99,
+     "merged": 183,
+     "tp": 2,
+     "fp": 181,
+     "precision": 0.0109,
+     "recall": 0.0018,
+     "mixed_truth_clusters": 34,
+     "supported": false
+    }
+   ],
+   "tau_star": null,
+   "verification_095": {
+    "curve_tp": 19,
+    "curve_fp": 271,
+    "official_tp": 41,
+    "official_fp": 263,
+    "note": "official includes oracle-approved band pairs (deviation D2); delta must be bounded by pending_band_pairs closure effect"
+   }
+  }
+ },
+ "dblp_scholar_sub8k": {
+  "publication": {
+   "suite": "dblp_scholar_sub8k",
+   "entity": "publication",
+   "tree": "657117b",
+   "run": "20261210-2325_657117b_fpdblpsub_full_DRAFT",
+   "records": 8000,
+   "scored_pairs": 1415,
+   "true_pairs": 579,
+   "band": [
+    0.95,
+    0.7
+   ],
+   "llm_scored": 200,
+   "pending_band_pairs": 50,
+   "curve": [
+    {
+     "tau": 0.5,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.51,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.52,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.53,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.54,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.55,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.56,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.57,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.58,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.59,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.6,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.61,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.62,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.63,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.64,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.65,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.66,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.67,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.68,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.69,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.7,
+     "merged": 1967,
+     "tp": 315,
+     "fp": 1652,
+     "precision": 0.1601,
+     "recall": 0.544,
+     "mixed_truth_clusters": 256,
+     "supported": false
+    },
+    {
+     "tau": 0.71,
+     "merged": 1616,
+     "tp": 295,
+     "fp": 1321,
+     "precision": 0.1825,
+     "recall": 0.5095,
+     "mixed_truth_clusters": 241,
+     "supported": false
+    },
+    {
+     "tau": 0.72,
+     "merged": 1557,
+     "tp": 295,
+     "fp": 1262,
+     "precision": 0.1895,
+     "recall": 0.5095,
+     "mixed_truth_clusters": 238,
+     "supported": false
+    },
+    {
+     "tau": 0.73,
+     "merged": 1514,
+     "tp": 295,
+     "fp": 1219,
+     "precision": 0.1948,
+     "recall": 0.5095,
+     "mixed_truth_clusters": 233,
+     "supported": false
+    },
+    {
+     "tau": 0.74,
+     "merged": 1505,
+     "tp": 294,
+     "fp": 1211,
+     "precision": 0.1953,
+     "recall": 0.5078,
+     "mixed_truth_clusters": 228,
+     "supported": false
+    },
+    {
+     "tau": 0.75,
+     "merged": 1491,
+     "tp": 294,
+     "fp": 1197,
+     "precision": 0.1972,
+     "recall": 0.5078,
+     "mixed_truth_clusters": 223,
+     "supported": false
+    },
+    {
+     "tau": 0.76,
+     "merged": 1467,
+     "tp": 281,
+     "fp": 1186,
+     "precision": 0.1915,
+     "recall": 0.4853,
+     "mixed_truth_clusters": 216,
+     "supported": false
+    },
+    {
+     "tau": 0.77,
+     "merged": 1340,
+     "tp": 281,
+     "fp": 1059,
+     "precision": 0.2097,
+     "recall": 0.4853,
+     "mixed_truth_clusters": 211,
+     "supported": false
+    },
+    {
+     "tau": 0.78,
+     "merged": 1323,
+     "tp": 281,
+     "fp": 1042,
+     "precision": 0.2124,
+     "recall": 0.4853,
+     "mixed_truth_clusters": 204,
+     "supported": false
+    },
+    {
+     "tau": 0.79,
+     "merged": 1259,
+     "tp": 281,
+     "fp": 978,
+     "precision": 0.2232,
+     "recall": 0.4853,
+     "mixed_truth_clusters": 199,
+     "supported": false
+    },
+    {
+     "tau": 0.8,
+     "merged": 1170,
+     "tp": 280,
+     "fp": 890,
+     "precision": 0.2393,
+     "recall": 0.4836,
+     "mixed_truth_clusters": 192,
+     "supported": false
+    },
+    {
+     "tau": 0.81,
+     "merged": 1165,
+     "tp": 280,
+     "fp": 885,
+     "precision": 0.2403,
+     "recall": 0.4836,
+     "mixed_truth_clusters": 187,
+     "supported": false
+    },
+    {
+     "tau": 0.82,
+     "merged": 1140,
+     "tp": 268,
+     "fp": 872,
+     "precision": 0.2351,
+     "recall": 0.4629,
+     "mixed_truth_clusters": 174,
+     "supported": false
+    },
+    {
+     "tau": 0.83,
+     "merged": 999,
+     "tp": 232,
+     "fp": 767,
+     "precision": 0.2322,
+     "recall": 0.4007,
+     "mixed_truth_clusters": 176,
+     "supported": false
+    },
+    {
+     "tau": 0.84,
+     "merged": 976,
+     "tp": 232,
+     "fp": 744,
+     "precision": 0.2377,
+     "recall": 0.4007,
+     "mixed_truth_clusters": 173,
+     "supported": false
+    },
+    {
+     "tau": 0.85,
+     "merged": 971,
+     "tp": 232,
+     "fp": 739,
+     "precision": 0.2389,
+     "recall": 0.4007,
+     "mixed_truth_clusters": 168,
+     "supported": false
+    },
+    {
+     "tau": 0.86,
+     "merged": 961,
+     "tp": 228,
+     "fp": 733,
+     "precision": 0.2373,
+     "recall": 0.3938,
+     "mixed_truth_clusters": 167,
+     "supported": false
+    },
+    {
+     "tau": 0.87,
+     "merged": 930,
+     "tp": 222,
+     "fp": 708,
+     "precision": 0.2387,
+     "recall": 0.3834,
+     "mixed_truth_clusters": 156,
+     "supported": false
+    },
+    {
+     "tau": 0.88,
+     "merged": 894,
+     "tp": 215,
+     "fp": 679,
+     "precision": 0.2405,
+     "recall": 0.3713,
+     "mixed_truth_clusters": 150,
+     "supported": false
+    },
+    {
+     "tau": 0.89,
+     "merged": 885,
+     "tp": 215,
+     "fp": 670,
+     "precision": 0.2429,
+     "recall": 0.3713,
+     "mixed_truth_clusters": 145,
+     "supported": false
+    },
+    {
+     "tau": 0.9,
+     "merged": 881,
+     "tp": 212,
+     "fp": 669,
+     "precision": 0.2406,
+     "recall": 0.3661,
+     "mixed_truth_clusters": 144,
+     "supported": false
+    },
+    {
+     "tau": 0.91,
+     "merged": 840,
+     "tp": 192,
+     "fp": 648,
+     "precision": 0.2286,
+     "recall": 0.3316,
+     "mixed_truth_clusters": 140,
+     "supported": false
+    },
+    {
+     "tau": 0.92,
+     "merged": 774,
+     "tp": 185,
+     "fp": 589,
+     "precision": 0.239,
+     "recall": 0.3195,
+     "mixed_truth_clusters": 132,
+     "supported": false
+    },
+    {
+     "tau": 0.93,
+     "merged": 734,
+     "tp": 169,
+     "fp": 565,
+     "precision": 0.2302,
+     "recall": 0.2919,
+     "mixed_truth_clusters": 125,
+     "supported": false
+    },
+    {
+     "tau": 0.94,
+     "merged": 702,
+     "tp": 167,
+     "fp": 535,
+     "precision": 0.2379,
+     "recall": 0.2884,
+     "mixed_truth_clusters": 116,
+     "supported": false
+    },
+    {
+     "tau": 0.95,
+     "merged": 329,
+     "tp": 150,
+     "fp": 179,
+     "precision": 0.4559,
+     "recall": 0.2591,
+     "mixed_truth_clusters": 103,
+     "supported": false
+    },
+    {
+     "tau": 0.96,
+     "merged": 263,
+     "tp": 109,
+     "fp": 154,
+     "precision": 0.4144,
+     "recall": 0.1883,
+     "mixed_truth_clusters": 87,
+     "supported": false
+    },
+    {
+     "tau": 0.97,
+     "merged": 243,
+     "tp": 105,
+     "fp": 138,
+     "precision": 0.4321,
+     "recall": 0.1813,
+     "mixed_truth_clusters": 82,
+     "supported": false
+    },
+    {
+     "tau": 0.98,
+     "merged": 223,
+     "tp": 103,
+     "fp": 120,
+     "precision": 0.4619,
+     "recall": 0.1779,
+     "mixed_truth_clusters": 71,
+     "supported": false
+    },
+    {
+     "tau": 0.99,
+     "merged": 197,
+     "tp": 98,
+     "fp": 99,
+     "precision": 0.4975,
+     "recall": 0.1693,
+     "mixed_truth_clusters": 53,
+     "supported": false
+    }
+   ],
+   "tau_star": null,
+   "verification_095": {
+    "curve_tp": 150,
+    "curve_fp": 179,
+    "official_tp": 167,
+    "official_fp": 176,
+    "note": "official includes oracle-approved band pairs (deviation D2); delta must be bounded by pending_band_pairs closure effect"
+   }
+  }
+ },
+ "musicbrainz20k": {
+  "track": {
+   "suite": "musicbrainz20k",
+   "entity": "track",
+   "tree": "657117b",
+   "run": "20261211-0046_657117b_fpmb20k_full_DRAFT",
+   "records": 19375,
+   "scored_pairs": 13013,
+   "true_pairs": 16250,
+   "band": [
+    0.95,
+    0.7
+   ],
+   "llm_scored": 200,
+   "pending_band_pairs": 50,
+   "curve": [
+    {
+     "tau": 0.5,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.51,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.52,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.53,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.54,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.55,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.56,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.57,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.58,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.59,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.6,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.61,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.62,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.63,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.64,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.65,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.66,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.67,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.68,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.69,
+     "null": "below auto_exclude \u2014 final scores not spooled (deviation D1)"
+    },
+    {
+     "tau": 0.7,
+     "merged": 43167,
+     "tp": 13490,
+     "fp": 29677,
+     "precision": 0.3125,
+     "recall": 0.8302,
+     "mixed_truth_clusters": 966,
+     "supported": false
+    },
+    {
+     "tau": 0.71,
+     "merged": 34167,
+     "tp": 12927,
+     "fp": 21240,
+     "precision": 0.3783,
+     "recall": 0.7955,
+     "mixed_truth_clusters": 953,
+     "supported": false
+    },
+    {
+     "tau": 0.72,
+     "merged": 32465,
+     "tp": 12904,
+     "fp": 19561,
+     "precision": 0.3975,
+     "recall": 0.7941,
+     "mixed_truth_clusters": 925,
+     "supported": false
+    },
+    {
+     "tau": 0.73,
+     "merged": 31028,
+     "tp": 12843,
+     "fp": 18185,
+     "precision": 0.4139,
+     "recall": 0.7903,
+     "mixed_truth_clusters": 901,
+     "supported": false
+    },
+    {
+     "tau": 0.74,
+     "merged": 30176,
+     "tp": 12816,
+     "fp": 17360,
+     "precision": 0.4247,
+     "recall": 0.7887,
+     "mixed_truth_clusters": 876,
+     "supported": false
+    },
+    {
+     "tau": 0.75,
+     "merged": 27156,
+     "tp": 12774,
+     "fp": 14382,
+     "precision": 0.4704,
+     "recall": 0.7861,
+     "mixed_truth_clusters": 845,
+     "supported": false
+    },
+    {
+     "tau": 0.76,
+     "merged": 26397,
+     "tp": 12730,
+     "fp": 13667,
+     "precision": 0.4823,
+     "recall": 0.7834,
+     "mixed_truth_clusters": 827,
+     "supported": false
+    },
+    {
+     "tau": 0.77,
+     "merged": 25735,
+     "tp": 12684,
+     "fp": 13051,
+     "precision": 0.4929,
+     "recall": 0.7806,
+     "mixed_truth_clusters": 796,
+     "supported": false
+    },
+    {
+     "tau": 0.78,
+     "merged": 25302,
+     "tp": 12655,
+     "fp": 12647,
+     "precision": 0.5002,
+     "recall": 0.7788,
+     "mixed_truth_clusters": 765,
+     "supported": false
+    },
+    {
+     "tau": 0.79,
+     "merged": 24662,
+     "tp": 12588,
+     "fp": 12074,
+     "precision": 0.5104,
+     "recall": 0.7746,
+     "mixed_truth_clusters": 745,
+     "supported": false
+    },
+    {
+     "tau": 0.8,
+     "merged": 24027,
+     "tp": 12522,
+     "fp": 11505,
+     "precision": 0.5212,
+     "recall": 0.7706,
+     "mixed_truth_clusters": 700,
+     "supported": false
+    },
+    {
+     "tau": 0.81,
+     "merged": 23449,
+     "tp": 12421,
+     "fp": 11028,
+     "precision": 0.5297,
+     "recall": 0.7644,
+     "mixed_truth_clusters": 666,
+     "supported": false
+    },
+    {
+     "tau": 0.82,
+     "merged": 22672,
+     "tp": 12378,
+     "fp": 10294,
+     "precision": 0.546,
+     "recall": 0.7617,
+     "mixed_truth_clusters": 630,
+     "supported": false
+    },
+    {
+     "tau": 0.83,
+     "merged": 17211,
+     "tp": 9023,
+     "fp": 8188,
+     "precision": 0.5243,
+     "recall": 0.5553,
+     "mixed_truth_clusters": 597,
+     "supported": false
+    },
+    {
+     "tau": 0.84,
+     "merged": 16179,
+     "tp": 8828,
+     "fp": 7351,
+     "precision": 0.5456,
+     "recall": 0.5433,
+     "mixed_truth_clusters": 563,
+     "supported": false
+    },
+    {
+     "tau": 0.85,
+     "merged": 15806,
+     "tp": 8727,
+     "fp": 7079,
+     "precision": 0.5521,
+     "recall": 0.537,
+     "mixed_truth_clusters": 529,
+     "supported": false
+    },
+    {
+     "tau": 0.86,
+     "merged": 15383,
+     "tp": 8627,
+     "fp": 6756,
+     "precision": 0.5608,
+     "recall": 0.5309,
+     "mixed_truth_clusters": 487,
+     "supported": false
+    },
+    {
+     "tau": 0.87,
+     "merged": 14251,
+     "tp": 8469,
+     "fp": 5782,
+     "precision": 0.5943,
+     "recall": 0.5212,
+     "mixed_truth_clusters": 469,
+     "supported": false
+    },
+    {
+     "tau": 0.88,
+     "merged": 13784,
+     "tp": 8349,
+     "fp": 5435,
+     "precision": 0.6057,
+     "recall": 0.5138,
+     "mixed_truth_clusters": 430,
+     "supported": false
+    },
+    {
+     "tau": 0.89,
+     "merged": 13361,
+     "tp": 8188,
+     "fp": 5173,
+     "precision": 0.6128,
+     "recall": 0.5039,
+     "mixed_truth_clusters": 390,
+     "supported": false
+    },
+    {
+     "tau": 0.9,
+     "merged": 10711,
+     "tp": 7744,
+     "fp": 2967,
+     "precision": 0.723,
+     "recall": 0.4766,
+     "mixed_truth_clusters": 358,
+     "supported": false
+    },
+    {
+     "tau": 0.91,
+     "merged": 9468,
+     "tp": 7544,
+     "fp": 1924,
+     "precision": 0.7968,
+     "recall": 0.4642,
+     "mixed_truth_clusters": 328,
+     "supported": false
+    },
+    {
+     "tau": 0.92,
+     "merged": 9006,
+     "tp": 7276,
+     "fp": 1730,
+     "precision": 0.8079,
+     "recall": 0.4478,
+     "mixed_truth_clusters": 305,
+     "supported": false
+    },
+    {
+     "tau": 0.93,
+     "merged": 8231,
+     "tp": 6857,
+     "fp": 1374,
+     "precision": 0.8331,
+     "recall": 0.422,
+     "mixed_truth_clusters": 277,
+     "supported": false
+    },
+    {
+     "tau": 0.94,
+     "merged": 7718,
+     "tp": 6505,
+     "fp": 1213,
+     "precision": 0.8428,
+     "recall": 0.4003,
+     "mixed_truth_clusters": 241,
+     "supported": false
+    },
+    {
+     "tau": 0.95,
+     "merged": 7131,
+     "tp": 6149,
+     "fp": 982,
+     "precision": 0.8623,
+     "recall": 0.3784,
+     "mixed_truth_clusters": 205,
+     "supported": false
+    },
+    {
+     "tau": 0.96,
+     "merged": 6591,
+     "tp": 5719,
+     "fp": 872,
+     "precision": 0.8677,
+     "recall": 0.3519,
+     "mixed_truth_clusters": 177,
+     "supported": false
+    },
+    {
+     "tau": 0.97,
+     "merged": 6056,
+     "tp": 5337,
+     "fp": 719,
+     "precision": 0.8813,
+     "recall": 0.3284,
+     "mixed_truth_clusters": 145,
+     "supported": false
+    },
+    {
+     "tau": 0.98,
+     "merged": 5226,
+     "tp": 4684,
+     "fp": 542,
+     "precision": 0.8963,
+     "recall": 0.2882,
+     "mixed_truth_clusters": 111,
+     "supported": false
+    },
+    {
+     "tau": 0.99,
+     "merged": 3897,
+     "tp": 3593,
+     "fp": 304,
+     "precision": 0.922,
+     "recall": 0.2211,
+     "mixed_truth_clusters": 76,
+     "supported": false
+    }
+   ],
+   "tau_star": null,
+   "verification_095": {
+    "curve_tp": 6149,
+    "curve_fp": 982,
+    "official_tp": 5433,
+    "official_fp": 528,
+    "note": "official includes oracle-approved band pairs (deviation D2); delta must be bounded by pending_band_pairs closure effect"
+   }
+  }
+ },
+ "chinook": {
+  "suite": "chinook",
+  "not_swept": "gate-aborted \u2014 no scored-pair set (rules dev.2)"
+ },
+ "pagila": {
+  "suite": "pagila",
+  "not_swept": "gate-aborted \u2014 no scored-pair set (rules dev.2)"
+ },
+ "linkedin": {
+  "suite": "linkedin",
+  "not_swept": "gate-aborted \u2014 no scored-pair set (rules dev.2)"
+ },
+ "zoominfo": {
+  "suite": "zoominfo",
+  "not_swept": "gate-aborted \u2014 no scored-pair set (rules dev.2)"
+ },
+ "diffbot": {
+  "suite": "diffbot",
+  "not_swept": "gate-aborted \u2014 no scored-pair set (rules dev.2)"
+ },
+ "diffbot_zoominfo": {
+  "suite": "diffbot_zoominfo",
+  "not_swept": "gate-aborted \u2014 no scored-pair set (rules dev.2)"
+ },
+ "diffbot_linkedin": {
+  "suite": "diffbot_linkedin",
+  "not_swept": "gate-aborted \u2014 no scored-pair set (rules dev.2)"
+ },
+ "zoominfo_linkedin": {
+  "suite": "zoominfo_linkedin",
+  "not_swept": "gate-aborted \u2014 no scored-pair set (rules dev.2)"
+ },
+ "diffbot_zoominfo_linkedin": {
+  "suite": "diffbot_zoominfo_linkedin",
+  "not_swept": "gate-aborted \u2014 no scored-pair set (rules dev.2)"
+ }
+}
