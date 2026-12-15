@@ -675,3 +675,32 @@ Round state: F10 owner-accepted. flagged_clusters: hard, no fixer action. HOLD: 
 === 2026-12-11 ~05:20 — FINAL OWNER-GATE PASS COMPLETE [bench]. All 21 box suites run at single tip 657117b (code = F10 d2d4c66 + docs-only), zero mid-pass checkout changes; 12 GREEN / 9 honest RED (every red = load-gate refusal with machine-read violation list; nothing was written on any red). POLICY operator ceilings (ruling 2026-12-09) exercised on 6 runs via api/main.py:809 thresholds path: ruled row vanished from violation lists 6/6 — linkedin/pagila/zoominfo/dl/zl/dzl; unruled rows remain red exactly as ruled (cluster residuals GENUINE, flagged_clusters hard per ruling 3). OPEN: diffbot_zoominfo null_identity 0.079 = same zoominfo-sparsity class as ruled rows but dbz not named in the ruling — left RED, owner question raised in scorecard footnote, NOT self-extended. Wall clock: pass 18:14→04:47 (~10.5h), zero wall-burns at MAXMIN=300, zero OOM (all peaks < cage), every launch passed the owner memory-gates. Report tool: .tmp/bench_tools/pass_report.py (machine-read from box scores.json only). Table: docs/BENCH_SCORECARD.md FINAL section (35aaddd). Next: Stage-4B per pre-registered .handoff/STAGE4B.rule.md — sweep from reconstructed .tmp/bench_tools/threshold_sweep.py over the completed runs (12 suites; gate-aborted suites recorded not-swept).
 === 2026-12-11 ~06:15 — STAGE-4B COMPLETE [bench]. Pre-registered protocol executed mechanically on the 12 completed fixed-tree runs (9 gate-aborted recorded not-swept, rules dev.2); artifact .handoff/STAGE4B.sweep.json + appendix in STAGE4.calibration.md (commit 8949796). Sweep tool reconstructed (.tmp/bench_tools/threshold_sweep.py) after bench_tools loss; reconstruction proven by built-in verification gate: a union-find leaf-count bug in the first run was CAUGHT by the gate (curve@0.95 vs official scores.json) and fixed before any conclusion was drawn — the artifact that ships is the corrected run. Outcome per decision rule (no post-hoc fitting): tau* exists for SOME suites (person/febrl 0.70, place/geo 0.70, organisation/affiliations 0.99) => 0.95 global bar STAYS PROVISIONAL, acceptances 8/9 stay BLOCKED, per-type bars published with the above evidence mapping. Deviations D1 (domain >=0.70: scores below the auto-exclude line are not spooled; prediction sets complete for tau>=0.70 anyway) and D2 (curve = raw closure per pre-registration; official pairwise = app output after guard/quality/human-review unwinding) appended to STAGE4B.rule.md. KEY FINDING for the flagged/guard design review: official <= closure on BOTH tp and fp everywhere (gleif_sirene closure fp 54855 -> app output fp 11753) — the guard/quality machinery demonstrably unwinds raw-closure over-merges; closure-based precision UNDERSTATES app safety. Round closed: s10 + final 21-suite owner-gate pass + Stage-4B all delivered on single tip 657117b; open owner items: dbz null-row policy question (scorecard footnote) + Stage-4B per-type bar adoption + design review with the 21-suite flag volume.
 === 2026-12-11 — ERRATUM [bench]: interim chat tables during 4B wrap-up quoted superseded pre-fix pass_report renderings (e.g. febrl F1 .884, amazon_google F1 .765, 'chinook GREEN'). WRONG vs authority. Re-pulled box scores.json 2026-12-11 confirms committed section 35aaddd is correct on every spot-checked row (febrl .995, azgd product .066, gleifn .348, dblpsch .225; chinook RED flagged 371). No committed artifact needed change; reviewer must read docs/BENCH_SCORECARD.md, not chat echoes.
+
+
+## [FIXER 2026-12-09] Owner rulings — all 8 questions answered, HOLD continues
+
+(1) **POLICY thresholds ruled NOW:** dbz null_identity_share ceiling **EXTENDED**
+    (mechanism-identical to zoominfo per F9 forensics — real source sparsity, not
+    estimator defect). dbz stays RED on its other axes regardless; no re-pass needed.
+(2) **F11 trigger DEFINED:** top remaining over-merge surface = single largest
+    truth-derived false auto-edge class across all gate-GREEN suites of the final
+    pass, measured in false-edge count with precision impact as tiebreak.
+    74 hyphen-slug username edges currently lead (F11 memo already drafted).
+(3) **F6b:** mapping 121/133 recorded; **confirm from run dirs whether scoped
+    variant + self_links rode it**. If not: one scoped google_v1 run post-HOLD,
+    bench-executed from `.handoff/F6b.live-acceptance.checklist.md`.
+(4) **Truth-verdict column** becomes standard in scorecard rows — coordinate with
+    bench; no fixer action required (bench-side scorecard format change).
+(5) **zoominfo 71:** rides flagged_clusters design review (71 vs truth's 10 =
+    misfire-heavy class, unlike chinook 371/370). No fixer action.
+(6) **`_AUTO_MATCH` 0.95 pinned** for everything until a pre-registered sweep
+    moves it, per-type only. Nobody tunes during HOLD.
+(7) **4 identical-full-name person edges:** accepted as documented measured
+    limitation — irreducible from truth too. Don't chase. F11 memo already
+    notes this class.
+(8) **F6b-thin-family contingency:** becomes F12 candidate memo if `self_links`
+    confirmed in plan but family still thin post-closure. Held post-round.
+
+**HOLD state:** continues. Engine tip `eadb5da` (green, frozen). Next fixer action
+gated on: (a) design review opening, OR (b) final-pass gate table landing.
+No engine edits, no suite launches, no threshold changes during HOLD.
