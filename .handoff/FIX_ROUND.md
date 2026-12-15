@@ -704,3 +704,33 @@ Round state: F10 owner-accepted. flagged_clusters: hard, no fixer action. HOLD: 
 **HOLD state:** continues. Engine tip `eadb5da` (green, frozen). Next fixer action
 gated on: (a) design review opening, OR (b) final-pass gate table landing.
 No engine edits, no suite launches, no threshold changes during HOLD.
+
+=== 2026-12-11 — OWNER RULINGS ON THE 7 OPEN ITEMS + PAIRED-SLICE EXHIBIT [bench] ===
+Owner rulings received (all 7 closed):
+ (1) dbz null-row POLICY ceiling EXTENDED (mechanism-identical to zoominfo sparsity); re-verify
+     attribution only, NO re-run (stays RED on other axes: largest_cluster + flagged).
+ (2) Ceilings RATIFIED as measured x1.05, drift tolerance documented per row.
+ (3) Stage-4B bars adopted as SCOPED per-type (person 0.70 / place 0.70 / organisation 0.99);
+     evidence-backed for those types ONLY; global 0.95 stays PROVISIONAL; acceptance 8/9 confirmed
+     BLOCKED per pre-registration.
+ (4) flagged_clusters design review CONFIRMED before any gate change; PAIRED slice to be prepared
+     first (chinook-371 vs zl-916, truth-annotated both sides); closure-vs-output divergence to be
+     the headline exhibit.
+ (5) linkedin row keeps strict gate-refusal form; pre-load pairwise metrics go in a clearly-marked
+     REFERENCE footnote ONLY.
+ (6) Sub-0.70 spool queued as F12-candidate (logging-only), fires only if review demands tau<0.70.
+ (7) Evidence set FROZEN as-is through the design review — no further pruning.
+
+PAIRED-SLICE EXHIBIT produced: .handoff/DESIGN_REVIEW.paired_slice.md
+ - Reproduced the gate's flagged_clusters with the repo's own quality_signals on the run spools;
+   reproduction FAITHFUL (chinook track=371, zl company=916 == gate numbers exactly).
+ - Truth-annotated both sides. KEY: owner's "zl-916 suspected misfire" is REFUTED — all 916 zl
+   company flags are GENUINE over-merges (100%), same as chinook (371/371 genuine, 100%). The
+   misfire tail is zl PERSON (75/77 = 97% misfire), NOT company. Discriminative axis = ENTITY TYPE
+   (company/track = true positives; person = mostly false positives), not chinook-vs-zl.
+ - Honest gap reported: zl experience(7)+location(75) flags are NOT annotatable (truth records.csv
+   covers only company+person for this suite) — excluded from the profile, flagged as a
+   truth-coverage gap, not silently dropped or counted.
+ - Headline exhibit carried: closure-vs-output divergence (official <= closure on BOTH tp and fp;
+   guard machinery unwinds raw-closure over-merges; closure precision understates app safety).
+No suite re-run (evidence FROZEN per ruling 7). No code change. Doc + ledger only.
