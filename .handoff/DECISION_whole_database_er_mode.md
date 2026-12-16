@@ -46,5 +46,10 @@ Restated as a machine-binding spec: the app MUST offer **two options**:
 - **D-1:** The two-option mode (A: named entity ⇒ scoped; B: blank ⇒ whole-database ER of every entity in every category + related entities) is a BINDING requirement for the real-user run program (#1–#6) and every subsequent round.
 - **D-2:** Runs #2–#6 are GATED: they proceed only after the approach is researched → owner-ratified → implemented. Owner sequencing: "fix this issue now then go for other run 2-6".
 - **D-3:** Option B semantics are fixed as stated in §1 — no silent narrowing to "the two categories named in the request text". Whole-database = every discovered entity category of the configured origin(s), including related entities (formal expansion pending agent #2, owner to confirm).
-- **D-4:** Run #1 (diffbot → `v8_diffbot`) may proceed with the verified advanced-mode text — it is the closest current behavior to Option B and is bench-proven (76/77 runs used exactly this text class). Owner to confirm this sequencing or hold #1 as well.
+- **D-4:** Run #1 (diffbot → `v8_diffbot`) may proceed with the verified advanced-mode text — it is the closest current behavior to Option B and is bench-proven (76/77 runs used exactly this text class). **RESOLVED by owner 2026-12-16: PROCEED NOW** with advanced-mode text; the two-option feature does not block run #1.
 - **D-5:** This file is the SINGLE SOURCE OF TRUTH for the decision. Agents/reviews must not paraphrase it loosely; changes require a new owner decision appended here with date.
+
+## 6. Owner resolutions (2026-12-16, recorded verbatim from clarify responses)
+
+- **Q-run#1 sequencing → "Proceed now — advanced-mode text is the closest current behavior to Option B and is bench-proven (76/77 runs used it)".** Run #1 starts with the advanced-mode request text; D-2 gating for runs #2–#6 unchanged (they wait for the ratified feature).
+- **Q-Option B scope → "Yes — all rows, all categories (full table coverage; relatedness is inherent because every row is read)".** Option B = every discovered entity category of the configured origin(s), all rows; no additional cross-table closure pull-in required. Concrete diffbot scope = the 12 machine-verified categories in §3.
