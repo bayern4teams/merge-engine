@@ -76,3 +76,25 @@ The complete mechanism-map and options reports arrived after §7 (built from tru
 3. **Options-agent recommendation (for owner ratification):** D+A+B-lite — backend ~90% done already; frontend un-gates blank company name; add visible **"Whole database — all entities, all categories"** badge + one-click confirm banner naming "all N entity groups / M tables"; `get_initial_state` semantics untouched; `merge_scope.active` stays authoritative; scope declaration surfaced in run logs (`"scope = none"`, `parse_request.py:381-389`) before any destination write.
 4. **Could-not-verify items RESOLVED by assistant:** the agent mislocated the 76/77 harness as `scripts/diagnostics/drive_app.py` and never opened the golden request JSON. Correct harness = `.tmp/bench_tools/run_driver.py` — assistant-verified: no `subject` key in the POST body (grep → 0 hits), body = request/origins/destination/full_remerge (`:224-230`). Golden-JSON wording remains un-opened (minor; not load-bearing for the decision).
 5. **Net effect on runs:** run #1 recipe unchanged (advanced text names no company ⇒ LLM has nothing to re-extract ⇒ whole-population path). For runs #2–#6, whatever interface is ratified must actively suppress LLM subject activation (fact 1) — recorded here so it cannot be skipped later (D-5).
+
+## 9. Category landscape — per-origin expansion map for runs #1–#6 (assistant-verified against artifacts + code, 2026-12-16)
+
+**Option B ("every entity in every category") concretely expands to (machine-verified counts, `final_status.json` `entity_counts` + `tables.csv`):**
+
+| Origin | Source tables | Destination categories | Category set |
+|---|---|---|---|
+| diffbot | 13 | **12** | company, person, contact, employee_category, experience, finance, industry, investment_round, investor, location, technographics, company_relation |
+| zoominfo | 7 | **6** | company, person, contact, industry, experience, location |
+| linkedin | 17 | **16** | person, company, certification, city, country, education, email, experience, industry, institution, job_title, language, location, phone, skill, social_profile |
+
+Multi-origin runs (combos) = union of configured origins' categories, per-origin routed via `origin_id` (no cross-origin mixing; `profiles.py` cache validation).
+
+**Grouping mechanics (verified):** `group_tables_into_entities` (`src/orchestrator/utils/entity_grouping.py:135`) assigns **every** discovered table to exactly one group; orphan tables raise `ValueError` (`parse_request.py:377`) — silent dropping is impossible. LLM only names groups; it cannot add/remove/move tables. Blank entity choice ⇒ all groups implicit ⇒ included by designed contract (docstring `parse_request.py:9-14`).
+
+**Relatedness semantics (verified):** transitive closure exists **only** for the subject entity's own self-edges — `_close_subject_family` (`extract_data.py:976`, BFS to fixpoint, graph-verified edges only, never name guesses); `_resolve_link_path` (`extract_data.py:872`) for dependent categories via link_path hops. `"reports_to"` is **not** a literal in the codebase (grep = 0 hits, assistant-verified) — it is the archetype of same-table self-edges (e.g. `parent_company_id`). Under Option B (whole-DB, all rows read), relatedness is inherent — consistent with the owner's ratification ("related entities ride along automatically").
+
+**Known data defect (from `parse_request.json` note field):** diffbot `companyrelation` has 6,175 rows whose related-company ids are absent from the company table (dangling) — affects closure-based successor verification, **not** whole-table reads. Recorded so no future round mistakes it for a regression.
+
+**Agent's could-not-verify list — disposition:** item 1 (UI switch audit) — partially superseded by §8 facts (gate bytes verified directly); item 2 (blank passthrough runtime) — pinned by `test_subject_mode.py:30-52` (§8 fact 2); items 3–5 (raw sqlite counts, junction lineage, destination-name inference) — **remain unverified**, carried as caveats, not conclusions. Agent tail degradation (repetition-loop signature) — discarded per policy; all carried claims re-verified by assistant this session.
+
+**Program state:** all 3 deep-research streams complete + consolidated (§§7–9). Pending owner action: interface ratification ((a)/(b)/(c) in §7 fact 6 + §8 fact 3 constraint) before runs #2–#6; run #1 unblocked and waiting on owner's click.
