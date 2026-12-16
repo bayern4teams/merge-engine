@@ -33,7 +33,7 @@ Restated as a machine-binding spec: the app MUST offer **two options**:
 
 - **Answer: NO — the diffbot process has never completed (gate-passed, destination loaded) in any benchmark run.** Diffbot solo: 0/3. Every run that reached the gate was REFUSED (nothing written); 3 runs died before status. The ER pipeline itself ran to completion inside each run (reconciliation reports exist), but no run ever produced a completed load.
 - Box-side `scores.json` unverifiable right now (box SSH denied); local `final_status.json` verdicts are authoritative for gate outcomes and match the scorecard RED rows.
-- Diffbot solo recon reports show **≥7 entity categories touched** (company, company_relation, contact, employee_category, experience, finance, industry — flag counts 23/121/15/1/0/0/0 on the fp run). The bench text names only company+person, yet discovery/grouping engages more categories — the formal per-origin category map is research agent #2's deliverable.
+- Diffbot solo recon reports (machine-verified, fp run 20261210, `final_status.json`): **12 entity categories** processed — company (3,941 extracted, 23 flagged), company_relation (6,175; **121**), contact (5,331; 15), employee_category (5,135; 1), experience (1,231; 0), finance (199; 0), industry (4,281; 0), investment_round (471; 0), investor (1,261; 0), location (3,507; **75**), person (1,216; 0), technographics (**20,093**; 0). The bench request text names only company+person, yet the discovery/grouping machinery engages all 12 — Option B's "every category" concretely means ≥ these 12 for diffbot alone (formal per-origin map = research agent #2, in flight).
 
 ## 4. Research mandates IN FLIGHT (read-only, code-level evidence, no implementation, app untouched)
 
