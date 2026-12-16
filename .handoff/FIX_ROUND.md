@@ -734,3 +734,9 @@ PAIRED-SLICE EXHIBIT produced: .handoff/DESIGN_REVIEW.paired_slice.md
  - Headline exhibit carried: closure-vs-output divergence (official <= closure on BOTH tp and fp;
    guard machinery unwinds raw-closure over-merges; closure precision understates app safety).
 No suite re-run (evidence FROZEN per ruling 7). No code change. Doc + ledger only.
+
+## 2026-12-16 — REALUSER round: owner DECISION recorded — two-option whole-database ER mode (NON-SKIPPABLE)
+- Owner requirement locked verbatim in `.handoff/DECISION_whole_database_er_mode.md` (D-1..D-5): Option A = entity named ⇒ scoped ER; Option B = blank ⇒ ER of every entity in every category + related entities (whole database). Runs #2–#6 gated until owner ratifies approach.
+- Mechanical audit (local final_status.json, this session): diffbot-family 16 run dirs → 13 reached final gate → **13/13 status='failed', 0 gate passes**; 3 runs died pre-status. diffbot solo specifically: 0/3 completed. ER pipeline itself ran to completion inside each run (recon reports exist), but no completed load ever.
+- Deep-research mandates in flight (3, read-only, no implementation): mechanism map / per-origin category landscape + closure semantics / options+recommendation.
+- Question pending owner: (1) run #1 sequencing — proceed now with verified advanced-mode text, or hold for Option B feature; (2) Option B scope confirmation — full table coverage of all categories (related entities ride along) vs additional relationship-driven pull-in.

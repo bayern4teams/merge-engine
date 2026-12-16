@@ -1,0 +1,50 @@
+# DECISION RECORD — Whole-Database ER Mode (the "two options" requirement)
+
+**STATUS: DECISION CREATED & LOCKED by owner — 2026-12-16. NON-SKIPPABLE.**
+Implementation DEFERRED per owner instruction: "i don't want you to implement it now only write in document". Any round, agent, or session touching runs #1–#6, the Pipeline UI gate, or ER-scope semantics MUST read this file first. Amendment only by a new owner decision appended below.
+
+## 1. Owner requirement (verbatim, 2026-12-16 — not to be reinterpreted)
+
+> "we have two option give entitiy or left null and app itself ER every little entity in every categories"
+> "every possible entity in every categories and all of its related entity in every categories. whole database."
+> "we should fix this issue now then go for other run 2-6"
+> "this decision should not skip we must create it"
+
+Restated as a machine-binding spec: the app MUST offer **two options**:
+- **Option A — entity named:** ER scoped to the named entity (today's default-mode behavior with a company name entered).
+- **Option B — left blank/null:** the app itself ERs **every entity in every category, plus all of its related entities — the whole database** — for the configured origin(s).
+
+## 2. Verified current mechanics (owner-verified this session; details in `REALUSER_issue1_start_merge_rootcause.md`)
+
+- Default-mode Start gate requires non-blank company name: `src/ui/frontend/src/components/PipelineScreen.tsx:256-259`, button `:349`, `onStart` guard `:148-149`.
+- Backend: `request` required non-blank; `subject` OPTIONAL — no company-name field exists on the wire (`src/api/main.py:618-625`).
+- The literal string "merge request is null" exists nowhere in `src/` (owner grep, case-insensitive). Nearest real strings: preflight `src/orchestrator/nodes/preflight.py:278-280`; backend 400 `api/main.py:620-621`.
+- The bench `full`-text path (76 of 77 runs) resolves whole populations server-side — i.e., **the whole-database CAPABILITY exists; what is missing is the blank-input OPTION/UX**. (Exact file:line confirmation pending research agent #1.)
+
+## 3. Benchmark precedent — "has diffbot ever completed?" (mechanical, local run dirs, this session)
+
+| Suite | Run dirs | Reached final gate | Gate outcome |
+|---|---|---|---|
+| diffbot (solo) | 3 | 3 | **3× status='failed' — 0 completed loads** |
+| diffbot_linkedin | 3 | 3 | 3× 'failed' |
+| diffbot_zoominfo | 5 | 3 (2 died pre-status) | 3× 'failed' |
+| diffbot_zoominfo_linkedin | 5 | 4 (1 died pre-status) | 4× 'failed' |
+| **Family total** | **16** | **13** | **13/13 'failed'; 0 gate passes** |
+
+- **Answer: NO — the diffbot process has never completed (gate-passed, destination loaded) in any benchmark run.** Diffbot solo: 0/3. Every run that reached the gate was REFUSED (nothing written); 3 runs died before status. The ER pipeline itself ran to completion inside each run (reconciliation reports exist), but no run ever produced a completed load.
+- Box-side `scores.json` unverifiable right now (box SSH denied); local `final_status.json` verdicts are authoritative for gate outcomes and match the scorecard RED rows.
+- Diffbot solo recon reports show **≥7 entity categories touched** (company, company_relation, contact, employee_category, experience, finance, industry — flag counts 23/121/15/1/0/0/0 on the fp run). The bench text names only company+person, yet discovery/grouping engages more categories — the formal per-origin category map is research agent #2's deliverable.
+
+## 4. Research mandates IN FLIGHT (read-only, code-level evidence, no implementation, app untouched)
+
+1. **Mechanism map** — UI→API→workflow→parse_request→extraction gating; exact configuration yielding unrestricted (all categories) vs scoped; minimal change surfaces for Option B; tests that pin current gating.
+2. **Category landscape** — per-origin (diffbot/zoominfo/linkedin) entity categories/tables from artifacts + code; related-entity/closure semantics; what "every category + all related" expands to concretely per origin.
+3. **Options + recommendation** — precedent scan (where whole-population resolution already lives), candidate designs, UX/safety risks (accidental scoped-vs-whole-DB runs), recommendation for the owner's "best and adaptive approach".
+
+## 5. Decisions (LOCKED — do not skip, do not soften)
+
+- **D-1:** The two-option mode (A: named entity ⇒ scoped; B: blank ⇒ whole-database ER of every entity in every category + related entities) is a BINDING requirement for the real-user run program (#1–#6) and every subsequent round.
+- **D-2:** Runs #2–#6 are GATED: they proceed only after the approach is researched → owner-ratified → implemented. Owner sequencing: "fix this issue now then go for other run 2-6".
+- **D-3:** Option B semantics are fixed as stated in §1 — no silent narrowing to "the two categories named in the request text". Whole-database = every discovered entity category of the configured origin(s), including related entities (formal expansion pending agent #2, owner to confirm).
+- **D-4:** Run #1 (diffbot → `v8_diffbot`) may proceed with the verified advanced-mode text — it is the closest current behavior to Option B and is bench-proven (76/77 runs used exactly this text class). Owner to confirm this sequencing or hold #1 as well.
+- **D-5:** This file is the SINGLE SOURCE OF TRUTH for the decision. Agents/reviews must not paraphrase it loosely; changes require a new owner decision appended here with date.
