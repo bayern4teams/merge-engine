@@ -25,6 +25,8 @@ exactly what is needed. **No surface answers, no guessing, no "looks fine".** Ev
 
 ## 3. The 6 runs (each → its own cloned schema, zero rows, then data imported)
 Pre-create 6 schemas in `final_db` by cloning `mobin_schema_v8`'s structure (tables+columns, ZERO rows):
+> **2026-12-17 note (issue #3):** preflight PROVES writability by `CREATE TABLE` in the target schema and never creates the schema itself — so each `v8_*` schema MUST exist before Start Merge. A plain `CREATE SCHEMA IF NOT EXISTS v8_...;` is sufficient (the app creates its tables at load time); the mobin_schema_v8 structure-clone variant also works and additionally activates destination-contract reconciliation. See `.handoff/REALUSER_issue3_preflight_writable_schema.md`.
+
 
 | # | origin(s) | target schema |
 |---|---|---|
