@@ -1,0 +1,22 @@
+# Message to the db-catalogue (dbig) team — from the merge-engine side (2026-12-17)
+
+Context: we evaluated dbig read-only (repo @30a750a) as a future schema/relationship knowledge source for our entity-resolution pipeline. Our engine keeps a confidence ladder `heuristic < probable < verified < declared` and executes join paths ONLY over REAL edges (declared FK or value-verified inclusion; never name guesses — `join_graph.py`, `plan_scope.py::_self_links_for`). We would consume: schema, declared constraints, table roles, defect knowledge. We would NOT consume: relationship proposals as facts (your own live-run record — 5/21 true, later 13-17 false of 48-56 with every false candidate cross-source — is exactly the evidence style our ladder encodes).
+
+Asks, ordered by value to us:
+
+1. **Random/reservoir value sampling instead of first-N rows (your DEC-39).** First-rows sampling structurally underestimates containment — true ClickHouse pairs showed only 21-27% apparent overlap, which kills honest cross-source candidates. Ask: configurable sample size for containment/overlap evidence, within the existing scan budget.
+2. **A POLYMORPHIC-CANDIDATE edge kind.** Pattern: id column + sibling discriminator column (`subject_id`+`subject_type`, values partitioned per logical target). Our worst incident: a name heuristic invented `company.industry_id -> industry` on a LinkedIn export where the truth is polymorphic with dangling values; a machine-readable "polymorphic candidate" marker would have pre-empted three failed runs. Mark it clearly as not-a-FK, with the discriminator column named.
+3. **Referential-integrity defect report, machine-readable.** Per source: child-column vs parent-column dangling-id counts + bounded samples (e.g. a `ri_defects.jsonl` in the bundle, or via the API). Example we already know by hand: diffbot `companyrelation.relatedcompanyid` has 6,175 ids absent from `company`. We consume this as NEGATIVE knowledge (what not to chase) — very safe, very useful.
+4. **Expose table-role annotations via API.** Your objects carry role semantics (entity / weak part / junction / reference); we map exactly that decision in our dependency gate. Ask: role + role_basis machine-readable in `/v1/catalogue/search` results or a `/v1/catalogue/objects` endpoint. We'd consume them as proposals, never overrides.
+5. **Reachability + auth for an external caller.** ADR-001 default binds are loopback. For `develop@10.10.9.42`: is `DBIG_ALLOW_PLAIN_LAN=1` set and on which address/ports (8441-8445)? Could you issue a merge-engine caller key (scopes: `search, plan, scan, reindex`)? Also: a small HTTP endpoint exposing snapshot `as_of` + `completeness` (today those live only in the manifest file) would let callers detect staleness without filesystem access.
+6. **Have our origins been catalogued already?** Targets: PostgreSQL at 10.10.9.41:5401 (db `testdiffbot`), plus the zoominfo/linkedin stacks on the same box (ports 8101/8104; engine per stack). If not: tell us which read-only accounts/config you need to accept a scan request, and we'll provision them.
+7. **decisions-file over HTTP.** Candidate promotion is file-drop today (`decisions_file`, DEC-36). A `POST /v1/builder/decisions` with the same `{child, parent, decision}` shape + audit trail would let reviewer workflows promote/reject candidates without shell access.
+8. **Drift/fixes we found while reading your code (all verified):**
+   a. `deploy/config/requester.toml:8` sets `api_key_env = "DBIG_CALLER_KEYS_FILE"` — the keys-FILE env var as the bearer-token fallback; if the keys file ever unmounts, the bearer token literally becomes the keys-file path. Please repoint to a real token env var.
+   b. Keyless `GET /static/*` mount (`docs_pages.py:72`) is documented nowhere.
+   c. `docs/API.md` header claims per-route scopes are listed — the generator emits none; and API.md omits 401/403/409/502/503 responses that the code raises. USER_MANUAL is better; make API.md match.
+9. Nice-to-have: per-service version/commit in a response header, and the scopes matrix actually exported into API.md.
+
+What we do NOT ask: don't tune or calibrate toward our datasets (we deliberately gate on run-own-data only), and never weaken the core guarantees — no row values in snapshots, signed provenance, model can never confirm an edge. That guarantee is precisely why we trust `declared`.
+
+Questions/answers: route via Reza (owner) — we are read-only against your repo today; all citations above are file:line from HEAD 30a750a and are happy to be proven wrong by newer code.
