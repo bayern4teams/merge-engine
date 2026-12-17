@@ -50,7 +50,7 @@ Restated as a machine-binding spec: the app MUST offer **two options**:
 - **D-5:** This file is the SINGLE SOURCE OF TRUTH for the decision. Agents/reviews must not paraphrase it loosely; changes require a new owner decision appended here with date.
 - **D-6 (added 2026-12-17, owner verbatim):** *"it should not only about diffbot, zoominfo, linkedin, it should be completely general"* · *"note that app should completely be general not database specific"*. The two-option feature, the whole-DB expansion, and every future integration (§10) must be **origin-agnostic**: driven purely by discovered schemas/groups — no hard-coded databases, origins, or category lists anywhere. The §9 table is bench-fixture illustration, **not a whitelist**.
 
-- **D-7 (PENDING owner ratification):** db-catalogue (dbig) usability verdict + import policy — see §10. Usable as schema/role/defect catalogue; relationship proposals at best `probable`; quality gates excluded from integration; no implementation until ratified.
+- **D-7 (RATIFIED by owner 2026-12-17, "run option A"; USAGE DEFERRED — "i don't want to use it now, write in decision"):** db-catalogue (dbig) usability verdict + import policy — see §10. Usable as schema/role/defect catalogue; relationship proposals at best `probable`; quality gates excluded from integration; no implementation until ratified.
 ## 6. Owner resolutions (2026-12-16, recorded verbatim from clarify responses)
 
 - **Q-run#1 sequencing → "Proceed now — advanced-mode text is the closest current behavior to Option B and is bench-proven (76/77 runs used it)".** Run #1 starts with the advanced-mode request text; D-2 gating for runs #2–#6 unchanged (they wait for the ratified feature).
@@ -135,10 +135,10 @@ Live instance (owner-confirmed): `develop@10.10.9.42`, services per `deploy/comp
 
 (1) `deploy/config/requester.toml:8` sets `api_key_env` to the KEYS-FILE path var as bearer fallback — if the file ever unmounts, the bearer token IS the path; (2) keyless `GET /static/*` mount undocumented; (3) `docs/API.md` header claims per-route scopes are listed — none are (generator gap), and it undercounts error codes.
 
-### 10.6 Pending owner ratification
+### 10.6 Owner resolutions (2026-12-17) — integration DEFERRED by design
 
-- **D-7 import policy** as stated in §10.3 — adopt as-is, or adjust (e.g., whether Postgres-declared edges may enter at `declared`).
-- Whether to obtain a caller key and probe the live .42 endpoints now (read-only GET /healthz first), and whether dbig has ALREADY catalogued our origin databases (diffbot/zoominfo/linkedin) — if yes, its bundle answers exist already; if no, the scan→assemble→reindex flow must be run against our origins first.
-- No implementation of any dbig integration until ratified (program discipline, same as D-2).
+- **D-7 import policy: RATIFIED "option A" as written** (owner, 2026-12-17). Any future integration must obey §10.3 exactly: external edges ≤ `probable` pending value-verification; `declared` only from fresh signed bundles for the configured Postgres origins' own constraints; `unverified_cross_source` excluded; `ALIAS_GROUPS` never auto-extended; quality gates excluded.
+- **USAGE DEFERRED: owner explicitly does not want to use dbig now** — "note that i don't want to use it now, write in decision." No endpoint probe, no caller key request, no scan flow, no code. This section + §10.4 recipe are the complete groundwork; activation awaits a future owner decision. Open at activation time: whether .42's dbig has already catalogued our origins.
+- No implementation of any dbig integration (program discipline, same as D-2).
 
 **Owner inputs recorded verbatim earlier this session (kept):** live at `develop@10.10.9.42:/home/template/db-catalogue`; `docs/USER_MANUAL.md` read from local repo copy (SSH to .42 currently key-denied); suspected gate areas = the three above; *"your self investigate too"* — done, independent verification above; quality gates not flagged — confirmed against integration.
