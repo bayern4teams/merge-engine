@@ -31,3 +31,11 @@ Which DB **user** was entered for the destination and whether the **password fie
 ## Next step
 
 Owner re-checks destination user + correct `final_db` password in the Setup tab and restarts run #1. If the failure persists with confirmed-correct credentials, next investigation = the form→wire path for special characters in the password field (not yet implicated by any evidence).
+
+## Follow-up 2026-12-17 — credential hunt (mechanical, values never printed)
+
+Owner asked the assistant for the correct credential. **Assistant never possessed it** — every artifact keeps destination auth `[REDACTED]`, and the Setup form stores nothing locally. Local exhaustive check:
+- `.env` keys: LLM/Langfuse/embedding/reranker + `ER_TEST_PG_*` only. Match-check (values not printed): `ER_TEST_PG_HOST` = 10.10.9.41, `PORT` = **5401**, `DB` = **testdiffbot**, `USER` = postgres ⇒ those are the DIFFBOT ORIGIN credentials — which is why origin preflight passed. They are NOT final_db's.
+- `config/config.yaml` destination section: runtime placeholders (host "" — provided via UI); no stored final_db auth.
+- Box lookups blocked: `benchmark@10.10.9.41` and `template@10.10.9.42` both `Permission denied (publickey,password)` from this laptop today.
+⇒ The final_db (5432) password must come from the owner's provisioning records, whoever set up the final_db stack on .41, or the dbig collector configs on .42 (its collectors connect to the databases by design). Once owner re-enters it in the Setup tab, re-run #1; if a *correct-according-to-owner* credential still fails, reopen this file for the form→wire path investigation.
