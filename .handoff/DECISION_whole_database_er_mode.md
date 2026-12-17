@@ -142,3 +142,22 @@ Live instance (owner-confirmed): `develop@10.10.9.42`, services per `deploy/comp
 - No implementation of any dbig integration (program discipline, same as D-2).
 
 **Owner inputs recorded verbatim earlier this session (kept):** live at `develop@10.10.9.42:/home/template/db-catalogue`; `docs/USER_MANUAL.md` read from local repo copy (SSH to .42 currently key-denied); suspected gate areas = the three above; *"your self investigate too"* — done, independent verification above; quality gates not flagged — confirmed against integration.
+
+---
+
+## 11. Dependency-review gate evaluation + improvement set (2026-12-17, document-only — owner: "add these improvement to docs"; no implementation this round)
+
+**Trigger evidence (real run, `wf_213a7bdc`):** at 40 s the gate proposed 13 nodes / 27 edges; tree = `company` root, all 11 categories dependent, `company_experience` also → `person` — independently matching the machine-verified category landscape (§9). Owner approved the gate at 08:19:20 (gate did its job: right placement, honest tiers). The evaluation below is about the DECISION-AID quality, not this run's correctness.
+
+**Run-matrix expansion (owner 2026-12-17):** judgment of gates/behavior will be made across diffbot, zoominfo, linkedin AND diffbot_zoominfo runs — not one dataset. Improvements must therefore stay origin-agnostic (D-6).
+
+| # | Improvement | Who can own it | Why |
+|---|---|---|---|
+| G-1 | **Per-edge evidence panel at `human_review_deps`**: evidence tier, sample value-match/coverage %, NULL share, row counts both sides, dangling-target count | **DBIG-SIDE (numbers) + ours (rendering + fallback)** | dbig's builder already computes containment/overlap/null-ratio/cardinality for catalogued sources — exposing those per edge (team message-2 ask) gives us the panel for free. Prereq: our origins catalogued (msg-1 ask #6) + unbiased sampling (msg-1 ask #1) + RI-defect report (msg-1 ask #3). We keep a bounded own-data computation as fallback (see binding principle below). UI rendering is ours regardless. |
+| G-2 | **Polymorphic-candidate detector** (`*_id` + sibling discriminator column ⇒ mark "not a FK; human decides") | **DBIG-SIDE primary** (msg-1 ask #2); ours = render marker only | They hold value distributions across scans; a scan-level marker is a minor addition on their side. No hard-gate dependency on it (principle below). |
+| G-3 | **Per-profile edge decision memory** (approve/reject persists across runs of same profile; runs 2–6 re-propose identical edges) | **OURS only** | Belongs to our run-profiles/UI layer. Their `decisions_file`/HTTP-decisions concept (msg-1 ask #7) is shape-compatible — if that endpoint exists, we can ALSO push human-approved joins into it per source pair, one write, both systems benefit. |
+| G-4 | **OFFSET-pagination slowness** (13 tables warned: no watermark/PK) | **OURS only** (low priority) | Source-table property + our connector's paging strategy; dbig cannot help. Connector could negotiate a ctid/keyset strategy; or accept — it is a warning, not an error. |
+
+**BINDING PRINCIPLE (do not skip):** dbig-sourced numbers are DISPLAY HINTS ONLY. No quality gate or auto-reject may depend on an external service — the own-data-only gate philosophy (quality-gates-own-data principle) survives this feature: every G-1 number must have an own-data fallback path, and an edge's hard adjudication stays computable from the run itself. This keeps the gate general (D-6) and service-independent.
+
+**Status:** G-1/G-2 requests sent to dbig team (message 2, `.handoff/dbig_TEAM_MESSAGE_2.md`); G-3/G-4 are ours for a future code round. None implemented 2026-12-17.
