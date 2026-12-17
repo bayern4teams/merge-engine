@@ -50,6 +50,7 @@ Restated as a machine-binding spec: the app MUST offer **two options**:
 - **D-5:** This file is the SINGLE SOURCE OF TRUTH for the decision. Agents/reviews must not paraphrase it loosely; changes require a new owner decision appended here with date.
 - **D-6 (added 2026-12-17, owner verbatim):** *"it should not only about diffbot, zoominfo, linkedin, it should be completely general"* · *"note that app should completely be general not database specific"*. The two-option feature, the whole-DB expansion, and every future integration (§10) must be **origin-agnostic**: driven purely by discovered schemas/groups — no hard-coded databases, origins, or category lists anywhere. The §9 table is bench-fixture illustration, **not a whitelist**.
 
+- **D-7 (PENDING owner ratification):** db-catalogue (dbig) usability verdict + import policy — see §10. Usable as schema/role/defect catalogue; relationship proposals at best `probable`; quality gates excluded from integration; no implementation until ratified.
 ## 6. Owner resolutions (2026-12-16, recorded verbatim from clarify responses)
 
 - **Q-run#1 sequencing → "Proceed now — advanced-mode text is the closest current behavior to Option B and is bench-proven (76/77 runs used it)".** Run #1 starts with the advanced-mode request text; D-2 gating for runs #2–#6 unchanged (they wait for the ratified feature).
@@ -100,12 +101,44 @@ Multi-origin runs (combos) = union of configured origins' categories, per-origin
 
 **Program state:** all 3 deep-research streams complete + consolidated (§§7–9). Pending owner action: interface ratification ((a)/(b)/(c) in §7 fact 6 + §8 fact 3 constraint) before runs #2–#6; run #1 unblocked and waiting on owner's click.
 
-## 10. db-catalogue (dbig) usability — IN PROGRESS, not yet a decision (2026-12-17)
+## 10. db-catalogue (dbig) usability — VERDICT: usable, conditionally (assessed 2026-12-17)
 
-Owner directive: another team's repo `/home/bayern/Projects/db-catalogue/` (README title: "Database Intelligence Graph Generator"; collectors/builder/requester/planner packages; catalogs PostgreSQL+ClickHouse+MongoDB schemas **without reading row values by default**; marks every guessed relationship as a guess; service APIs documented in `docs/API.md`, `docs/USER_MANUAL.md`, `docs/DEPLOY.md`) is to be assessed read-only for usability against our app's gates; if usable → detail here with how-to-use. **Status:** 3 read-only research agents dispatched (capabilities/architecture · full API-route inventory · merge-engine integration-surface map). This section records the mandate so it cannot be skipped (D-5); findings + mapping land here when agents report. Repo is READ-ONLY for us (owner permission boundary); no service started; no `.env` values read.
+**Mandate (owner 2026-12-17):** another team's repo `/home/bayern/Projects/db-catalogue` ("Database Intelligence Graph Generator") assessed read-only for usability against our gates; owner suspected: preflight+schema discovery/contracts · cross-source join paths (junction entities) · relationship/FK verification — *"i think these but your self investigate too"*; quality gates not flagged by owner. **D-6 applies**: any use must be origin-agnostic. Repo is READ-ONLY for us.
 
-### §10 owner inputs (2026-12-17, recorded verbatim intent)
+**Inputs:** 3 deep-research agents (capabilities · full API inventory docs-vs-code · our integration-surface map) + assistant spot-verification of every load-bearing claim against bytes this session (edge-status enum `models.py:131`; decisions-file promotion `builder.py:1063-1069`; ports `deploy/.env.example:29-33`; run-1 rates `artifacts/live-test-report.md:16,75,165`; our ladder `join_graph.py:59`; FK-blindness `clickhouse.py:248`/`mongodb.py:172`; self-edge docstring `plan_scope.py:366-370`; requester routes `api.py:72-142`) + runtime corroboration from run #1 preflight log.
 
-- **Live dbig instance exists**: `develop@10.10.9.42`, repo at `/home/template/db-catalogue`, owner points at `docs/USER_MANUAL.md` (available locally at `/home/bayern/Projects/db-catalogue/docs/USER_MANUAL.md`; SSH to .42 from laptop currently key-denied — manual read from the local copy instead).
-- **Owner's suspected gate areas** (their words: "i think these but your self investigate too"): preflight + schema discovery/contract checks · cross-source join paths (combined-origin runs' junction entities) · relationship/FK verification (self-links, link paths, closure). Quality gates NOT flagged by owner. Independent verification = agents in flight (deleg_3498e6b6 ×3: capabilities/limits · full API inventory docs-vs-code · merge-engine integration-surface map).
-- **D-6 reminder**: any integration must stay completely general — dbig catalogs ANY PostgreSQL/ClickHouse/MongoDB; our side must consume it origin-agnostically, no diffbot/zoominfo/linkedin-specific code.
+### 10.1 Verdict
+
+**Usable YES as a schema / table-role / declared-constraint / defect-annotation catalogue with signed provenance and strong no-row-values guarantees. NOT usable as a relationship oracle** (live runs: 5 true/16 false of 21 proposed, plus 40 owner-confirmed missed; second run 13-17 false of 48-56, **every false candidate cross-source**). Its own mitigations exclude `unverified_cross_source` by default; cross-source value evidence is structurally weak (collectors sample FIRST rows, not random — DEC-39).
+
+### 10.2 What it provides (verified)
+
+- Collector bundles: objects/fields/**declared constraints (PK/unique/FK)**, per-field stats (null fraction, distinct estimates), opt-in HMAC value tokens + ranges (bundle-only, NEVER in snapshots); credentials never leave the collector (env-var references only); signed manifest, per-file digests; reader refuses mismatches.
+- Edge statuses `declared|strong|tentative|rejected|observed` (`strong` reserved, never set); `declared` = from the database's OWN constraints; proposals = `tentative` ranked by evidence tier `verified|plausible|unverified_cross_source`; **owner decisions via `decisions_file` upgrade a candidate's evidence_tier to `verified` — never its status to `declared`** (no machine path from guess to declared; model review can never confirm).
+- Snapshot = JSONL dir + freshness via explicit `reindex` + planner `graph` rebuild; stale search answers 409 `STALE_INDEX`. Re-scan = signed, expiring, scoped requests.
+- Auth: bearer keys (SHA-256, per-caller, scopes+expiry); keyless only `/healthz`, `/docs`, `/openapi.json`, `/static/*`.
+
+### 10.3 Mapping to our gates (all anchors assistant-verified)
+
+1. **Schema discovery FK gap** — our `discover_schemas` gets `foreign_keys: []` HARD for ClickHouse/Mongo (`clickhouse.py:248`, `mongodb.py:172`) — i.e., **for our bench origins' engine types we fly FK-blind today**. dbig `declared` edges (only where the SOURCE database truly declares constraints — Postgres-family) are the one external input trustworthy enough to feed our ladder's top; everything else enters ≤ `probable` pending our own `_verify_inclusion` (`join_graph.py:475`).
+2. **Cross-source/junction pain (owner-flagged)** — I-11 (junction coverage=0; 14 linkedin relation/lookup entities) and I-15 (3/3 cycle-aborts: name-heuristic invented `company.industry_id→industry`, truth polymorphic-not-FK): dbig's **table-role annotations** (junction/weak — exactly `plan_scope.classify_junction_and_weak_tables`'s decision, `plan_scope.py:572-671`) and **negative knowledge** (known-dangling ids like diffbot's 6,175, known-polymorphic) feed exactly our refutation machinery. Role labels arrive as proposals at the existing dependency gate, never overrides.
+3. **Preflight/schema presence + destination contract (owner-flagged)** — preflight today has NO table-correctness checks (runtime-proven by run #1 log); dbig `/v1/catalogue/search` "expected objects present" could be added INFORMATIONAL-only (preflight failures hard-fail runs, `preflight.py:408-424`). Destination-contract semantics could inform `parse_request` contract reconciliation — but entity NAMES are keyed by every downstream stage and grouping membership is authoritative over the LLM: an external mislabel silently re-scopes runs → advisory only, never rename authority.
+4. **Quality gates — DO NOT integrate (recorded so it cannot be silently revisited)**: our gates are deliberately run-own-data-only (median-relative proposals, F8 comment `load_data.py:653-660`); external per-dataset expectations reintroduce the cross-dataset tuning the design removed. Owner did not flag this area; investigation agrees.
+
+**Import policy (D-7, PENDING owner ratification):** external edges import at best `probable` pending value-verification; `declared` rank ONLY from fresh signed bundles for the configured Postgres origins' own constraints; `unverified_cross_source` excluded by default; **`entity_aliases.ALIAS_GROUPS` never auto-extended from external sources** (over-merge hazard logged in `entity_grouping.py:116-126`); defect/role annotations consumed only where the pipeline already tolerates unknowns; every consumed artifact provenance-stamped (snapshot digest + as_of).
+
+### 10.4 How to use it operationally
+
+Live instance (owner-confirmed): `develop@10.10.9.42`, services per `deploy/compose.yaml` — collectors **:8441**, builder **:8442**, requester **:8443**, planner **:8444**, contracts **:8445**. Flow (we are the caller): `POST /v1/scan-requests` (requester signs → collector) → poll receipt → `POST /v1/builder/assemblies` → `POST /v1/catalogue/reindex` + `POST /v1/planner/graph` → query `POST /v1/join-paths` / `/v1/lineage/paths` / `GET|POST /v1/catalogue/search` / `POST /v1/plans` (renders reviewable SQL, never executes). Auth = our caller key issued in `deploy/secrets/caller-keys-<service>.json` (scopes per route family). After any new snapshot: reindex + graph rebuild or 409. Review loop: our operator marks candidates → builder `decisions_file` → `verified` tier.
+
+### 10.5 Drift/hazards for the owning team (we flag, they fix)
+
+(1) `deploy/config/requester.toml:8` sets `api_key_env` to the KEYS-FILE path var as bearer fallback — if the file ever unmounts, the bearer token IS the path; (2) keyless `GET /static/*` mount undocumented; (3) `docs/API.md` header claims per-route scopes are listed — none are (generator gap), and it undercounts error codes.
+
+### 10.6 Pending owner ratification
+
+- **D-7 import policy** as stated in §10.3 — adopt as-is, or adjust (e.g., whether Postgres-declared edges may enter at `declared`).
+- Whether to obtain a caller key and probe the live .42 endpoints now (read-only GET /healthz first), and whether dbig has ALREADY catalogued our origin databases (diffbot/zoominfo/linkedin) — if yes, its bundle answers exist already; if no, the scan→assemble→reindex flow must be run against our origins first.
+- No implementation of any dbig integration until ratified (program discipline, same as D-2).
+
+**Owner inputs recorded verbatim earlier this session (kept):** live at `develop@10.10.9.42:/home/template/db-catalogue`; `docs/USER_MANUAL.md` read from local repo copy (SSH to .42 currently key-denied); suspected gate areas = the three above; *"your self investigate too"* — done, independent verification above; quality gates not flagged — confirmed against integration.
