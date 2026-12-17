@@ -160,4 +160,7 @@ Live instance (owner-confirmed): `develop@10.10.9.42`, services per `deploy/comp
 
 **BINDING PRINCIPLE (do not skip):** dbig-sourced numbers are DISPLAY HINTS ONLY. No quality gate or auto-reject may depend on an external service — the own-data-only gate philosophy (quality-gates-own-data principle) survives this feature: every G-1 number must have an own-data fallback path, and an edge's hard adjudication stays computable from the run itself. This keeps the gate general (D-6) and service-independent.
 
-**Status:** G-1/G-2 requests sent to dbig team (message 2, `.handoff/dbig_TEAM_MESSAGE_2.md`); G-3/G-4 are ours for a future code round. None implemented 2026-12-17.
+| G-5 | **Preflight destination-contract presence check** (0 tables, or run's resolved destination tables absent ⇒ FAIL "clone/provision structure first", before any LLM spend) | **OURS only** | Found by issue #4 diagnosis; own-data, general, pre-LLM — the cheapest possible fail-fast. dbig could additionally PRE-CHECK catalog-side contract expectations, but our check must not depend on them (binding principle). |
+| G-6 | **Mapping-stage all-zero guard** (total mapped == 0 ⇒ RED gate, typed acknowledgement, no plain Approve; P17 must distinguish "0 tables" from "read failed"; override must not reach silent key-only inserts) | **OURS only** | Issue #4 evidence: empty verdict presented as legit review screen; only fail-closed defense is at load time and defeatable into silent-garbage success. |
+
+**Status:** G-1/G-2 requests sent to dbig team (message 2, `.handoff/dbig_TEAM_MESSAGE_2.md`); G-3/G-4/G-5/G-6 are ours for a future code round. None implemented 2026-12-17.
