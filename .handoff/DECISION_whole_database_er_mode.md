@@ -314,3 +314,15 @@ experience fan-out rows, withheld-domain coverage illusion at final gate, slow r
 truncate v8_diffbot, apply fixer patches (F1-F4, timeout, mapping P-items, set-valued fan-out,
 D-14 branch pattern), restart app with MERGE_ENGINE_DECISION_MEMORY, re-run diffbot clean, THEN
 diffbot+zoominfo multi-source wave.
+
+## 25. Final-approval gate audit + UI attach failure (issue #10)
+- Gate payload: 41,717 unified / 12 entities; WRITABLE ONLY 5 (17,192 rows); withheld 7 (24,525 = 59%)
+  with honest per-entity exemption text (contract refusal; alias bug + 5 absent homes). 8,669 field
+  conflicts recorded by survivorship chain. pre_load_gate.would_fail=True (mapping_coverage, largest_
+  cluster_share=company, flagged_clusters, null_identity_share) — G-16-style guards EXIST and FIRED.
+- Owner hit UI crash at the gate: root cause issue #10 (frontend never calls /api/workflow/active on
+  mount; api.ts:417 dead code). Server healthy; CLI-approve path proven. FIXER: REALUSER_issue10 file +
+  gate UX redesign (FIXER_patch_gate_ux_redesign.md).
+- Threshold question (owner): NO to lowering auto-match threshold — scores are caps/floors/plateaus,
+  not calibrated probabilities; click-reduction comes from deterministic structural rules R1-R4 +
+  calibration (P6) first, thresholds only after golden-set benchmark.
