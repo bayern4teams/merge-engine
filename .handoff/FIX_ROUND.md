@@ -749,3 +749,4 @@ No suite re-run (evidence FROZEN per ruling 7). No code change. Doc + ledger onl
 - 2026-12-19e owner answers recorded: D-9/D-10 ratified, D-11 no-column-add HARD RULE, G-13 views guard, G-14 NOT NULL enum bomb, supertype NOT needed (DB auto), fixer priority P0-P6 set, provenance = existing merge_engine_entity_map (retracted new-table idea), sub-Q: merge_engine_* tables inside target schema OK?
 - 2026-12-19g DECISION 16: D-11 ledger-schema ownership (fixer P3, target schema = business tables ONLY) + D-10 pack shape (per-destination declarative, source-agnostic) + investor home both-valid/pack-picks (mobin default: relation_ship).
 - 2026-12-19h issue #8: ER LLM votes discarded below 0.95 (paid no-ops; :3485), algorithm tiers off-default/unwired/uninstalled, splink config dead-keyed; DECISION 17 + learnings 34-36 + P2.5 added; P6 re-scoped to recall wiring.
+- 2026-12-19i issue #9: ER engine REAL (probes); junk culprit = provenance tokens (87
