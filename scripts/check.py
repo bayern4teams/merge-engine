@@ -23,6 +23,8 @@ Subcommands:
     arch        scripts/lint_arch.py, ratcheted against arch-lint-baseline.txt
     docs        scripts/lint_docs.py (broken links / stale file:line citations)
     portability scripts/lint_portability.py (no hardcoded conda/na180 paths; from-scratch files present)
+    layout      scripts/check_layout.py (M1 approved root-file list; M2 no
+                tracked file matches .gitignore)
     test        pytest tests/unit + tests/integration + the P21 mocked tier
                 (tests/part1/test_p21_acceptance.py — no DBs, CI-safe)
     test-fast   pytest tests/unit -x (stop on first failure, for tight loops)
@@ -171,6 +173,10 @@ def check_portability() -> bool:
     return _run([PYTHON, "scripts/lint_portability.py"], label="lint_portability")
 
 
+def check_layout() -> bool:
+    return _run([PYTHON, "scripts/check_layout.py"], label="check_layout (M1+M2)")
+
+
 def check_test() -> bool:
     # tests/part1/test_p21_acceptance.py is the P21 MOCKED tier (E2/E3/E4):
     # no DBs, no env — it belongs in the CI tier like tests/unit. The rest
@@ -259,6 +265,7 @@ _SUBCOMMANDS = {
     "arch": check_arch,
     "docs": check_docs,
     "portability": check_portability,
+    "layout": check_layout,
     "test": check_test,
     "test-fast": check_test_fast,
     "frontend": check_frontend,
@@ -279,6 +286,7 @@ _ALL_ORDER = [
     "arch",
     "docs",
     "portability",
+    "layout",
     "guards",
     "types",
     "frontend",
