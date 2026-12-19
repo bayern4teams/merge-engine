@@ -178,6 +178,10 @@ strict = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# L7 (rule: an unexpected pass or a mistyped marker must fail, not pass
+# silently). xfail_strict: an xfail that passes becomes a failure.
+# --strict-markers/--strict-config: unknown markers or config keys error out.
+xfail_strict = true
 # Phase 0 Sec 0.7. "unit"/"integration" are applied automatically by
 # tests/conftest.py's pytest_collection_modifyitems based on directory, so
 # individual test files never need a decorator for those two. "live" (needs
@@ -196,7 +200,7 @@ markers = [
 # 120s only ever fires on a genuine hang, never on a slow-but-working test --
 # including on a 2-core CI runner. On failure pytest-timeout prints the stack
 # of the offending test rather than leaving a blank log.
-addopts = "-m \"not live\" --timeout=120"
+addopts = "-m \"not live\" --timeout=120 --strict-markers --strict-config"
 
 # M4 check (ponytail-audit finding 8, owner approved 2026-11-26): every
 # declared dependency must be used. Runs in .github/workflows/audit.yml.
