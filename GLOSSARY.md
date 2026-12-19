@@ -4,7 +4,7 @@ One fixed term per concept. Every entry gives a one-line definition and
 where the term lives in code (`path::symbol`). Other documents must use
 these words and no synonyms (rule J5).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 | Term | Definition | Lives in |
 |---|---|---|
@@ -35,7 +35,7 @@ these words and no synonyms (rule J5).
 | preflight | The first node: seconds-scale reachability and permission checks before extraction starts. | `src/orchestrator/nodes/preflight.py` |
 | error taxonomy | The four exception classes (`TransientError`, `PermanentError`, `DataQualityError`, `UserInputError`) and their dispositions. | `src/orchestrator/utils/retry.py::classify_exception` |
 | error gate | The HITL stop that shows a failure and routes on the operator's retry/skip/abort decision. | `src/orchestrator/nodes/human_nodes.py::handle_error` |
-| reconciliation report | The per-run account of rows in, rows out, conflicts, and refusals. | `src/orchestrator/nodes/load_data.py::build_reconciliation_report` |
+| reconciliation report | The per-run account of rows in, rows out, conflicts, and what was dropped or flagged. | `src/orchestrator/nodes/load_data.py::build_reconciliation_report` |
 | pre-load gate | Invariants measured on the run itself that can refuse a load before anything is written. | `src/orchestrator/nodes/load_data.py::pre_load_gate` |
 | run profile | A saved JSON pinning the four non-deterministic LLM decisions so a re-run is reproducible. | `src/orchestrator/profiles.py::PINNED_KEYS` |
 | semantic cache | A keyed (model, temperature, prompts, format) LRU of LLM responses inside the client. | `src/llm/cost.py::SemanticCache` |

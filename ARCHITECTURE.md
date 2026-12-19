@@ -13,7 +13,7 @@ entity, write unified records into exactly one destination. The LLM decides
 schema and ambiguity; a human approves at HITL gates before any write. The
 core is a LangGraph state machine; FastAPI and a React SPA drive it.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## System context
 
@@ -40,7 +40,7 @@ design). Outputs: unified rows plus a reconciliation report. The only
 external services are the LLM provider and optional self-hosted Langfuse
 (`src/main.py::main`, `src/mcp_server/connectors/`).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Deployment
 
@@ -84,7 +84,7 @@ and the SQLite checkpointer (`data/checkpoints.db`) allows one writer.
 `--mode both` is broken; `--mode gradio` serves FastAPI + the SPA
 (`src/main.py::parse_args`).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Main data flow
 
@@ -96,13 +96,17 @@ flowchart LR
     EX -->|rows| SP[(spool<br/>logs/spool/run.duckdb)]
     SP --> RE[resolve_entities<br/>blocking + Fellegi-Sunter + clustering]
     RE --> UN[unify_entities<br/>survivorship]
-    UN --> MF[map_fields<br/>LLM-assisted, map/skip only]
-    MF -->|after final approval| LO[load_data<br/>transactional]
+    MF[map_fields<br/>schema-level, map/skip only] -->|approved mapping| LO[load_data<br/>transactional]
+    UN -->|after final approval| LO
     LO --> D[(destination)]
     LO --> RR[reconciliation report]
     RE -.borderline band.-> G1[matches gate]
     MF -.unmapped fields.-> G2[mapping gate]
 ```
+
+Caption: row data moves extract → resolve → unify → load; `map_fields`
+works on schemas and is approved before extraction (see the workflow
+sequence below).
 
 Why the spool exists: a 43-million-row list inside a checkpoint is not
 something SQLite should serialize per node (`src/orchestrator/spool.py::RunSpool`,
@@ -110,7 +114,7 @@ something SQLite should serialize per node (`src/orchestrator/spool.py::RunSpool
 tiebreak) replaced OFFSET after OFFSET silently lost 33% of rows in a
 measured test (`src/mcp_server/connectors/keyset.py`).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Data contract (destination tables)
 
@@ -206,7 +210,7 @@ unchanged data updates rows instead of duplicating them. The online contract for
 ER service: `MATCHED` / `CREATED` / `AMBIGUOUS` decisions and `503 + Retry-After`
 during a batch load (docs/er_contract_v13.md, `src/api/er_routes.py::build_er_router`).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Main workflow (with gates)
 
@@ -228,7 +232,7 @@ sequenceDiagram
     UI->>API: POST /api/workflow/{id}/feedback
     API->>WM: resume_workflow
     WM->>G: resume
-    Note over G: extract → resolve → [matches gate]<br/>→ unify → map_fields → [mapping gate]
+    Note over G: map_fields → [mapping gate] → plan_scope<br/>→ [scope gate] → extract → resolve → [matches gate] → unify
     G-->>OP: final approval (pre-load invariants)
     OP->>UI: confirm thresholds + approve
     UI->>WM: resume
@@ -242,7 +246,7 @@ the SQLite checkpoint is what makes a gate survive an app restart. A clean run
 skips the matches and mapping gates (nothing to review); the deps gate and the
 final approval always fire (`src/orchestrator/graph.py::_build_builder`).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Guarantees — and what it never does
 
@@ -255,13 +259,14 @@ final approval always fire (`src/orchestrator/graph.py::_build_builder`).
 | PostgreSQL loads are all-or-nothing | stage-then-swap in one transaction (`src/mcp_server/connectors/postgresql_destination.py`) |
 | A pair is never dropped because a counter ran out | no comparison budget; the 5M pair limit is an out-of-memory guard that fails the run loudly (`src/mcp_server/tools/resolve_entities.py::_MAX_CANDIDATE_PAIRS`) |
 | A failed node stops the run, or a human decides | error taxonomy + error gate (`src/orchestrator/utils/retry.py::classify_exception`) |
+| A statistically suspicious bulk never reaches the destination | pre-load invariants refuse the load before anything is written; measured twice: a real-user run blocked at 13.5% largest-cluster share against the operator's 1.57% ceiling, nothing written (7d297d7, `.handoff/DECISION_whole_database_er_mode.md` §26), and all 9 red suites of the final bench pass stopped at the load gate with `nothing written` (docs/BENCH_SCORECARD.md, final owner-gate table) |
 
 Not guaranteed, stated honestly: ClickHouse destination loads are not atomic;
 a `completed` status is not proof of good results (runs are scored
 independently — see docs/LESSONS.md); over-merging is biased against, so
 borderline pairs go to a human, never to an auto-merge.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Quality and performance, as measured
 
@@ -271,13 +276,18 @@ borderline pairs go to a human, never to an auto-merge.
 | Extraction at scale | 43,276,150-row ClickHouse table: 44.6 min, 16,184 rows/s, 380.8 MB peak RSS, verified row-for-row | git blob `2a48845:TODO.md` §N.5 (the living TODO.md was since rewritten; row count also in docs/architecture/data_pipeline.md §6) |
 | One full Boeing run | 50.7 min → 23.4 min; `resolve_entities` 2.44× | docs/verification/BASELINE_V1.md |
 | Blocking pruning loss (WNP) | 4–19% of true pairs vs uncapped, measured | docs/architecture/known_problems.md §18.4 |
+| Ground-truth bench, 21 suites, final owner-gate pass (2026-12-10/11, single tip 657117b) | 12 green / 9 red; every red stopped at the load gate with nothing written | docs/BENCH_SCORECARD.md (final owner-gate table) |
+| Best suites on that pass | febrl pairwise P/R/F1 0.991/0.998/0.995; `dblp_acm` 0.921/0.957/0.938 | docs/BENCH_SCORECARD.md (final owner-gate table) |
+| Cross-source matching | the measured weak axis on the multi-source enterprise suites: the gleif pair predicted zero cross-source matches on the first pass (xw 0/5052, 0/5102, 2026-11-29); the final pass reaches xw F1 0.528 (`gleif_norway`) / 0.627 (`gleif_sirene`), while a pair suite like febrl reaches 0.989 | docs/BENCH_SCORECARD.md (s2 rows + final owner-gate table) |
 | Resolution at 43M rows | **unknown — never measured**; 20k records in 39 s is the best measured so far | docs/architecture/known_problems.md §19.1 |
 
 The eval fixture (1,500 rows) was lost to a blanket `.gitignore` rule and is
-being regenerated; until then the harness runs on a 2-row stub and these
-baseline numbers date from the full fixture (see the eval skip-guard note in TODO.md).
+still being regenerated (`tests/eval/pagila_staff.csv` absent as of 2026-12-19);
+until it returns the harness runs on a stub with a block-share guard, and the
+BASELINE_V1 numbers date from the full fixture (skip-guard in
+`tests/eval/score.py`).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Security and personal data
 
@@ -290,13 +300,14 @@ baseline numbers date from the full fixture (see the eval skip-guard note in TOD
   placeholders only (`src/utils/config_loader.py::load_config`).
 - The ER service answers `503` during a batch load rather than racing the
   merge (`src/orchestrator/er_service.py::acquire_write_locks`); idempotency
-  keys are retained ≥ 30 days (`purge_er_idempotency`).
+  keys are retained ≥ 30 days
+  (`src/mcp_server/connectors/postgresql_destination.py::purge_er_idempotency`).
 - Data stays between the configured databases and the configured LLM
   provider; prompt payloads contain record values by design (borderline-pair
   adjudication) — treat the LLM endpoint as in-scope for confidentiality
   (`src/llm/prompts/entity_resolution.human.txt`).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## API surface for other projects
 
@@ -308,7 +319,7 @@ baseline numbers date from the full fixture (see the eval skip-guard note in TOD
 
 Full route list and shapes live in `docs/architecture/orchestration_and_ui.md`.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Libraries and standards
 
@@ -325,7 +336,7 @@ Full route list and shapes live in `docs/architecture/orchestration_and_ui.md`.
 Rejected options (Neo4j, DataHub, OpenMetadata, HierGAT, Relater, semantica,
 Informatica) are recorded as ADRs and as lessons in docs/LESSONS.md.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Further detail
 
@@ -334,4 +345,4 @@ Informatica) are recorded as ADRs and as lessons in docs/LESSONS.md.
 - What was tried and did not work: [docs/LESSONS.md](docs/LESSONS.md).
 - Design decisions: `docs/decisions/` (ADRs).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->

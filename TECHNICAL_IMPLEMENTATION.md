@@ -59,7 +59,7 @@ Layers are machine-enforced, not convention: `src/api` →
 `src/utils`, no reverse import; `src/llm` may be imported from below `api`
 but must not import upward (`scripts/lint_arch.py`).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Module map
 
@@ -70,12 +70,12 @@ but must not import upward (`scripts/lint_arch.py`).
 | Workflow host | `src/orchestrator/workflow_manager.py::WorkflowManager` | start/resume/abort, status, gate payloads, profile capture |
 | Graph | `src/orchestrator/graph.py::_build_builder`, `MergeState`, `HITL_NODES`, `NODE_SUCCESSOR` | nodes, edges, routers, `NETWORK_RETRY`, checkpointed compile |
 | Nodes | `src/orchestrator/nodes/*.py` | thin async adapters: read state → call tool → return update |
-| Extraction | `src/mcp_server/tools/extract_data.py::extract_data_impl`, `connectors/keyset.py`, `connectors/watermark.py` | batched keyset reads into the spool, incremental watermarks |
-| Entity resolution | `tools/resolve_entities.py::resolve_entities_impl`, `tools/fellegi_sunter.py::MatchModel` | blocking, scoring, band, clustering |
+| Extraction | `src/orchestrator/nodes/extract_data.py`, `tools/extract_data.py::extract_data_impl`, `connectors/keyset.py`, `connectors/watermark.py` | batched keyset reads into the spool, incremental watermarks, subject-scoped row filtering with family closure along the subject's verified self-links (F6b) |
+| Entity resolution | `tools/resolve_entities.py::resolve_entities_impl`, `tools/fellegi_sunter.py::MatchModel` | blocking, scoring, band, clustering; blank values are missing data and contribute no evidence (F10) |
 | Unification | `tools/unify_entity_group.py::unify_entity_group_impl`, `resolve_policy` | per-cluster merge, survivorship chain |
 | Field mapping | `tools/map_fields.py::map_fields_impl` | heuristic-first mapping, LLM fallback, map/skip gate |
-| Scope planning | `tools/plan_scope.py::plan_scope_impl` | "merge everything about X": per-entity link paths |
-| Loading | `src/orchestrator/nodes/load_data.py::pre_load_gate`, `build_reconciliation_report`; `connectors/postgresql_destination.py` | pre-load invariants, transactional write, `merge_engine.*` tables |
+| Scope planning | `tools/plan_scope.py::plan_scope_impl`, `::_self_links_for` | "merge everything about X": per-entity link paths; the subject seed closes over the table's verified self-FK family (F6b) |
+| Loading | `src/orchestrator/nodes/load_data.py::pre_load_gate`, `build_reconciliation_report`; `connectors/postgresql_destination.py` | pre-load invariants (ceiling proposals from the run's own movers, F8; identity picker on the densest naming column, F9), transactional write, `merge_engine.*` tables |
 | ER service | `src/orchestrator/er_service.py`, `er_hooks.py` | online `/v1` paths, batch↔online hooks |
 | LLM | `src/llm/client.py::LLMClient`, `prompts/`, `cost.py::SemanticCache`, `CostLedger` | one client class; every call passes cache + ledger |
 | Profiles | `src/orchestrator/profiles.py::PINNED_KEYS` | pin the 4 non-deterministic LLM decisions |
@@ -84,17 +84,24 @@ but must not import upward (`scripts/lint_arch.py`).
 Node bodies are deliberately thin — the logic lives in `tools/` so it is
 unit-testable without building a graph (`docs/architecture/overview.md` §0).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## The graph: 19 nodes, 6 interrupt points
 
-`_build_builder()` wires every fallible node through `_fallible_router` (a
-recorded `failure` goes to the error gate, not onward) and HITL gates through
-`_gate_router` (forward / retry-the-producer / abort). Two review edges are
-conditional: the matches gate fires only when `has_low_confidence_clusters`,
-the mapping gate only when `has_unmapped_fields`; the deps gate and final
-approval always fire. `MAX_GATE_RETRIES = 3` caps both retry layers
-(`src/orchestrator/graph.py`).
+The seven nodes that can record a `failure` are wired through
+`_fallible_router` (a recorded failure goes to the error gate, not onward);
+`map_fields` and `resolve_entities` route their own errors inside
+`_map_fields_router` / `_resolve_entities_router`, and `plan_scope` never
+raises so it carries none. HITL gates route through `_gate_router` (forward /
+retry-the-producer / abort). Three review edges are conditional: the matches
+gate fires only when `has_low_confidence_clusters`, the mapping gate only when
+`has_unmapped_fields`, the scope gate only when a scope plan needs
+confirmation; the deps gate and final approval always fire
+(`src/orchestrator/graph.py::_scope_router`). `MAX_GATE_RETRIES = 3` caps both
+retry layers (`src/orchestrator/graph.py`). The plain forward hops are pinned
+in `NODE_SUCCESSOR`, the gate forwards in the routers — together they fix the
+order: field mapping and its gate run before scope planning and extraction,
+because `map_fields` works on schemas, not extracted rows.
 
 Status life cycle of a run (`src/orchestrator/workflow_manager.py`):
 
@@ -103,10 +110,13 @@ stateDiagram-v2
     [*] --> running: start_workflow
     running --> interrupted: HITL gate reached (checkpointed)
     interrupted --> running: resume_workflow (approve/edit/retry)
-    interrupted --> aborted: reject at any gate
-    running --> failed: unhandled failure, or load refused
+    interrupted --> rejected: reject at any gate
+    interrupted --> aborted: explicit abort (UI)
+    running --> rejected: stream ends with load rejected
+    running --> failed: unhandled failure, or load that failed to land
     running --> completed: stream ends, load approved
     failed --> running: retry via error gate
+    rejected --> [*]
     aborted --> [*]
     completed --> [*]
 ```
@@ -116,7 +126,7 @@ results; scoring runs are independent (docs/LESSONS.md, AGENTS.md §"Live
 verification"). A run that loaded nothing never reports `completed`
 (`_finalize_stream_status` refuses it).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Workflow: entity resolution (the highest-consequence one)
 
@@ -149,26 +159,35 @@ Key invariants (why each exists is in
 - Borderline pairs are never auto-unioned — over-merging is the worse error.
 - Conflict repair: records disagreeing on an exclusive identifier (measured
   from the run's own corpus, P6) cannot share a cluster.
+- Blank values are missing data: an empty string/NULL never counts as an
+  agreement, and a shared domain with distinct paths is not identity
+  (`src/mcp_server/tools/resolve_entities.py`, F10 — the fix that closed the
+  null-key mega-cluster).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
-## Workflow: extraction, mapping, loading
+## Workflow: mapping, extraction, loading
 
-1. `extract_data` pages each table by keyset (`>=` boundary +
-   `boundary_seen` drop + md5/cityHash tiebreak) into the DuckDB spool;
-   watermarks make the next run incremental (`connectors/keyset.py`).
-2. `map_fields` tries heuristics, asks the LLM only for the rest, and can
-   only `map` or `skip` — an LLM-proposed `new_column` is refused on the
-   spot because the destination schema is authoritative
-   (`src/mcp_server/tools/map_fields.py`, the `new_column` refusal); the
-   only legitimate schema growth is `pending_schema_changes` reconciled at
-   load (`src/orchestrator/nodes/load_data.py::_apply_schema_changes`). A
-   pinned profile mapping is reconciled against the live destination schema
-   on every run (`docs/architecture/data_pipeline.md` §9).
+1. `map_fields` runs right after the deps gate (on schemas, before any row
+   moves): heuristics first, LLM only for the rest, and only `map` or `skip` —
+   an LLM-proposed `new_column` is refused on the spot because the destination
+   schema is authoritative (`src/mcp_server/tools/map_fields.py`, the
+   `new_column` refusal); the only legitimate schema growth is
+   `pending_schema_changes` reconciled at load
+   (`src/orchestrator/nodes/load_data.py::_apply_schema_changes`). A pinned
+   profile mapping is reconciled against the live destination schema on every
+   run (`docs/architecture/data_pipeline.md` §9). Unmapped fields open the
+   mapping gate.
+2. `extract_data` pages each table by keyset (`>=` boundary +
+   `boundary_seen` drop + md5/cityHash tiebreak) into the DuckDB spool,
+   filtered to the scope plan's subject families when one exists; watermarks
+   make the next run incremental (`connectors/keyset.py`).
 3. `human_final_approval` shows `pre_load_gate` invariants (mapping-coverage
    floor; identity-NULL share, largest-cluster share, flagged-cluster count
-   ceilings) with thresholds proposed from the run's own medians; the
-   operator's confirmed numbers are enforced at load (`pre_load_thresholds`).
+   ceilings) with thresholds proposed from the run's own movers, never from a
+   pinned all-zero population (F8,
+   `src/orchestrator/nodes/load_data.py`); the operator's confirmed numbers
+   are enforced at load (`pre_load_thresholds`).
 4. `load_data` writes in one transaction (PostgreSQL stage-then-swap),
    refuses without `load_approval`, records the entity map, merge audit,
    watermarks, `er_redirect`/`er_entity_version`/`er_field_history` side
@@ -176,7 +195,7 @@ Key invariants (why each exists is in
    (`src/mcp_server/tools/load_data.py::load_data_impl`,
    `src/orchestrator/er_hooks.py::write_load_side_effects`).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Key types
 
@@ -189,7 +208,7 @@ Key invariants (why each exists is in
 | `ErError` | `src/orchestrator/er_service.py` | maps to contract HTTP codes; 503 LOAD_RUNNING during a batch load |
 | `RetryPolicy` (`NETWORK_RETRY`) | `src/orchestrator/graph.py` | attached per node at build time; HITL gates and pure-compute nodes carry none |
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Prompt layer
 
@@ -205,7 +224,7 @@ hook, `src/llm/__init__.py`). Every LLM request goes through one
 bypass them. A missing prompt file returns `""` (fail-open) — a known
 problem, §19.5 of `docs/architecture/known_problems.md`.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Configuration
 
@@ -217,14 +236,21 @@ problem, §19.5 of `docs/architecture/known_problems.md`.
 | `config/profiles/*.json` | the 4 pinned decisions | `src/orchestrator/profiles.py::load_profile` |
 | `MERGE_ENGINE_DECISION_MEMORY` (env) | decision-memory file path (fallback when the state key is absent) | `src/orchestrator/nodes/resolve_entities.py` reads it for `src/orchestrator/decision_memory.py` |
 
-<!-- verified: 4d33e0c -->
+The LLM client timeouts and retries live in `config/config.yaml` (`timeout:
+180`, `max_retries: 4` — raised 2026-12-17 for shared inference-host
+congestion, commit 217169e; embedding calls keep `timeout: 30`). Note the
+caveat recorded in `.handoff/REALUSER_issue6_timeout_config_dead_key.md`: not
+every call site forwards these fields yet (fixer ledger item).
+
+<!-- verified: a8b941c -->
 
 ## Tests, checks, CI
 
 | Command | What it proves |
 |---|---|
 | `python scripts/check.py all` | the 11-stage gate CI runs: lint, format, arch, docs, portability, guards, types, frontend, test, eval, prompts |
-| `pytest` | 3,923 tests collected (live count, this branch, 2026-11-26) |
+| `pytest` | 4,048 tests collected (live count, this branch, 2026-12-19) |
+| `pytest tests/part1/` | the Part-1 programme's per-requirement suites: paired acceptance + attack tests (P1–P21, D-series, PRE-D) with live-repro harness |
 | `python -m tests.eval.score` | matcher eval against the labelled harness (fixture gap — see ARCHITECTURE.md "Quality") |
 | `scripts/lint_arch.py` | layering + no-module-level-mutable-state in `tools/`, ratcheted on `arch-lint-baseline.txt` (shrink-only) |
 | `scripts/lint_docs.py` | every doc link and `path:line` citation under `docs/` still resolves |
@@ -235,7 +261,7 @@ maps to a measured past failure (`AGENTS.md` §"Rules that are mechanically
 enforced"). Do not add a new destination column, ever; do not hand-edit
 `arch-lint-baseline.txt` to hide a new violation.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## How to change this safely
 
@@ -256,4 +282,4 @@ enforced"). Do not add a new destination column, ever; do not hand-edit
   `docker.yml`, `bootstrap.yml`, `audit.yml`, `rule-checks.yml` by paths);
   run them locally before pushing (G3).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->

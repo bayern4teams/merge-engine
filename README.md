@@ -14,7 +14,7 @@ Pagila (PostgreSQL), a 43-million-row ClickHouse table, and MongoDB's
   [docs/LESSONS.md](docs/LESSONS.md) · Step-by-step setup:
   [User_Guide.md](User_Guide.md)
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## What it does
 
@@ -25,11 +25,13 @@ Pagila (PostgreSQL), a 43-million-row ClickHouse table, and MongoDB's
    proposes the field mapping to the destination schema.
 4. merge-engine extracts, deduplicates ("is this row in DB A the same
    real-world entity as that row in DB B?"), and unifies the data.
-5. You approve at review gates — table/entity selection, match decisions,
-   field mapping, and always a final approval — before any write. Rejecting
-   anywhere writes nothing.
+5. You approve at review gates — table/entity dependencies, field mapping,
+   scope (when scoped), match decisions, and always a final approval —
+   before any write. Rejecting anywhere writes nothing.
 6. The result lands in the destination with a reconciliation report (rows
-   in / rows out / conflicts resolved / LLM token cost).
+   in / rows out / conflicts resolved / what was dropped or flagged). LLM
+   token cost is accounted per run in the cost ledger and read from its own
+   endpoint (`/api/workflow/{thread_id}/cost`, `src/llm/cost.py::CostLedger`).
 
 ```mermaid
 flowchart LR
@@ -37,38 +39,51 @@ flowchart LR
     R[plain-English merge request] --> M
     M <--> L[LLM provider]
     M --> D[one destination<br/>unified + deduplicated rows]
-    M --> H[you, at four review gates]
+    M --> H[you, at the review gates]
     H --> M
 ```
 
 Caption: what goes in, what comes out, and where the human sits.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Status
 
-Every planned phase (0 through P) is implemented, unit-tested, and
-live-verified; 3,923 tests are collected on the current branch (2026-11-26)
-and CI (`check.py all`, 11 stages) runs green on pushes. The phase-by-phase
-evidence log is [TODO.md](TODO.md); the exit baseline every later change is
-measured against is
+Implemented and live-verified: phases 0 through P, the Part-1 programme
+(P1–P21, each with paired acceptance + attack tests under `tests/part1/`),
+and the bench fix round F1–F10. As of 2026-12-19: 4,048 tests collected and
+CI (11-stage `check.py all`, docs, rule checks) is green on the current
+branch. In flight: a queued fixer wave — 54 evidence-backed items
+(FIX-1…FIX-55) in `.handoff/FIX_MASTER_LEDGER.md` (statuses OPEN/VERIFY/DESIGN),
+gated on owner decisions per `.handoff/FIX_ROUND.md`; F11 exists only as a
+memo, no code.
+The per-suite quality state is the scorecard in
+[docs/BENCH_SCORECARD.md](docs/BENCH_SCORECARD.md); the exit baseline every
+later change is measured against is
 [docs/verification/BASELINE_V1.md](docs/verification/BASELINE_V1.md).
 
 | Result (measured) | Value | Evidence |
 |---|---|---|
 | Matcher on the labelled eval harness | precision 1.0000, recall 0.9950, 0.2% of pairs to human review | docs/verification/BASELINE_V1.md §2 |
+| Ground-truth bench, 21 suites, final owner-gate pass (2026-12-10/11) | 12 green / 9 red; every red stopped at the load gate with nothing written. Best suites: febrl pairwise P/R/F1 0.991/0.998/0.995, `dblp_acm` 0.921/0.957/0.938 | docs/BENCH_SCORECARD.md (final owner-gate table) |
+| Pre-load guardrails on real data | a real operator run blocked at 13.5% largest-cluster share against the operator's 1.57% ceiling — nothing written | commit 7d297d7, `.handoff/DECISION_whole_database_er_mode.md` §26 |
 | Extraction scale proof | 43,276,150-row ClickHouse table in 44.6 min, 16,184 rows/s, 380.8 MB peak RSS, verified row-for-row | git blob `2a48845:TODO.md` §N.5 (living TODO.md since rewritten) |
 | Speed after Part 1.5 | one full Boeing run 50.7 → 23.4 min; `resolve_entities` 2.44× faster | docs/verification/BASELINE_V1.md |
 | Idempotent re-run | same input data → same cluster ids → destination updated, not duplicated | `src/mcp_server/tools/resolve_entities.py::_build_clusters` |
 | Targeted merge | scoped "Nova" run added exactly its 10 rows to 732 → 742 companies, zero non-Nova rows | live-run record, commit 2a48845 (TODO.md Phase P evidence) |
 
-Open quality gap, stated honestly: entity resolution has never been measured
-at 43M-row scale (20k records in 39 s is the best measured so far), and the
-eval fixture is being regenerated after a `.gitignore` rule lost it — see
-[docs/LESSONS.md](docs/LESSONS.md) and
+Open quality gap, stated honestly: the weak axis the bench proved is
+cross-source matching on the multi-source enterprise suites and
+mega-cluster prevention — the gleif pair predicted zero cross-source
+matches on the first pass (0/5052, 0/5102) and reached only xw F1
+0.528/0.627 on the final pass, while pair suites like febrl reach 0.989;
+9 of 21 suites were load-gate aborts. Resolution at 43M-row scale is still
+unmeasured (20k records in 39 s is the best so far), and the eval fixture is
+still lost to a `.gitignore` rule — see [docs/LESSONS.md](docs/LESSONS.md),
+[docs/BENCH_SCORECARD.md](docs/BENCH_SCORECARD.md) and
 `docs/architecture/known_problems.md` §19.1.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Quickstart
 
@@ -95,7 +110,7 @@ Setup screen, type a merge request, and approve through the gates. Full
 setup, including Docker Compose files and standing up demo databases, is in
 [User_Guide.md](User_Guide.md).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## One worked example
 
@@ -106,20 +121,23 @@ above the 0.95 auto-match bar and unify into one record, while two staff
 sharing a first name but differing on email cannot share a cluster (conflict
 repair). Pairs scoring between 0.70 and 0.95 wait at the matches gate for
 your keep/split decision. The unified records map to the destination through
-a mapping you approve; `load_data` writes in one transaction and the run
-report shows rows in, rows out, and token cost. The pipeline behind this is:
+a mapping you approved earlier; `load_data` writes in one transaction and
+the run report shows rows in, rows out, conflicts, and flagged drops. The
+pipeline behind this is:
 
 ```mermaid
 flowchart LR
-    E[extract → spool] --> R[resolve<br/>blocking + scoring + clustering]
+    M[map fields<br/>map/skip only] --> E[extract → spool]
+    E --> R[resolve<br/>blocking + scoring + clustering]
     R --> U[unify<br/>survivorship]
-    U --> F[map fields<br/>map/skip only]
-    F --> L[load<br/>one transaction]
+    U --> A[final approval<br/>pre-load invariants]
+    A --> L[load<br/>one transaction]
 ```
 
-Caption: the five stages between your request and destination rows.
+Caption: the stages between your request and destination rows; the field
+mapping and its gate run before extraction.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Limits (measured, not smoothed)
 
@@ -133,7 +151,7 @@ Caption: the five stages between your request and destination rows.
 
 The full honest list, with severity: `docs/architecture/known_problems.md`.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## License
 
@@ -143,7 +161,7 @@ the owner is deciding (flagged 2026-11-26 in the docs pass — see
 [docs/LESSONS.md](docs/LESSONS.md) footer note). Until a `LICENSE` file
 lands, treat all rights as reserved.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Working on this repo
 
@@ -159,4 +177,4 @@ lands, treat all rights as reserved.
   merge run = one trace, verifiable with
   `python -m scripts.diagnostics.verify_langfuse_trace <thread_id>`.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->

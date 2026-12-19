@@ -112,3 +112,13 @@ Vale
 WNP
 (?i)workstreams
 YAML
+# Bench-round vocabulary (docs pass 2026-12-19): suite names and terms cited
+# from docs/BENCH_SCORECARD.md / .handoff records.
+(?i)diffbot
+(?i)dbig
+(?i)febrl
+xw
+unrecoverably
+writability
+unwired
+(?i)gleif
