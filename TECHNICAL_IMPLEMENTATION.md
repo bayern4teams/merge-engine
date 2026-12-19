@@ -248,9 +248,12 @@ every call site forwards these fields yet (fixer ledger item).
 
 | Command | What it proves |
 |---|---|
-| `python scripts/check.py all` | the 11-stage gate CI runs: lint, format, arch, docs, portability, guards, types, frontend, test, eval, prompts |
-| `pytest` | 4,048 tests collected (live count, this branch, 2026-12-19) |
-| `pytest tests/part1/` | the Part-1 programme's per-requirement suites: paired acceptance + attack tests (P1–P21, D-series, PRE-D) with live-repro harness |
+| `python scripts/check.py all` | the 13-stage gate CI runs: lint, format, arch, docs, portability, layout, guards, deps, types, frontend, test, eval, prompts |
+| `pytest` | 4,054 tests collected (live count, branch `chore/tests-and-housekeeping`, 2026-12-20); strict mode since 2026-12-20: `xfail_strict` + `--strict-markers --strict-config` (unknown marker, stray ini key or unexpected XPASS fails the run — L7) |
+| `pytest tests/part1/` | the Part-1 programme's per-requirement suites: paired acceptance + attack tests (P1–P21, D-series, PRE-D) with live-repro harness — gated IN FULL by `check.py test` since 2026-12-20 (was: only the p21 acceptance file) |
+| `python scripts/check.py deps` | M4: deptry (pinned dev extra) — no unused declared, no undeclared imports; blocking since 2026-12-20 |
+| `python scripts/check_layout.py` | M1 root files on the owner-approved list; M2 no tracked file matches `.gitignore` |
+| `scripts/ci_rule_checks.py {exception-lines,removed-tests,assert-tests} BASE HEAD` | C5/L1/L4 change-guards (same commands run in `rule-checks.yml`) |
 | `python -m tests.eval.score` | matcher eval against the labelled harness (fixture gap — see ARCHITECTURE.md "Quality") |
 | `scripts/lint_arch.py` | layering + no-module-level-mutable-state in `tools/`, ratcheted on `arch-lint-baseline.txt` (shrink-only) |
 | `scripts/lint_docs.py` | every doc link and `path:line` citation under `docs/` still resolves |

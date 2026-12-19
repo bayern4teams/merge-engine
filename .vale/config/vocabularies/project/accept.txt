@@ -122,3 +122,8 @@ unrecoverably
 writability
 unwired
 (?i)gleif
+(?i)gitleaks
+(?i)zizmor
+(?i)deptry
+^ini$
+(?i)git's

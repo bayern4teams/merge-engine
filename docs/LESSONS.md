@@ -263,6 +263,27 @@ source does not say why, the entry says "reason not recorded".
 
 <!-- verified: a8b941c -->
 
+## Tooling invocation traps (found 2026-12-20, prompt-4 batch)
+
+- Tried: `ulimit -v 12000000` around `pytest tests/unit` as a memory cap.
+- Measured: the run died at ~86% with exit 127 and no pytest traceback —
+  pandas/multiprocessing workers reserve virtual address space the cap
+  forbids, long before real RSS matters. Don't cap this suite with `-v`;
+  the unbounded run is the honest one (2086/2086 green).
+- Tried: `markdownlint-cli2 docs` (directory argument) to reproduce CI.
+- Measured: it linted raw `.pdf` bytes as markdown (tens of thousands of
+  fake errors) and files CI never scans. CI passes explicit globs
+  (`docs/**/*.md`) — reproduce with the same globs, not a directory.
+
+### Attack-test vocabulary scraped from live docs (found 2026-12-20)
+
+- Tried: chasing `test_d1_attack[20]`'s strict-XPASS as a state leak.
+- Measured: it is not a leak — the test's VOCAB/WTS weights are scraped
+  from `docs/**/*.md` at import, so doc content changes can move the
+  scored cliff bands and flip this xfail to XPASS(strict). A docs-only
+  change can therefore re-trip this alarm; check the corpus before
+  suspecting the matcher.
+
 ## Reporting that lied
 
 ### `completed` treated as proof (measured 2026-09-24)

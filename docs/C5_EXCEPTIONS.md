@@ -34,13 +34,52 @@ the design, not in an assert statement:
   test_6d_report_comment_mentions_nonfatal`, `test_pre_d2_acceptance.py::
   test_informational_digit_variants`
 
+## Exceptions ADDED by chore/tests-and-housekeeping (2026-12-20, all inline C5)
+
+- `tests/unit/test_llm_client.py` ×5 (same fixture param): `# noqa: PT019`
+  — ruff misreads an autouse+yield fixture that IS used in the body.
+- `tests/unit/test_phase_m_resilience.py`: `# noqa: PT012` — the `raise`
+  must stay inside `atomic()` (its `__exit__` is the rollback under test),
+  so the `with` cannot collapse.
+- 5 pre-existing blanket `type: ignore` lines got exact mypy codes
+  (verified against live `mypy` output) plus inline C5 notes:
+  `test_config_resolution.py:233,241-242` (`arg-type`),
+  `test_connectors.py:55,64` (`abstract, call-arg`).
+- `pyproject.toml` per-file-ignores `PT` for `src/**` + `scripts/**`
+  (PT targets pytest files; 4 measured false positives e.g. PT028 on
+  FastAPI route params).
+- `tests/part1/conftest.py` ledger: the 27 base-316c041 strict xfails
+  above (block-level C5 note).
+- `docs/archive/TECHNICAL_REPORT_2026-09-26.md`: file-scoped
+  `markdownlint-disable-file MD056` (3 malformed tables inside archived
+  measured content; rewriting evidence is forbidden).
+- `.gitleaks.toml`: 8 allowlisted history hits, each with its verified
+  reason inside the file.
+
+Root-caused INSTEAD of marked (2026-12-20, owner: "root-cause both"):
+- `test_p18_acceptance.py::test_cfg_files_discovered_on_disk` now scans
+  git-TRACKED config files (its docstring's actual claim) instead of the
+  disk, which tripped on runtime-written local profiles.
+- `test_d1_attack.py::...disagree[20]` XPASS: not a state leak. The test
+  scrapes VOCAB/WTS weights from `docs/**/*.md` at import, so mid-branch
+  doc edits once moved the 9-typo score into the WEAK band and dissolved
+  the cliff (strict-XPASS). The committed final tree xfails
+  deterministically (standalone × 4 hash seeds + a clean full-directory
+  run). The attack corpus is frozen D1 evidence — NOT rewritten; the
+  brittleness is recorded in docs/LESSONS.md.
+
 ## L7 follow-ups recorded here rather than silently dropped
 
-- `tests/part1` (1809 of its 1817 tests) is not in `check.py test`:
-  pre-existing failures predate P21 and migrating that tree is a separate
-  task (comment in `scripts/check.py`). Strict mode (L7) applies to every
-  pytest run, so part1 must also stay XPASS-free whenever it is run — its
-  xfails are already `strict=True` at each marker.
+- RESOLVED 2026-12-20: `check.py test` now runs ALL of tests/part1
+  (owner decision, prompt-4 Q&A). It surfaced 27 failures that fail
+  IDENTICALLY on base 316c041 (machine-checked against a clean worktree
+  of that commit); the tier is documented "implemented, unverified" in
+  `docs/plans/part1/LOCAL_VERIFY.md`. Owner chose strict-xfail over a
+  narrower gate: they run as strict xfails, listed in
+  `tests/part1/conftest.py::_PREEXISTING_BASE_316C041` (26 lines;
+  test_d1_attack's p14_6c gate is excluded — see the note in that file).
+  Fixing the code flips one to XPASS(strict) = a loud
+  failure telling you to delete its line here. Trim-only list.
 - Python has no dependency lockfile (M2): `requirements.txt` is GENERATED
   from `pyproject.toml` with `>=` ranges; CI installs the same way. Decided
   2026-12-20: out of scope for this prompt; revisit with a pip-compile/uv

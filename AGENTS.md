@@ -369,6 +369,37 @@ schema grew from 14 columns to 43). The rules below run on every commit *and* in
   `*.csv` then did it again to `tests/eval/pagila_staff.csv`, degrading the eval set to a 2-row
   stub whose 3 distinct names hung `check.py eval` (and every CI run) forever. Enforced by
   `no-blanket-data-ignore`.
+- **C5 — an exception that isn't written down is an exception that wasn't approved.** Any line
+  a change ADDS carrying `noqa`, `type: ignore`, a skip/skipif/xfail marker or `pytest.skip(`
+  must carry, on the same line, `C5: reason=<text>; approved=<who, YYYY-MM-DD>;
+  review=<YYYY-MM-DD>` (fields separated by `;` — no `;` inside the reason). Blanket `noqa`
+  and unused `noqa` are ruff `PGH004`/`RUF100`. Pre-2026-12-20 exceptions live in
+  `docs/C5_EXCEPTIONS.md` as the owner-accepted ledger; the guard only charges what a change
+  adds. Enforced by `ci_rule_checks.py exception-lines` in `rule-checks.yml`.
+- **L1 — tests are evidence, not obstacles.** A change removing `def test_` functions fails
+  unless a commit message in the range carries a line starting `C5:` naming the reason and
+  approval. Enforced by `ci_rule_checks.py removed-tests`.
+- **L4 — a test must check something.** A test function a change adds or edits must contain
+  real evidence (its own asserts, a `pytest.raises`/`fail`/snapshot call, or an `assert_*`/
+  `check_*`/`assert`-style helper — with a `# C5:` note above the `def` when the check is
+  deliberately elsewhere). Ruff's full `PT` rule set covers style-side weaknesses. Enforced
+  by `ci_rule_checks.py assert-tests` + ruff `PT`.
+- **M1/M2 — every file has a home and git's index is honest.** Tracked root files must be on
+  the owner-approved list in `scripts/check_layout.py`; no tracked file may match
+  `.gitignore` (`git ls-files -ci --exclude-standard` must be empty). Enforced by
+  `check.py layout` and the `layout` step in `rule-checks.yml`.
+- **B6 — secrets never reach git.** gitleaks 8.30.1 (checksum-verified binary) scans the full
+  history on every push/PR; known false positives are allowlisted in `.gitleaks.toml` each
+  with a hand-verified reason. A hit on anything new fails CI; allowlisting a real secret is
+  forbidden — rotate it.
+- **CI files are code.** `actionlint` (checksum-verified) and `zizmor` (pinned, gated at
+  severity ≥ medium — the two pre-existing LOW npm-adhoc notices are dated notes in
+  `rule-checks.yml`) lint every workflow on every push. Every `actions/checkout` runs with
+  `persist-credentials: false`, and step-level `${{ }}` never lands inside a `run:` body
+  (env-var indirection; zizmor template-injection proof 2026-12-20).
+- **M4 — declared deps are used, used deps are declared.** `deptry src` (pinned dev extra)
+  blocks on every push/PR via `check.py deps`; it graduated from weekly audit-only on
+  2026-12-20 because dspy/pytest-cov/pytest-xdist once sat undeclared-or-unused for months.
 
 ### Live verification is mandatory, per task
 
@@ -467,8 +498,12 @@ The one verification command — exactly what `.github/workflows/ci.yml` runs on
 pull request:
 
 ```bash
-python scripts/check.py all     # 11 stages: lint, format, arch, docs, portability,
-                                # guards, types, frontend, test, eval, prompts
+python scripts/check.py all     # 13 stages: lint, format, arch, docs, portability, layout,
+                                # guards, deps, types, frontend, test, eval, prompts
+                                # `test` = pytest tests/unit tests/integration tests/part1
+                                # (the FULL part1 tier is gated since 2026-12-20; pytest runs
+                                # with xfail_strict + --strict-markers --strict-config, so an
+                                # unexpected XPASS or unknown marker fails the run — L7)
 ```
 
 If it passes locally and fails in CI, that is a bug in `check.py`, not a discrepancy to work
@@ -476,7 +511,7 @@ around. The other workflows that can fire on your push: `bootstrap.yml` (venv-fr
 proof; triggered by `scripts/bootstrap.py`, `scripts/refresh_graphs.py`, deps,
 `.pre-commit-config.yaml`), `docker.yml` (image build; Dockerfile/requirements paths),
 `audit.yml` (weekly + dep files), `docs.yml` (markdownlint, lychee, Vale, Mermaid render on the
-doc set), `rule-checks.yml` (C4 stub-marker and J13 `Docs:`-line checks). Do not assume
+`doc set), `rule-checks.yml` (C4, J13, C5 exception-lines, L1 removed-tests, L4 assert-tests, M1/M2 layout, plus the gitleaks and actionlint+zizmor jobs). Do not assume
 `pre-commit` is enforcing anything on its own: until bootstrap + `core.hooksPath` are set no
 hook runs — which is why `check.py guards` exists, so CI enforces the same rules regardless.
 

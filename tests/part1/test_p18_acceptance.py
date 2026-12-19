@@ -30,6 +30,7 @@ import itertools
 import json
 import os
 import re
+import subprocess
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -722,10 +723,22 @@ def test_cfg_files_discovered_on_disk() -> None:
     written to config/profiles/*.json at runtime and none are committed)."""
     keys = re.compile(r"conflict_policy|origin_priorit|survivorship|numeric_max|first_seen")
     found = set()
-    for pat in ("*.yaml", "*.yml", "*.json"):
-        for p in (ROOT / "config").rglob(pat):
-            if keys.search(p.read_text(encoding="utf-8", errors="ignore")):
-                found.add(str(p.relative_to(ROOT)))
+    # git-TRACKED files only — the docstring's claim is about committed config.
+    # An on-disk rglob also matched runtime-written config/profiles/*.json,
+    # which makes this test order- and machine-dependent (it tripped in a full
+    # part1 run, passed in a clean clone; root-caused 2026-12-20). Profiles
+    # are ignored by .gitignore by design and covered by their own paths.
+    tracked = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "config"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    for rel in tracked:
+        if Path(rel).suffix in (".yaml", ".yml", ".json") and keys.search(
+            (ROOT / rel).read_text(encoding="utf-8", errors="ignore")
+        ):
+            found.add(rel)
     assert found == set(), f"new survivorship config files need a snapshot: {sorted(found)}"
 
 
