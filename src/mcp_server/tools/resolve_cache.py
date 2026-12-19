@@ -58,7 +58,15 @@ _CACHE_FORMAT_VERSION = 1
 
 
 def _record_id(rec: dict[str, Any]) -> str:
-    return f"{rec.get('_origin_id', '')}:{rec.get('_origin_table', '')}:{rec.get('_origin_id_row', '')}"
+    # ponytail: F5 dedup (2026-12-20 audit) — one implementation of record
+    # identity lives in resolve_entities; the old local copy emitted empty
+    # strings where that one falls back to origin_id/table/id keys, so the
+    # two paths could disagree and mis-key this hash. Imported lazily:
+    # resolve_entities imports THIS module at module level (same shape as
+    # the _assign_cluster_id import below).
+    from src.mcp_server.tools.resolve_entities import _record_id as _canonical
+
+    return _canonical(rec)
 
 
 def content_hash(
