@@ -36,3 +36,8 @@ One-line titles of everything we understood/learned from the real-user UI runs s
 ## Owner-process lessons
 22. Six `v8_*` destination schemas MUST get mobin_schema_v8's STRUCTURE (LIKE … INCLUDING ALL, zero rows) before Start Merge — the original run-plan step that was skipped on my wrong claim; also fixes issue #3's gate and issue #4's empty contract at once.
 23. The app process persists across "reruns" (new workflows, same pid); config edits need a real restart to take effect.
+
+## Late additions (2026-12-19 restart + rerun)
+24. join_graph candidate generator has NO column-type guard: `created_at` datetime probed against text `techid` -> dozens of wasted `DataError` queries every run (`REALUSER_issue5_join_graph_type_guard.md`).
+25. `llm.timeout`/`llm.max_retries` are DEAD keys for UI workflows: `_load_llm_config` (graph.py:1057-1075) rebuilds the runtime dict from a whitelist that omits them; UI run_config whitelist omits them too — file values silently dropped, client defaults to 60s; config file documents them as live (config lies about effect) (`REALUSER_issue6_timeout_config_dead_key.md`).
+26. Consequence: dependency-tree LLM call timed out AGAIN 2026-12-19 08:36 (60 s/model) => second consecutive UNVERIFIED all-root fallback tree on diffbot; raising the timeout needs the 2-line whitelist patch (code change — needs owner GO or fixer round).
