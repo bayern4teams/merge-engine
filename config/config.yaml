@@ -44,8 +44,8 @@ llm:
   # private LAN address: reachable instantly from this network, but
   # silently dropped anywhere else (CI), where an unbounded client hung
   # a test for a full 30 minutes. Never leave these unset.
-  timeout: 60
-  max_retries: 2
+  timeout: 180          # 2026-12-17 raised 60->180: shared inference host (10.10.9.45) congestion; dependency-analysis LLM call timed out at 60s/model across 9-model chain (wf @08:54, 363s window); healthy dep answers ~34s
+  max_retries: 4        # 2026-12-17 raised 2->4 (owner request, same congestion incident)
   temperature: 0.2      # Deterministic outputs preferred
   structured_output: true         # Request JSON-object response_format (disable if endpoint rejects it)
   entity_resolution_enabled: true # LLM judgment for borderline entity pairs (0.70-0.95 band)
