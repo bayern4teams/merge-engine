@@ -5,7 +5,7 @@ or a measurement: what was tried, the measured result, why it was dropped,
 what replaced it, and a link to the record. Links, not copies (J2). Where a
 source does not say why, the entry says "reason not recorded".
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 
 ## Silent data loss
 
@@ -68,7 +68,7 @@ source does not say why, the entry says "reason not recorded".
 - Replaced by: `@functools.wraps` on all decorators.
 - Record: docs/architecture/state_and_graph.md §4.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 ## LLM over-reach
 
 ### The destination schema grew by invention (found 2026-09, Phase 0)
@@ -106,7 +106,7 @@ source does not say why, the entry says "reason not recorded".
   so a future change doesn't cross it "reason not recorded" applies to any
   earlier per-row experiment — none is documented.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 ## Matching that merged too much
 
 ### Union-find over all above-threshold edges (before Phase L)
@@ -151,7 +151,7 @@ source does not say why, the entry says "reason not recorded".
   swapped in afterwards.
 - Record: docs/architecture/data_pipeline.md §7 (P13).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 ## State, checkpointing, resume
 
 ### Row data inside LangGraph state (before Phase N)
@@ -199,7 +199,7 @@ source does not say why, the entry says "reason not recorded".
   body is a silent structural bug.
 - Record: docs/architecture/llm_and_profiles.md §11.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 ## Rejected dependencies (measured or checked, with reasons)
 
 | Tried | Result | Replaced by / outcome | Record |
@@ -217,7 +217,7 @@ source does not say why, the entry says "reason not recorded".
 | Splink 5.x | broke the Linker/DuckDBAPI surface `splink_*.py` use (9 mypy errors in CI) | pinned `>=4,<5` | `pyproject.toml` splink extra comment |
 | numpy 2.5 stubs | PEP 695 syntax halted the whole `mypy src` run silently (93 files unchecked) | pinned narrowly in `pyproject.toml` | `pyproject.toml` numpy comment |
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
 ## CI, build, and environment
 
 ### "Mocked" integration tests making live LLM calls (2026-09)
@@ -261,7 +261,8 @@ source does not say why, the entry says "reason not recorded".
 - Replaced by: explicit declaration + the M4 (declared-deps-used) discipline.
 - Record: `pyproject.toml` python-dotenv comment.
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
+
 ## Reporting that lied
 
 ### `completed` treated as proof (measured 2026-09-24)
@@ -278,14 +279,180 @@ source does not say why, the entry says "reason not recorded".
   before writing; the write-the-scorer-before-the-run rule.
 - Record: AGENTS.md §"Live verification is mandatory".
 
-<!-- verified: 4d33e0c -->
+### Chat-rendered benchmark numbers (2026-12-06)
+
+- Tried: carrying bench results in chat-rendered tables (they were typed, not
+  machine-read).
+- Measured: the retracted numbers disagreed with the box's own
+  `scores.json` when machine-read again.
+- Why dropped: a number in chat has no artifact behind it (D1).
+- Replaced by: the committed scorecard, re-verified row-by-row against the
+  box's `scores.json`; official numbers come only from that file.
+- Record: commit 8dbbdf8 ("erratum — superseded chat-rendered numbers
+  retracted"), docs/BENCH_SCORECARD.md.
+
+### A healthy run killed for burning its wall budget (2026-12-10)
+
+- Tried: treating "used up its timeout" as "the run is dead".
+- Measured: s10dzl2 hit the 102-minute wall while still progressing (memory
+  under its cgroup cap, mid-LLM-call, alive); both triple-source attempts died
+  at ~102 min — no triple had ever been given a realistic wall.
+- Why dropped: it measured the harness, not the system.
+- Replaced by: `MAXMIN=300` for triple runs plus the rule "a run that burns
+  its wall is a wall problem until proven a hang"; the burn is recorded
+  honestly.
+- Record: commit 657117b, docs/BENCH_SCORECARD.md run table.
+
+### The bench harness lost in a cleanup (2026-12-10)
+
+- Tried: nothing deliberate — `.tmp/bench_tools/` (drivers, chain scripts,
+  run logs) was deleted in manual housekeeping.
+- Measured: chain-log evidence for 10 bench rounds is gone; the official
+  scorer on the box survived and was line-fingerprint-verified untouched.
+- Why it matters: unrecoverable harness code and per-round evidence.
+- Replaced by: faithful reconstruction to the documented contract, validated
+  by a byte-same-schema smoke run before any number was trusted again.
+- Record: `.handoff/FIX_ROUND.md` (2026-12-10 harness-loss entry), commit
+  19eb1d2.
+
+<!-- verified: a8b941c -->
+
+## The bench round and the real-user runs (2026-11-25 → 2026-12-19)
+
+### Null/blank values counted as identity evidence (F10, measured 2026-12)
+
+- Tried: scoring an agreement when two records share a blank field or a
+  shared registrable domain with distinct URL paths.
+- Measured: a null-key mega-cluster confirmed by replay, with truth-derived
+  pre/post measurements on the run's own pairs (and an OOM process note).
+- Why dropped: blanks are missing data, not evidence; counting them merged
+  unrelated companies into one cluster.
+- Replaced by: blanks contribute no evidence; shared domain + distinct paths
+  is not identity (`src/mcp_server/tools/resolve_entities.py`, commit
+  d2d4c66, test `tests/unit/test_f10_empty_string_not_evidence.py`).
+- Records: docs/BENCH_ISSUES.md, `.handoff/FIX_ROUND.md` (F10 verdict entry).
+
+### The identity picker judged on the shortest column (D4/F9, 2026-12)
+
+- Tried: `null_identity_share` picked the "name" column by shortest mean
+  length.
+- Measured: it chose `city_name` over `ceoname` on the diffbot spool — the
+  reproduced estimator (0.95 / 0.386) matched the spool counts exactly, so a
+  gate block was partly an estimator bug, not a data problem.
+- Why dropped: it measured the wrong column and blocked review on a
+  measurement error.
+- Replaced by: the picker judges on the densest naming column, shortest only
+  among equal shares (commit 178de34); verified in production — diffbot's
+  fake 0.95 gone (docs/BENCH_SCORECARD.md footnote 24, commit 5312bfe).
+- Record: docs/BENCH_ISSUES.md.
+
+### Gate thresholds proposed from a pinned all-zero population (F8/I-11, 2026-12)
+
+- Tried: proposing the final-gate ceilings from the run's stored population.
+- Measured: with an all-zero pinned population the proposals came out
+  degenerate (sane-looking thresholds unrelated to the run's actual offenders).
+- Why dropped: a proposal not computed from what moved is a fake measurement.
+- Replaced by: relative ceilings propose from the run's movers only (commit
+  e7ac763, test `tests/unit/test_f8_p10_degenerate_proposals.py`).
+- Record: docs/BENCH_ISSUES.md, `.handoff/FIX_ROUND.md`.
+
+### The approve-anyway dead end (real-user issue #11, 2026-12-19)
+
+- Tried: letting an operator confirm past a failing guardrail.
+- Measured: the guardrail fired correctly (13.5% largest-cluster share vs the
+  1.57% ceiling, 118 flagged clusters vs 0.5) and blocked; but the
+  approve-anyway path ended the run as "failed unrecoverably" with no retry or
+  override route — the operator could only start over.
+- Why dropped: a safety layer that works plus a UX dead end is still a dead
+  end; the safety verdict itself stands (nothing was written).
+- Replaced by: pending — the gate-UX redesign spec
+  (`.handoff/FIXER_patch_gate_ux_redesign.md`, fixer ledger item); no code
+  yet.
+- Records: `.handoff/REALUSER_issue11_approve_anyway_dead_end.md`,
+  `.handoff/DECISION_whole_database_er_mode.md` §26, commit 7d297d7.
+
+### The empty-contract dead mapping verdict (real-user issue #4, 2026-12)
+
+- Tried: trusting a mapping verdict that reported success.
+- Measured: with an empty destination contract the pipeline was structurally
+  incapable of proposing schema changes (stub-stripped candidates, empty
+  prompt block, guard only at load time) — a silent, key-only success path.
+  Root cause confirmed by three independent agent audits.
+- Why dropped: a verdict that can never fail is not a check.
+- Replaced by: pending in the fixer ledger (mapping/contract block, items
+  19–30).
+- Record: `.handoff/REALUSER_issue4_empty_contract_dead_verdict.md`.
+
+### Config keys that configured nothing (real-user issue #6, 2026-12)
+
+- Tried: setting LLM `timeout`/`max_retries` in `config/config.yaml`.
+- Measured: the keys were dropped by the whitelist on the way into
+  `LLMConfig` — the config silently lied about its effect (the second
+  consecutive item found "verified" without an execution probe).
+- Why dropped: a knob that turns nothing is worse than no knob.
+- Replaced by: owner-directed config mitigation shipped (60→180 s, 2→4
+  retries, commit 217169e); the forwarding fix is a ledger item
+  (`.handoff/FIXER_patch_timeout_whitelist.md`).
+- Record: `.handoff/REALUSER_issue6_timeout_config_dead_key.md`.
+
+### The preflight writability chicken-and-egg (real-user issue #3, 2026-12)
+
+- Tried: preflight probing destination writability by creating a probe table.
+- Measured: the probe requires the target schema to pre-exist; the only
+  `CREATE SCHEMA` in the codebase sits on the write-time connector path — a
+  first run into a fresh schema cannot pass its own preflight.
+- Why dropped: it rejects valid first runs.
+- Replaced by: pending — a one-line fix was proposed and recorded, not
+  implemented (owner no-code decision, fixer wave owns it).
+- Record: `.handoff/REALUSER_issue3_preflight_writable_schema.md`.
+
+### LLM votes paid for nothing (real-user issue #8, 2026-12)
+
+- Tried: charging LLM adjudication on the ER path as if it decided outcomes.
+- Measured: votes that could not change any result (paid-noop), while the
+  already-built algorithm tiers sat unwired and one matcher config was dead.
+- Why dropped: token spend without decision effect violates the point of the
+  LLM budget (O(borderline pairs), not O(noop)).
+- Replaced by: DECISION 17 priority re-scope (algorithm-first); the wiring is
+  ledger work.
+- Record: `.handoff/REALUSER_issue8_er_paid_noop_llm_and_dead_algorithms.md`.
+
+### The db-catalogue as a relationship oracle (2026-12, measured verdict)
+
+- Tried: reading another team's db-catalogue (dbig) for foreign-key /
+  relationship facts to feed our gates.
+- Measured: 5 true / 16 false claims checked, plus an all-false cross-source
+  rate live; FK blindness on ClickHouse/Mongo on our side too.
+- Why dropped: it is not a relationship oracle; trusting it would poison
+  gates.
+- Replaced by: using it as a schema/role/defect catalogue only, with a
+  do-not-depend list recorded.
+- Record: `.handoff/DECISION_whole_database_er_mode.md` §10 (commit e644567).
+
+### The phantom dependency drop (2026-12, retracted after byte-check)
+
+- Tried: reading a 12–19-row dependency-gate diff as silently dropped joins.
+- Measured: a byte-check showed the renames were the designed I-1 rule
+  (destination contract wins the entity name); the phantom hypothesis was
+  retracted.
+- Why it matters: two consecutive findings had been marked verified without
+  an execution probe — the correction only landed because someone checked
+  bytes.
+- Record: `.handoff/FIX_ROUND.md` (DECISION G-9 entry, commit ee7f009).
+
+<!-- verified: a8b941c -->
 ## Open items with no lesson learned yet
 
 - Resolution at 43M-row scale: never measured; 20k records in 39 s is the
   best measured (docs/architecture/known_problems.md §19.1).
 - The eval fixture regeneration is still BLOCKED (`dc4d65b`); baseline
   matcher numbers date from the full fixture.
-- License not chosen (owner decision pending as of 2026-11-26; this docs pass
-  flagged it).
+- Cross-source matching is the bench's measured weak axis (the gleif pair
+  scored xw 0/5052 and 0/5102 predicted cross-source matches on the first
+  pass, 0.528/0.627 F1 at best on the final pass); no lesson yet, the fixer
+  ledger (54 entries, FIX-1…FIX-55, `.handoff/FIX_MASTER_LEDGER.md`) is the
+  next attempt.
+- License not chosen (owner decision pending since 2026-11-26; still absent
+  as of 2026-12-19).
 
-<!-- verified: 4d33e0c -->
+<!-- verified: a8b941c -->
