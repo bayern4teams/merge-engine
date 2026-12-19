@@ -288,3 +288,29 @@ Full evidence: `.handoff/forensics_c458/` (real scorer replayed in-process on ru
 - **Idempotent re-run: COVERED** — deterministic cluster ids (entity_map reuse) + real-PK upsert +
   deterministic child ids; CAUTION: ON CONFLICT DO UPDATE overwrites ALL mapped columns wholesale —
   a later run can null values an earlier run set (recorded; matters for the 6-schema wave).
+
+## 23. Owner decisions at the matches gate (2026-12-19, via decision form)
+- **D-A gate**: APPROVE matches as-is to complete the load-phase test; v8_diffbot is throwaway;
+  afterwards TRUNCATE schema and re-run after F1-F4 + mapping fixes land. Wrong merges from this
+  run must never reach a production schema.
+- **D-B (D-14 NEW, design): MAIN-vs-BRANCH MODELING RATIFIED** — retailer-class clusters (one brand
+  domain, N location rows) must become root entity + branch rows linked by company.parent_company_id,
+  NOT one fat entity and NOT unrelated companies. GENERAL rule (no diffbot bake): candidate pattern =
+  same normalized trade name + same registrable domain + differing location fields => root (HQ/most
+  complete record) + branches (parent = root cluster id). Load path: parent_company_id must be
+  populated by this pattern during unify (currently never populated - §22). Pattern-pack item
+  (declarative, per-destination: destinations without a parent link column fall back to single entity).
+  Pairs of type DISH-corp vs retailer stay SEPARATE (brand owner != retailer, B2 fix F1 covers it).
+- **D-C Techstars**: SAME entity — bulk-merge all 22 investorcompanyid pairs. Owner does NOT need to
+  click 22 times on a doomed schema: decision recorded; after re-run with R1-R4 + decision memory it
+  applies automatically. (If decision-memory were on: one click would already persist it.)
+- **D-D P13 Main Street Cable**: keep SEPARATE (two local businesses) — no click (default action).
+## 24. Matches-gate outcome + what the load-phase test is expected to prove
+Gate approved 2026-12-19 (owner click). Expected load-phase failure classes (from issue #7/#8
+forensics) — these are the TEST OBJECTIVES, not surprises: enum NOT NULL (location_type/alias_type/
+association_type/participant_role), raw-id->UUID cast aborts (relation_ship source/target), ghost
+experience fan-out rows, withheld-domain coverage illusion at final gate, slow row-by-row inserts
+(pandas missing), merge_engine_* ledger tables polluting v8_diffbot (D-11). Post-run checklist:
+truncate v8_diffbot, apply fixer patches (F1-F4, timeout, mapping P-items, set-valued fan-out,
+D-14 branch pattern), restart app with MERGE_ENGINE_DECISION_MEMORY, re-run diffbot clean, THEN
+diffbot+zoominfo multi-source wave.
