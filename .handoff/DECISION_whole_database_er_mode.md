@@ -248,3 +248,43 @@ Premature TODAY (this run proves it: mega-clusters, invalid enum mappings, withh
 - **Fixer directive issued by owner** ('we should fix it... write in decision and things that should we tell to fixer'): FIXER_patch_megacluster_transitive_merges.md (F1 name-priority guard incl. enumeration-token disagreement; F2 revive cohesion; F3 anomaly RED guard size>=15/avg-linkage<0.5; F4 domain-frequency u-correction later) with replay acceptance pins on today's spool.
 - **Owner standing law recorded:** unmerged >> wrongly merged (wrong merge = data loss; split = recoverable duplicates).
 - Next validation run: **diffbot+zoominfo** (7th chain), with MERGE_ENGINE_DECISION_MEMORY set at that launch (env change requires restart -> done AFTER current run completes) + pandas install (spool speed).
+
+## 21. Scorer-replay forensics (2026-12-19 afternoon — owner demanded one-by-one, numbers only)
+Full evidence: `.handoff/forensics_c458/` (real scorer replayed in-process on run artifacts) and
+`.handoff/REALUSER_adjudication_wf_c45822d1.md` (26/26 clusters + 339/339 pairs adjudicated).
+- Display semantics FINAL: pair conf = band score [0.70,0.95); CLUSTER conf = **min internal scored
+  edge** (:1226/:3685) — a star cluster shows ~0.00 though its hub edges were 1.0. Owner's mixed
+  readings (0.00 merged / 0.42 / "high conf says different") all explained by these two displays +
+  the 0.93 clamp cap. Boeing DID merge (min-edge 0.00 display); nothing "says different" at 0.72.
+- Bypass rules B1-B4 (§megacluster patch) are the merge drivers; FS model mostly exonerated.
+- Owner-intuition vindication: dish vs dishnetwork pair — MODEL said 0.1028 (separate); the
+  three-way promotion (B2) overrode it. The engine's numbers agreed with the owner; a rule silenced them.
+- Adjudication: clusters KEEP 3 / SPLIT 7 / SPLIT-ALL 16; pairs AUTO-SEPARATE 301 / bulk-merge
+  candidates 15 / needs-human 23 (real decisions: 2 — Techstars↔Techstars Ventures ×22-as-one,
+  P13 Main Street Cable twins). Rules R1-R4 decide 93.2% mechanically. 8 pairs moot after splits;
+  34 stay live and resolve AUTO-KEEP-SEPARATE.
+- D-13 FINAL shape: dish.com cluster = DISH **corporate** web presence (keep, evict 8 dealers incl.
+  satellite-locations.com ones); weknowdish.com cluster = ONE retailer's site (keep); brand-owner vs
+  retailer = NEVER fuse (was B2's crime). Branch/main modeling: destination HAS company.parent_company_id;
+  pipeline never populates it (only pass-through) — hierarchy policy is an OWNER design decision (raised).
+## 22. Merged-data semantics (owner Q: conflicts / multi-value / aggregation — matrix)
+- **Single-value conflict: COVERED, better than assumed** — per-field survivorship chain
+  (unify_entity_group.py:268-473): priority / measured_reliability (survivorship.py, observed
+  completeness) / longest / recency / numeric_max with field-class defaults (founded_date→priority→
+  reliability→recency; revenue→numeric_max; description→longest). ALL values+winner+rule recorded;
+  losers durable in er_field_history (PG; reason string hardcoded — rule name dropped: P2 gap).
+- **Multi-value (phones/emails/social): MISSING** — every field collapses to one winner; child/junction
+  tables get exactly ONE row per (cluster,table) (tools/load_data.py:745-767, deterministic id). 3
+  websites in a cluster => 2 survive only as conflict evidence, never as destination rows. OWNER LAW
+  violated (phone = many). FIX DIRECTION (document only): set-valued destination fields (contact
+  channels) fan out ALL member values (dedup by value), not one winner — pattern-pack item; conflicts
+  on truly single-valued fields stay winner+history.
+- **Aggregation (descriptions): best-pick (longest) COVERED; union MISSING** — nothing concatenates
+  member texts; acceptable for single-description columns, revisit with set-valued work.
+- **Hierarchy: MISSING** — parent_company_id never populated as merge output (extraction self-edge
+  closure only pulls family rows into the pool).
+- **Provenance: COVERED w/ gaps** — entity_map + merge_audit + _source_ids + _conflicts; gaps: no
+  per-column winning-origin stamp on business rows; er_field_history loses winning_rule.
+- **Idempotent re-run: COVERED** — deterministic cluster ids (entity_map reuse) + real-PK upsert +
+  deterministic child ids; CAUTION: ON CONFLICT DO UPDATE overwrites ALL mapped columns wholesale —
+  a later run can null values an earlier run set (recorded; matters for the 6-schema wave).

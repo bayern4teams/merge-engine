@@ -1,0 +1,148 @@
+{
+ "band_pairs": [
+  {
+   "a": "origin_1:diffbot.companycontact:#1098",
+   "b": "origin_1:diffbot.companycontact:#453",
+   "deployed_w": 0.9325,
+   "model_raw": 0.000152,
+   "after_score_pair": 0.0002,
+   "rule_heuristic": 0.96,
+   "full_agreement": false,
+   "after_three_way": 0.0002,
+   "fields_a": {
+    "contactid": "375a8d24e9195790",
+    "contactstring": "+48-48225001900",
+    "contacttype": "OFFICE",
+    "confidence": "0.65",
+    "companyid": "EupoMnj0kP8CsY3guAtp-gQ",
+    "created_at": "2026-06-15 05:00:52"
+   },
+   "fields_b": {
+    "contactid": "179621da8efd9688",
+    "contactstring": "+48-22-5001930",
+    "contacttype": "OFFICE",
+    "confidence": "0.68",
+    "companyid": "EupoMnj0kP8CsY3guAtp-gQ",
+    "created_at": "2026-06-15 05:00:52"
+   },
+   "matched": [],
+   "mismatched": [
+    {
+     "field": "contacttype",
+     "a": "OFFICE",
+     "b": "OFFICE",
+     "level": "exact",
+     "weight": -1.044
+    }
+   ]
+  },
+  {
+   "a": "origin_1:diffbot.companycontact:#1347",
+   "b": "origin_1:diffbot.companycontact:#2172",
+   "deployed_w": 0.9325,
+   "model_raw": 0.000152,
+   "after_score_pair": 0.0002,
+   "rule_heuristic": 0.96,
+   "full_agreement": false,
+   "after_three_way": 0.0002,
+   "fields_a": {
+    "contactid": "433b734250c2da8d",
+    "contactstring": "717-272-7300",
+    "contacttype": "OFFICE",
+    "confidence": "0.72",
+    "companyid": "EJAzAvt0IM6CEKk0p3nNf1g",
+    "created_at": "2026-06-15 04:58:51"
+   },
+   "fields_b": {
+    "contactid": "6ae823a0c3a16ac4",
+    "contactstring": "717-272-2064",
+    "contacttype": "OFFICE",
+    "confidence": "0.75",
+    "companyid": "EJAzAvt0IM6CEKk0p3nNf1g",
+    "created_at": "2026-06-15 04:58:51"
+   },
+   "matched": [],
+   "mismatched": [
+    {
+     "field": "contacttype",
+     "a": "OFFICE",
+     "b": "OFFICE",
+     "level": "exact",
+     "weight": -1.044
+    }
+   ]
+  },
+  {
+   "a": "origin_1:diffbot.companycontact:#1367",
+   "b": "origin_1:diffbot.companycontact:#4173",
+   "deployed_w": 0.9325,
+   "model_raw": 0.000152,
+   "after_score_pair": 0.0002,
+   "rule_heuristic": 0.96,
+   "full_agreement": false,
+   "after_three_way": 0.0002,
+   "fields_a": {
+    "contactid": "44324a4c770d184d",
+    "contactstring": "86-10-6837-8212",
+    "contacttype": "OFFICE",
+    "confidence": "0.72",
+    "companyid": "EqbDmiRVAOemSK3slMkIcgg",
+    "created_at": "2026-06-15 05:02:31"
+   },
+   "fields_b": {
+    "contactid": "c925e803a2ee5a11",
+    "contactstring": "+86-10-6837-9103",
+    "contacttype": "OFFICE",
+    "confidence": "0.75",
+    "companyid": "EqbDmiRVAOemSK3slMkIcgg",
+    "created_at": "2026-06-15 05:02:31"
+   },
+   "matched": [],
+   "mismatched": [
+    {
+     "field": "contacttype",
+     "a": "OFFICE",
+     "b": "OFFICE",
+     "level": "exact",
+     "weight": -1.044
+    }
+   ]
+  }
+ ],
+ "cluster_edge": {
+  "a": "origin_1:diffbot.companycontact:#1559",
+  "b": "origin_1:diffbot.companycontact:#2256",
+  "deployed_w": 0.9776,
+  "model_raw": 0.00048,
+  "after_score_pair": 0.0005,
+  "rule_heuristic": 0.96,
+  "full_agreement": false,
+  "after_three_way": 0.0005,
+  "fields_a": {
+   "contactid": "4d22a5345e639575",
+   "contactstring": "prensa@thalesgroup.com",
+   "contacttype": "PROFESSIONAL",
+   "confidence": "0.50",
+   "companyid": "EWapPjUJGNYG9Y_OrI-zRFg",
+   "created_at": "2026-06-15 05:02:43"
+  },
+  "fields_b": {
+   "contactid": "6e96292d203b6ef6",
+   "contactstring": "info.no@thalesgroup.com",
+   "contacttype": "PROFESSIONAL",
+   "confidence": "0.50",
+   "companyid": "EWapPjUJGNYG9Y_OrI-zRFg",
+   "created_at": "2026-06-15 05:02:43"
+  },
+  "matched": [
+   {
+    "field": "contacttype",
+    "a": "PROFESSIONAL",
+    "b": "PROFESSIONAL",
+    "level": "exact",
+    "weight": 0.614
+   }
+  ],
+  "mismatched": []
+ }
+}

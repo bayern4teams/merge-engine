@@ -1,0 +1,624 @@
+[
+ {
+  "label": "dish-vs-dishnet DIFFERENT websites (same cluster)",
+  "a": "origin_1:diffbot.company:#1052",
+  "b": "origin_1:diffbot.company:#1093",
+  "replay_score": 0.10275096933852046,
+  "raw_model_prob": 0.1028,
+  "na": "DISH Satellite TV",
+  "nb": "Dish Satellite TV",
+  "wa": "dish.com",
+  "wb": "dishnetwork.com",
+  "matched": [
+   {
+    "field": "name",
+    "a": "DISH Satellite TV",
+    "b": "Dish Satellite TV",
+    "level": "exact",
+    "weight": 5.08
+   },
+   {
+    "field": "fullname",
+    "a": "DISH Satellite TV",
+    "b": "Dish Satellite TV",
+    "level": "exact",
+    "weight": 3.68
+   },
+   {
+    "field": "description",
+    "a": "We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.",
+    "b": "We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.",
+    "level": "exact",
+    "weight": 2.95
+   },
+   {
+    "field": "summary",
+    "a": "Cable and internet provider",
+    "b": "Cable and internet provider",
+    "level": "exact",
+    "weight": 0.536
+   },
+   {
+    "field": "isacquired",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": 0.022
+   },
+   {
+    "field": "isdissolved",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": 0.021
+   }
+  ],
+  "mismatched": [
+   {
+    "field": "descriptors",
+    "a": "[\"satellite and cable tv equipment and systems\", \"stereo, audio and video equipment-dealers\", \"cable and satellite television\", \"internet service providers\", \"satellite equipment and systems\"]",
+    "b": "[\"cable and satellite television\", \"satellite and cable tv equipment and systems\"]",
+    "level": "disagree",
+    "weight": -3.916
+   },
+   {
+    "field": "types",
+    "a": "[\"Organization\", \"LocalBusiness\"]",
+    "b": "[\"Organization\"]",
+    "level": "disagree",
+    "weight": -3.163
+   },
+   {
+    "field": "domain",
+    "a": "dish.com",
+    "b": "dishnetwork.com",
+    "level": "disagree",
+    "weight": -1.946
+   },
+   {
+    "field": "alldescriptions",
+    "a": "[\"We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.\", \"We sell and install Dish Network satellite tv and Dish Net internet in homes and businesses.\"]",
+    "b": "[\"We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.\"]",
+    "level": "weak",
+    "weight": -0.657
+   },
+   {
+    "field": "isnonprofit",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": -0.089
+   },
+   {
+    "field": "totalinvestment",
+    "a": 0,
+    "b": 0,
+    "level": "exact",
+    "weight": -0.0
+   },
+   {
+    "field": "sourcecategory",
+    "a": "Space And Satellite Manufacturers",
+    "b": "Space And Satellite Manufacturers",
+    "level": "exact",
+    "weight": -0.0
+   }
+  ]
+ },
+ {
+  "label": "same website dish.com",
+  "a": "origin_1:diffbot.company:#1003",
+  "b": "origin_1:diffbot.company:#1143",
+  "replay_score": 1.0,
+  "raw_model_prob": 0.0,
+  "na": "DISH Satellite TV",
+  "nb": "A Direct DISH Satellite TV",
+  "wa": "dish.com",
+  "wb": "dish.com",
+  "matched": [
+   {
+    "field": "domain",
+    "a": "dish.com",
+    "b": "dish.com",
+    "level": "exact",
+    "weight": 5.218
+   },
+   {
+    "field": "descriptors",
+    "a": "[\"wireless internet providers\", \"cable and satellite television\", \"consumer electronics\", \"internet service providers\", \"satellite equipment and systems\", \"satellite equipment and systems-repair and service\", \"stereo, audio and video equipment-dealers\", \"satellite communications-common carrier\", \"television and radio stores\", \"satellite and cable tv equipment and systems\"]",
+    "b": "[\"cable and satellite television\", \"consumer electronics\", \"internet service providers\", \"satellite equipment and systems\", \"satellite equipment and systems-repair and service\", \"satellite and cable tv equipment and systems\"]",
+    "level": "weak",
+    "weight": 0.465
+   },
+   {
+    "field": "isacquired",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": 0.022
+   },
+   {
+    "field": "isdissolved",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": 0.021
+   }
+  ],
+  "mismatched": [
+   {
+    "field": "alldescriptions",
+    "a": "[\"We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.\"]",
+    "b": "[]",
+    "level": "disagree",
+    "weight": -4.211
+   },
+   {
+    "field": "description",
+    "a": "We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.",
+    "b": "A Direct DISH Satellite TV is an organization.",
+    "level": "disagree",
+    "weight": -4.145
+   },
+   {
+    "field": "types",
+    "a": "[\"Organization\", \"LocalBusiness\"]",
+    "b": "[\"Organization\"]",
+    "level": "disagree",
+    "weight": -3.163
+   },
+   {
+    "field": "fullname",
+    "a": "DISH Satellite TV",
+    "b": "A Direct DISH Satellite TV",
+    "level": "disagree",
+    "weight": -3.04
+   },
+   {
+    "field": "name",
+    "a": "DISH Satellite TV",
+    "b": "A Direct DISH Satellite TV",
+    "level": "disagree",
+    "weight": -3.033
+   },
+   {
+    "field": "isnonprofit",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": -0.089
+   },
+   {
+    "field": "totalinvestment",
+    "a": 0,
+    "b": 0,
+    "level": "exact",
+    "weight": -0.0
+   },
+   {
+    "field": "sourcecategory",
+    "a": "Space And Satellite Manufacturers",
+    "b": "Space And Satellite Manufacturers",
+    "level": "exact",
+    "weight": -0.0
+   }
+  ]
+ },
+ {
+  "label": "boeing mesa edge",
+  "a": "origin_1:diffbot.company:#134",
+  "b": "origin_1:diffbot.company:#1383",
+  "replay_score": 1.0,
+  "raw_model_prob": 0.0,
+  "na": "Boeing Mesa Fire Department",
+  "nb": "Boeing",
+  "wa": "boeing.com/features/2014/12/bca-fire-dept-12-01-14.page",
+  "wb": "boeing.com",
+  "matched": [
+   {
+    "field": "domain",
+    "a": "boeing.com/features/2014/12/bca-fire-dept-12-01-14.page",
+    "b": "boeing.com",
+    "level": "exact",
+    "weight": 5.218
+   },
+   {
+    "field": "isacquired",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": 0.022
+   },
+   {
+    "field": "isdissolved",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": 0.021
+   }
+  ],
+  "mismatched": [
+   {
+    "field": "alldescriptions",
+    "a": "[\"Boeing is one of the world's leading aerospace companies and manufacturers of commercial jetliners and military aircraft. Additionally, Boeing designs and manufactures rotorcraft, electronic and defense systems, missiles, satellites, launch vehicles, and advanced information and communication systems. The company serves the National Aeronautics and Space Administration and operates the Space Shuttle and International Space Station. It also provides numerous military and commercial airline support services. Boeing has customers in more than 90 countries around the world and is one of the largest exporters in the United States in terms of sales. Headquartered in Chicago, Boeing employs more than 150,000 people across the United States, and in 70 countries.\"]",
+    "b": "[\"Boeing is a leading global aerospace company that develops, manufactures, and services commercial airplanes, defense products, and space systems in more than 150 countries. Given the changes in customer needs throughout time, they are constantly adjusting their capabilities in designing and building service options for their customers. Boeing's headquarters are near Washington, DC. They employ over 140,000 people across the US. However, they operate all over the world in more than 65 countries. Boeing has three business units that they operate across: Commercial Airplanes, Defense, Space & Security, and Boeing Global Services. The more functional organizations across the company are engineering, program management, technology and development-program execution, advanced design and manufacturing systems, safety, finance, quality and productivity improvement, and information technology. Boeing's Commercial Airplanes business unit is known for their 737, 747, 767, 777 and 787 families of airplanes and the Boeing Business Jet range. 10,000 Boeing-built commercial jetliners are in service worldwide. Their Defense, Space & Security business unit is known for their KC-46 aerial refueling aircraft, AH-64 Apache helicopter; the 702 family of satellites; CST-100 Starliner spacecraft; and the autonomous Echo Voyager. The Boeing Global Services business unit works to deliver service solutions for commercial, defense, and space customers. They offer cost-competitive service solutions to make sure the aircraft is operating at high efficiency. Lastly, the Boeing Capital Corporation is the financial provider for Boeing customers. They make sure that customers have the financing to buy and take delivery of their Boeing products.\", \"The Boeing Company operates as an aerospace company. The Company develops, manufactures, and services commercial airplanes, defense products, and space systems. Boeing serves clients worldwide.\", \"Boeing is an aerospace company that manufactures, services, and repairs commercial airplanes, defense products, and space systems.\", \"The Boeing Company is an American multinational corporation that designs, manufactures, and sells fixed-wing aircraft, rotorcraft, rockets, and satellites and provides leasing and product support services. Boeing is among the largest global aircraft manufacturers, is the second-largest aerospace & defense contractor in the world based on 2012 revenue and is the US' largest exporter by dollar value. Boeing stock is a component of the Dow Jones Industrial Average. The Boeing Company's corporate headquarters are located in Chicago and the company is led by Chairman and CEO James McNerney. Boeing is organized into five primary divisions: Boeing Commercial Airplanes (BCA), Boeing Defense, Space & Security (BDS), Engineering, Operations & Technology, Boeing Capital, and Boeing Shared Services Group. Boeing is the world's largest aerospace company and leading manufacturer of commercial jetliners and defense, space and security systems. A top U.S. exporter, the company supports airlines and U.S. and allied government customers in 150 countries. Boeing products and tailored services include commercial and military aircraft, satellites, weapons, electronic and defense systems, launch systems, advanced information and communication systems, and performance-based logistics and training. Boeing has a long tradition of aerospace leadership and innovation. The company continues to expand its product line and services to meet emerging customer needs. Its broad range of capabilities includes creating new, more efficient members of its commercial airplane family; integrating military platforms, defense systems, and the warfighter through network-enabled solutions; creating advanced technology solutions; and arranging innovative customer-financing options. With corporate offices in Chicago, Boeing employs more than 170,000 people across the United States and in 70 countries. This represents one of the most diverse, talented, and innovative workforces anywhere. More than 140,000 employees hold college degrees -- including nearly 35,000 advanced degrees -- in virtually every business and technical field from approximately 2,700 colleges and universities worldwide. Our enterprise also leverages the talents of hundreds of thousands more skilled people working for Boeing suppliers worldwide. Boeing is organized into two business units: Boeing Commercial Airplanes and Boeing Defense, Space & Security. Supporting these units are Boeing Capital Corporation, a global provider of financing solutions; the Shared Services Group, which provides a broad range of services to Boeing worldwide; and Boeing Engineering, Operations & Technology, which helps develop, acquire, apply, and protect innovative technologies and processes.\", \"Boeing is an aerospace company that manufactures commercial jetliners, defense, space and security systems, and global services.\", \"Boeing is the world's largest aerospace company that manufactures commercial jetliners, defense, space and security systems, and global services. As America\\u2019s biggest manufacturing exporter, the company supports airlines and U.S. and allied government customers in more than 150 countries. Boeing products and tailored services include commercial and military aircraft, satellites, weapons, electronic and defense systems, launch systems, advanced information and communication systems, and performance-based logistics and training. The company was established in 1916 and is based in Chicago, Illinois.\", \"Aerospace Industries\", \"Aircraft-Manufacturers\", \"American global aerospace and defense corporation\", \"The Boeing Company is an American multinational corporation that designs and manufactures airplanes, rotorcraft, rockets, satellites, and missiles worldwide. The company also provides leasing and product support services. Boeing is among the largest global aerospace manufacturers; it is the fourth-largest defense contractor in the world based on 2022 revenue and is the largest exporter in the United States by dollar value. Boeing was founded in 1916 by William E. Boeing in Seattle, Washington. The present corporation is the result of the merger of Boeing with McDonnell Douglas on August 1, 1997.\", \"The Boeing Company, together with its subsidiaries, designs, develops, manufactures, sells, services, and supports commercial jetliners, military aircraft, satellites, missile defense, human space flight and launch systems, and services worldwide. The company operates through three segments: Commercial Airplanes; Defense, Space & Security; and Global Services. The Commercial Airplanes segment develops, produces, and markets commercial jet aircraft for passenger and cargo requirements. The Defense, Space & Security segment engages in the research, development, production, and modification of manned and unmanned military aircraft and weapons systems; strategic defense and intelligence systems, which include strategic missile and defense systems, command, control, communications, computers, intelligence, surveillance and reconnaissance, cyber and information solutions, and intelligence systems; and satellite systems, such as government and commercial satellites, and space exploration. The Global Services segment offers products and services, including supply chain and logistics management, engineering, maintenance and modifications, upgrades and conversions, spare parts, pilot and maintenance training systems and services, technical and maintenance documents, and data analytics and digital services to commercial and defense customers. The Boeing Company was incorporated in 1916 and is based in Arlington, Virginia.\", \"Aircraft Charters in Chicago, IL.\", \"About Boeing is the world's largest aerospace company and leading manufacturer of commercial jetliners, defense, space and security systems, and service provider of aftermarket support. Impressum Our Facebook page is a place for you to learn more about The Boeing Company. We are excited that you've decided to visit our Facebook page, and look forward to ... sharing our stories with you. Neither The Boeing Company nor any of its subsidiaries are responsible for third party content posted or appearing on Facebook.com/Boeing , including but not limited to content and links posted by users. Boeing does not control or endorse nor is it responsible for third party content and makes no representations regarding the accuracy of content, information, opinions, claims, or advice shared here by Boeing fans. Boeing does not condone or allow use of this community space for content not related to Boeing. We reserve the right to remove postings that are: (a) abusive, defamatory, or obscene; (b) fraudulent, deceptive or misleading; (c) in violation of copyright or intellectual property laws; (d) contain advertising or SPAM; (e) and any other content that Boeing may deem inappropriate. Boeing reserves the right to ban and block individuals who do not follow these basic rules of engagement. See More Boeing is the world's largest aerospace company and leading manufacturer of commercial jetliners and defense, space and security systems. As America\\u2019s biggest m ... anufacturing exporter, the company supports airlines and U.S. and allied government customers in more than 150 countries. Boeing products and tailored services include commercial and military aircraft, satellites, weapons, electronic and defense systems, launch systems, advanced information and communication systems, and performance-based logistics and training. Boeing has a long tradition of aerospace leadership and innovation. The company continues to expand its product line and services to meet emerging customer needs. Its broad range of capabilities includes creating new, more efficient members of its commercial airplane family; designing, building and integrating military platforms and defense systems; creating advanced technology solutions; and arranging innovative customer-financing options. With corporate offices in Chicago, Boeing employs approximately 160,000 people across the United States and in more than 65 countries. This represents one of the most diverse, talented and innovative workforces anywhere. Our enterprise also leverages the talents of hundreds of thousands more skilled people working for Boeing suppliers worldwide. Boeing is organized into two business units: Commercial Airplanes and Defense, Space & Security. Supporting these units are Boeing Capital Corporation, a global provider of financing solutions; Shared Services Group, which provides a broad range of services to Boeing worldwide; and Boeing Engineering, Operations & Technology, which helps develop, acquire, apply and protect innovative technologies and processes. See More Products 737 NG, 737 MAX, 747-8, 767, 777, 777X, 787, Freighters, BBJ, AH-6 Light Attach Helicopter, AH-64 Apache, Air Force One, B-1B Lancer, B-52 Bomber, Boeing T-X, C ... -17 Globemaster III, C-40A, CH-47 Chinook, EA-18G Growlers, F/A-18 Super Hornet, F-15 Strike Eagle, KC-46A Pegasus Tanker, Missile Defense, Next Generation JSTARS, P-8, Phantom Eye, Unmanned Little Bird H-6U, V-22 Osprey, Starliner (CST-100), GPS, Space Launch System, United Launch Alliance, Satellites See More\", \"Our Facebook page is a place for you to learn more about The Boeing Company. We are excited that you've decided to visit our Facebook page, and look forward to  ... sharing our stories with you.    Neither The Boeing Company nor any of its subsidiaries are responsible for third party content posted or appearing on  Facebook.com/Boeing , including but not limited to content and links posted by users. Boeing does not control or endorse nor is it responsible for third party content and makes no representations regarding the accuracy of content, information, opinions, claims, or advice shared here by Boeing fans.    Boeing does not condone or allow use of this community space for content not related to Boeing. We reserve the right to remove postings that are: (a) abusive, defamatory, or obscene; (b) fraudulent, deceptive or misleading; (c) in violation of copyright or intellectual property laws; (d) contain advertising or SPAM; (e) and any other content that Boeing may deem inappropriate.    Boeing reserves the right to ban and block individuals who do not follow these basic rules of engagement.   See More\", \"Aircraft Charters in Arlington, VA.\", \"The Boeing Company, along with its subsidiaries, is engaged in the design, development, manufacturing, sale, servicing, and support of commercial jetliners, military aircraft, satellites, missile defense systems, human spaceflight, and launch systems and services across the globe.The company operates through several business segments, each focusing on distinct areas of aerospace and defense.The Commercial Airplanes segment focuses on the development, production, and marketing of commercial jet aircraft to meet diverse passenger and cargo needs.It also provides support services to the commercial airline industry, including aviation service support, aircraft modifications, spare parts, training, maintenance documentation, and technical consultation for both commercial and government clients.The Boeing Military Aircraft segment is responsible for the research, development, production, and modification of both manned and unmanned military aircraft, as well as weapons systems.This segment addresses areas such as global strike capabilities, vertical lift, autonomous systems, mobility, surveillance, and engagement operations.The Network & Space Systems segment handles the research, development, production, and modification of strategic defense and intelligence systems, satellite systems, and products related to space exploration.The Global Services & Support segment offers integrated logistics services, including supply chain management and engineering support.It also provides maintenance, modifications, and upgrades for aircraft, along with training systems and government services such as pilot and maintenance training programs.Lastly, the Boeing Capital segment delivers financing services and manages the companys financial exposure through a portfolio that includes equipment under operating and finance leases, various receivables, assets held for sale or re-lease, and related investments.Together, these segments support Boeings position as a leading aerospace company serving both commercial and defense markets worldwide.\", \"Boeing has built a big name for itself as one of the world's largest aerospace companies. Its commercial jet aircraft models include the 737 narrow body; the fuel efficient 737 MAX; the 747, 767, and 777 wide bodies; and the 787 Dreamliner. Serving the military, science, and space and sea exploration sectors, the company also produces KC-46 aerial refueling aircraft, the AH-64 Apache helicopter, the 702 family of satellites, CST-100 Starliner spacecraft, and the Echo Voyager unmanned undersea vehicle. Major customers include the US Department of Defense and NASA. Additionally, Boeing provides airplane financing and leasing services to both commercial and military customers.\", \"Aviation & Aerospace\", \"The Boeing Company is among the world's leading aerospace businesses. The company specializes in the manufacture of commercial jetliners and military aircraft. It features expertise in rotorcraft, electronic and defense systems, missiles, satellites, launch vehicles, and advanced information and communication modules. The Boeing Company integrates advanced technology, military platforms and defense systems through network-centric operations. The company s primary business units include Boeing Commercial Airplanes, Boeing Integrated Defense Systems, Boeing Capital Corporation, Boeing Technology and Connexion by Boeing. It has served various clients, such as the United States Department of Defense and NASA. The Boeing Company employs more than 150,000 people in 65-plus countries throughout the world. The organization is headquartered in Chicago.\", \"Boeing is the world&s;s largest aerospace company and leading manufacturer of commercial jetliners, defense, space and security systems, and service provider of aftermarket support. Boeing products and tailored services include commercial and military aircraft, satellites, weapons, electronic and defense systems, launch systems, advanced information and communication systems, and performance-based logistics and training.\", \"The Boeing Company, together with its subsidiaries, develops, produces, and markets commercial jet aircraft, as well as provides related support services to the commercial airline industry worldwide. The Company also researches, develops, produces, modifies, and supports information, space, and defense systems, including military aircraft, helicopters and space and missile systems.\", \"About A Boeing \\u00e9 a maior empresa aeroespacial do mundo e l\\u00edder na fabrica\\u00e7\\u00e3o de jatos comerciais e sistemas de defesa, espa\\u00e7o e seguran\\u00e7a. Impressum Nossa p\\u00e1gina no Facebook \\u00e9 um lugar para voc\\u00ea aprender mais sobre a The Boeing Company. Estamos entusiasmados por voc\\u00ea ter decidido visitar nossa p\\u00e1gina no Face ... book e estamos ansiosos para compartilhar nossas hist\\u00f3rias com voc\\u00ea.    Nem a Boeing Company nem qualquer uma de suas subsidi\\u00e1rias s\\u00e3o respons\\u00e1veis \\u200b\\u200bpelo conte\\u00fado de terceiros postados ou aparecendo no  , incluindo, entre outros, conte\\u00fado e links postados pelos usu\\u00e1rios.     A Boeing n\\u00e3o controla, endossa ou \\u00e9 respons\\u00e1vel por conte\\u00fado de terceiros e n\\u00e3o toma partido em rela\\u00e7\\u00e3o \\u00e0 precis\\u00e3o de informa\\u00e7\\u00f5es, opini\\u00f5es, reivindica\\u00e7\\u00f5es ou conselhos compartilhados aqui pelos f\\u00e3s da Boeing.     A Boeing n\\u00e3o tolera nem permite o uso desse espa\\u00e7o comunit\\u00e1rio para conte\\u00fado n\\u00e3o relacionado \\u00e0 Boeing. Reservamo-nos o direito de remover as publica\\u00e7\\u00f5es que sejam: (a) abusivas, difamat\\u00f3rias ou obscenas; (b) fraudulentas ou enganosas; (c) que violem as leis de direitos autorais ou propriedade intelectual; (d) contenha publicidade n\\u00e3o-solicitada ou SPAM; (e) e qualquer outro conte\\u00fado que a Boeing considere inadequado.     A Boeing reserva-se o direito de proibir e bloquear indiv\\u00edduos que n\\u00e3o seguem essas regras b\\u00e1sicas de engajamento.   Founding Date 15 de julho de 1916 Products 737 MAX, 737 NG, 747, 777, 787, Super Hornet, Chinook, Programas S&IS, Sistemas Espaciais e de Intelig\\u00eancia, Joint Direct Attack Munition\", \"About Boeing is the world's largest aerospace company and leading manufacturer of commercial jetliners, defense, space and security systems, and service provider of aftermarket support. Impressum Our Facebook page is a place for you to learn more about The Boeing Company. We are excited that you've decided to visit our Facebook page, and look forward to ... sharing our stories with you. Neither The Boeing Company nor any of its subsidiaries are responsible for third party content posted or appearing on Facebook.com/Boeing , including but not limited to content and links posted by users. Boeing does not control or endorse nor is it responsible for third party content and makes no representations regarding the accuracy of content, information, opinions, claims, or advice shared here by Boeing fans. Boeing does not condone or allow use of this community space for content not related to Boeing. We reserve the right to remove postings that are: (a) abusive, defamatory, or obscene; (b) fraudulent, deceptive or misleading; (c) in violation of copyright or intellectual property laws; (d) contain advertising or SPAM; (e) and any other content that Boeing may deem inappropriate. Boeing reserves the right to ban and block individuals who do not follow these basic rules of engagement. See More Boeing is the world's largest aerospace company and leading manufacturer of commercial jetliners and defense, space and security systems. As America\\u2019s biggest m ... anufacturing exporter, the company supports airlines and U.S. and allied government customers in more than 150 countries. Boeing products and tailored services include commercial and military aircraft, satellites, weapons, electronic and defense systems, launch systems, advanced information and communication systems, and performance-based logistics and training. Boeing has a long tradition of aerospace leadership and innovation. The company continues to expand its product line and services to meet emerging customer needs. Its broad range of capabilities includes creating new, more efficient members of its commercial airplane family; designing, building and integrating military platforms and defense systems; creating advanced technology solutions; and arranging innovative customer-financing options. With corporate offices in Chicago, Boeing employs approximately 160,000 people across the United States and in more than 65 countries. This represents one of the most diverse, talented and innovative workforces anywhere. Our enterprise also leverages the talents of hundreds of thousands more skilled people working for Boeing suppliers worldwide. Boeing is organized into two business units: Commercial Airplanes and Defense, Space & Security. Supporting these units are Boeing Capital Corporation, a global provider of financing solutions; Shared Services Group, which provides a broad range of services to Boeing worldwide; and Boeing Engineering, Operations & Technology, which helps develop, acquire, apply and protect innovative technologies and processes. See More Founding Date July 15, 1916 Products 737 NG, 737 MAX, 747-8, 767, 777, 777X, 787, Freighters, BBJ, AH-6 Light Attach Helicopter, AH-64 Apache, Air Force One, B-1B Lancer, B-52 Bomber, Boeing T-X, C ... -17 Globemaster III, C-40A, CH-47 Chinook, EA-18G Growlers, F/A-18 Super Hornet, F-15 Strike Eagle, KC-46A Pegasus Tanker, Missile Defense, Next Generation JSTARS, P-8, Phantom Eye, Unmanned Little Bird H-6U, V-22 Osprey, Starliner (CST-100), GPS, Space Launch System, United Launch Alliance, Satellites See More\", \"Boeing is dedicated to advancing aerospace technology by investing in our people\\u2019s careers and encouraging innovation at every turn.\", \"We are the world\\u2019s largest aerospace company and leading provider of commercial airplanes, defense, space and security systems, and global services. Building on a legacy of aerospace leadership, Boeing continues to lead in technology and innovation, deliver for its customers, and invest in its people and future growth. With us you can create and contribute to what matters most in your career, in your community and around the world. Our team members are supported to explore their professional interests and pursue new opportunities that will deepen their knowledge of our business. Join us in building the future of aerospace: boeing.com/careers Boeing is an Equal Opportunity Employer. Employment decisions are made without regard to race, color, religion, national origin, gender, sexual orientation, gender identity, age, physical or mental disability, genetic factors, military/veteran status or other characteristics protected by law.\", \"Aircraft Manufacturers in Chicago, IL.\"]",
+    "level": "disagree",
+    "weight": -4.211
+   },
+   {
+    "field": "description",
+    "a": "Boeing is one of the world's leading aerospace companies and manufacturers of commercial jetliners and military aircraft. Additionally, Boeing designs and manufactures rotorcraft, electronic and defense systems, missiles, satellites, launch vehicles, and advanced information and communication systems. The company serves the National Aeronautics and Space Administration and operates the Space Shuttle and International Space Station. It also provides numerous military and commercial airline support services. Boeing has customers in more than 90 countries around the world and is one of the largest exporters in the United States in terms of sales. Headquartered in Chicago, Boeing employs more than 150,000 people across the United States, and in 70 countries.",
+    "b": "The Boeing Company operates as an aerospace company. The Company develops, manufactures, and services commercial airplanes, defense products, and space systems. Boeing serves clients worldwide.",
+    "level": "disagree",
+    "weight": -4.145
+   },
+   {
+    "field": "descriptors",
+    "a": "[\"fire departments\"]",
+    "b": "[\"aerospace\", \"aircraft\", \"factory\", \"aerospace manufacturer\", \"transportation equipment manufacturing\", \"aerospace products and parts manufacturing\", \"guided missile and space vehicle manufacturing\", \"aircraft maintenance and repair\", \"control, electromedical, measuring and navigational instruments manufacturing\", \"aircraft leasing\", \"consumer services\", \"rental and leasing\", \"electronic equipment repair services\", \"transportation services sector\", \"search, detection, navigation and guidance system manufacturing\", \"airport operations\", \"business services sector\", \"public relations services\", \"market research and polling services\", \"consulting services\", \"automobile dealers\", \"aviation and aerospace\", \"aerospace and defense\", \"industrials\", \"transportation equipment\", \"aircraft manufacturing\", \"search, detection, navigation, guidance, aeronautical, and nautical\", \"air conditioning equipment and systems\", \"manufacturing\", \"activities of holding companies\", \"transportation\", \"national security\", \"remote sensing\", \"industrial products\", \"aerospace company\", \"weapons industry\", \"aircraft industry\", \"aircraft construction\", \"rail vehicle manufacturer\", \"space industry\", \"public company\", \"aerospace industry\", \"space-based economy\", \"aircraft equipment, parts and supplies-wholesale and manufacturers\", \"aircraft avionics and instruments\", \"nautical instruments\", \"aerospace industries and services\", \"airports and airport services\", \"aircraft manufacturers\", \"shopping centers and malls\", \"aircraft and parts\", \"water filtration and purification equipment\", \"aircraft engine and engine parts manufacturing\", \"research and development in nanotechnology\", \"research and experimental development on biotechnology\", \"science engineering\", \"aviation and aerospace component manufacturing\"]",
+    "level": "disagree",
+    "weight": -3.916
+   },
+   {
+    "field": "types",
+    "a": "[\"Organization\"]",
+    "b": "[\"Organization\", \"Corporation\", \"Company\", \"OrganizationInvestor\"]",
+    "level": "disagree",
+    "weight": -3.163
+   },
+   {
+    "field": "fullname",
+    "a": "Boeing Mesa Fire Department",
+    "b": "The Boeing Company",
+    "level": "disagree",
+    "weight": -3.04
+   },
+   {
+    "field": "name",
+    "a": "Boeing Mesa Fire Department",
+    "b": "Boeing",
+    "level": "disagree",
+    "weight": -3.033
+   },
+   {
+    "field": "summary",
+    "a": "Manufacturer of aerospace products",
+    "b": "American global aerospace and defense corporation",
+    "level": "disagree",
+    "weight": -0.077
+   },
+   {
+    "field": "totalinvestment",
+    "a": 0,
+    "b": 0,
+    "level": "exact",
+    "weight": -0.0
+   },
+   {
+    "field": "sourcecategory",
+    "a": "Space And Satellite Manufacturers",
+    "b": "Space And Satellite Manufacturers",
+    "level": "exact",
+    "weight": -0.0
+   }
+  ]
+ },
+ {
+  "label": "C0xC1 band pair",
+  "a": "origin_1:diffbot.company:#1003",
+  "b": "origin_1:diffbot.company:#2803",
+  "replay_score": 0.46792618349282034,
+  "raw_model_prob": 0.4679,
+  "na": "DISH Satellite TV",
+  "nb": "Dish Satellite TV",
+  "wa": "dish.com",
+  "wb": "weknowdish.com",
+  "matched": [
+   {
+    "field": "name",
+    "a": "DISH Satellite TV",
+    "b": "Dish Satellite TV",
+    "level": "exact",
+    "weight": 5.08
+   },
+   {
+    "field": "fullname",
+    "a": "DISH Satellite TV",
+    "b": "Dish Satellite TV",
+    "level": "exact",
+    "weight": 3.68
+   },
+   {
+    "field": "alldescriptions",
+    "a": "[\"We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.\"]",
+    "b": "[\"We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.\"]",
+    "level": "exact",
+    "weight": 2.982
+   },
+   {
+    "field": "description",
+    "a": "We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.",
+    "b": "We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.",
+    "level": "exact",
+    "weight": 2.95
+   },
+   {
+    "field": "isacquired",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": 0.022
+   },
+   {
+    "field": "isdissolved",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": 0.021
+   }
+  ],
+  "mismatched": [
+   {
+    "field": "descriptors",
+    "a": "[\"wireless internet providers\", \"cable and satellite television\", \"consumer electronics\", \"internet service providers\", \"satellite equipment and systems\", \"satellite equipment and systems-repair and service\", \"stereo, audio and video equipment-dealers\", \"satellite communications-common carrier\", \"television and radio stores\", \"satellite and cable tv equipment and systems\"]",
+    "b": "[\"cable and satellite television\", \"satellite equipment and systems\", \"satellite communications-common carrier\", \"satellite and cable tv equipment and systems\"]",
+    "level": "disagree",
+    "weight": -3.916
+   },
+   {
+    "field": "types",
+    "a": "[\"Organization\", \"LocalBusiness\"]",
+    "b": "[\"Organization\"]",
+    "level": "disagree",
+    "weight": -3.163
+   },
+   {
+    "field": "domain",
+    "a": "dish.com",
+    "b": "weknowdish.com",
+    "level": "disagree",
+    "weight": -1.946
+   },
+   {
+    "field": "isnonprofit",
+    "a": "False",
+    "b": "True",
+    "level": "disagree",
+    "weight": -0.175
+   },
+   {
+    "field": "summary",
+    "a": "Organization based in Boynton Beach, Florida",
+    "b": "Cable and internet provider",
+    "level": "disagree",
+    "weight": -0.077
+   },
+   {
+    "field": "totalinvestment",
+    "a": 0,
+    "b": 0,
+    "level": "exact",
+    "weight": -0.0
+   },
+   {
+    "field": "sourcecategory",
+    "a": "Space And Satellite Manufacturers",
+    "b": "Space And Satellite Manufacturers",
+    "level": "exact",
+    "weight": -0.0
+   }
+  ]
+ },
+ {
+  "label": "typo Saatellite (pending)",
+  "a": "origin_1:diffbot.company:#1043",
+  "b": "origin_1:diffbot.company:#2779",
+  "replay_score": 0.93,
+  "raw_model_prob": 0.999,
+  "na": "DISH Satellite TV",
+  "nb": "Dish Saatellite TV",
+  "wa": "dish.com",
+  "wb": "weknowdish.com",
+  "matched": [
+   {
+    "field": "fullname",
+    "a": "DISH Satellite TV",
+    "b": "Dish Saatellite TV",
+    "level": "strong",
+    "weight": 3.888
+   },
+   {
+    "field": "name",
+    "a": "DISH Satellite TV",
+    "b": "Dish Saatellite TV",
+    "level": "strong",
+    "weight": 3.873
+   },
+   {
+    "field": "descriptors",
+    "a": "[\"cable and satellite television\", \"satellite equipment and systems\", \"satellite communications-common carrier\", \"satellite and cable tv equipment and systems\"]",
+    "b": "[\"cable and satellite television\", \"satellite equipment and systems\", \"satellite communications-common carrier\", \"satellite and cable tv equipment and systems\"]",
+    "level": "exact",
+    "weight": 3.023
+   },
+   {
+    "field": "alldescriptions",
+    "a": "[\"We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.\"]",
+    "b": "[\"We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.\"]",
+    "level": "exact",
+    "weight": 2.982
+   },
+   {
+    "field": "description",
+    "a": "We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.",
+    "b": "We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.",
+    "level": "exact",
+    "weight": 2.95
+   },
+   {
+    "field": "types",
+    "a": "[\"Organization\"]",
+    "b": "[\"Organization\"]",
+    "level": "exact",
+    "weight": 1.003
+   },
+   {
+    "field": "isacquired",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": 0.022
+   },
+   {
+    "field": "isdissolved",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": 0.021
+   }
+  ],
+  "mismatched": [
+   {
+    "field": "domain",
+    "a": "dish.com",
+    "b": "weknowdish.com",
+    "level": "disagree",
+    "weight": -1.946
+   },
+   {
+    "field": "isnonprofit",
+    "a": "False",
+    "b": "True",
+    "level": "disagree",
+    "weight": -0.175
+   },
+   {
+    "field": "summary",
+    "a": "Organization based in Sallisaw, Oklahoma",
+    "b": "Cable and internet provider",
+    "level": "disagree",
+    "weight": -0.077
+   },
+   {
+    "field": "totalinvestment",
+    "a": 0,
+    "b": 0,
+    "level": "exact",
+    "weight": -0.0
+   },
+   {
+    "field": "sourcecategory",
+    "a": "Space And Satellite Manufacturers",
+    "b": "Space And Satellite Manufacturers",
+    "level": "exact",
+    "weight": -0.0
+   }
+  ]
+ },
+ {
+  "label": "dish.com vs weknowdish.com (pending)",
+  "a": "origin_1:diffbot.company:#1043",
+  "b": "origin_1:diffbot.company:#2779",
+  "replay_score": 0.93,
+  "raw_model_prob": 0.999,
+  "na": "DISH Satellite TV",
+  "nb": "Dish Saatellite TV",
+  "wa": "dish.com",
+  "wb": "weknowdish.com",
+  "matched": [
+   {
+    "field": "fullname",
+    "a": "DISH Satellite TV",
+    "b": "Dish Saatellite TV",
+    "level": "strong",
+    "weight": 3.888
+   },
+   {
+    "field": "name",
+    "a": "DISH Satellite TV",
+    "b": "Dish Saatellite TV",
+    "level": "strong",
+    "weight": 3.873
+   },
+   {
+    "field": "descriptors",
+    "a": "[\"cable and satellite television\", \"satellite equipment and systems\", \"satellite communications-common carrier\", \"satellite and cable tv equipment and systems\"]",
+    "b": "[\"cable and satellite television\", \"satellite equipment and systems\", \"satellite communications-common carrier\", \"satellite and cable tv equipment and systems\"]",
+    "level": "exact",
+    "weight": 3.023
+   },
+   {
+    "field": "alldescriptions",
+    "a": "[\"We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.\"]",
+    "b": "[\"We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.\"]",
+    "level": "exact",
+    "weight": 2.982
+   },
+   {
+    "field": "description",
+    "a": "We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.",
+    "b": "We sell and install Dish Network satellite television and Dish Net satellite internet. We also sell all types of cable, phone and internet services.",
+    "level": "exact",
+    "weight": 2.95
+   },
+   {
+    "field": "types",
+    "a": "[\"Organization\"]",
+    "b": "[\"Organization\"]",
+    "level": "exact",
+    "weight": 1.003
+   },
+   {
+    "field": "isacquired",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": 0.022
+   },
+   {
+    "field": "isdissolved",
+    "a": "False",
+    "b": "False",
+    "level": "exact",
+    "weight": 0.021
+   }
+  ],
+  "mismatched": [
+   {
+    "field": "domain",
+    "a": "dish.com",
+    "b": "weknowdish.com",
+    "level": "disagree",
+    "weight": -1.946
+   },
+   {
+    "field": "isnonprofit",
+    "a": "False",
+    "b": "True",
+    "level": "disagree",
+    "weight": -0.175
+   },
+   {
+    "field": "summary",
+    "a": "Organization based in Sallisaw, Oklahoma",
+    "b": "Cable and internet provider",
+    "level": "disagree",
+    "weight": -0.077
+   },
+   {
+    "field": "totalinvestment",
+    "a": 0,
+    "b": 0,
+    "level": "exact",
+    "weight": -0.0
+   },
+   {
+    "field": "sourcecategory",
+    "a": "Space And Satellite Manufacturers",
+    "b": "Space And Satellite Manufacturers",
+    "level": "exact",
+    "weight": -0.0
+   }
+  ]
+ }
+]

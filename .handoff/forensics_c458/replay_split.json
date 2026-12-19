@@ -1,0 +1,83 @@
+{
+ "708fa8ae": {
+  "comp_size": 327,
+  "parts": [
+   326,
+   1
+  ],
+  "reproduces_cached_cluster": true,
+  "largest_part_is_cached": true,
+  "wnp_dropped_edges_in_comp": 2268,
+  "confident_in_comp": 24404
+ },
+ "c1a801fd": {
+  "comp_size": 269,
+  "parts": [
+   265,
+   1,
+   1,
+   1,
+   1
+  ],
+  "reproduces_cached_cluster": true,
+  "largest_part_is_cached": true,
+  "wnp_dropped_edges_in_comp": 9,
+  "confident_in_comp": 26380
+ },
+ "f29fadf2": {
+  "comp_size": 9,
+  "parts": [
+   9
+  ],
+  "reproduces_cached_cluster": true,
+  "largest_part_is_cached": true,
+  "wnp_dropped_edges_in_comp": 0,
+  "confident_in_comp": 27
+ },
+ "fae7b98a": {
+  "comp_size": 19,
+  "parts": [
+   18,
+   1
+  ],
+  "reproduces_cached_cluster": true,
+  "largest_part_is_cached": true,
+  "wnp_dropped_edges_in_comp": 26,
+  "confident_in_comp": 71
+ },
+ "e07d2a58": {
+  "comp_size": 32,
+  "parts": [
+   29,
+   1,
+   1,
+   1
+  ],
+  "reproduces_cached_cluster": true,
+  "largest_part_is_cached": true,
+  "wnp_dropped_edges_in_comp": 0,
+  "confident_in_comp": 254
+ },
+ "f3372e8a": {
+  "comp_size": 31,
+  "parts": [
+   29,
+   1,
+   1
+  ],
+  "reproduces_cached_cluster": true,
+  "largest_part_is_cached": true,
+  "wnp_dropped_edges_in_comp": 7,
+  "confident_in_comp": 164
+ },
+ "ffaf0765": {
+  "comp_size": 16,
+  "parts": [
+   16
+  ],
+  "reproduces_cached_cluster": true,
+  "largest_part_is_cached": true,
+  "wnp_dropped_edges_in_comp": 1,
+  "confident_in_comp": 46
+ }
+}
