@@ -100,6 +100,9 @@ Split from the old root `TECHNICAL_README.md`, by subsystem, in reading order:
 - [BENCH_STAGE0.md](BENCH_STAGE0.md), [BENCH_SCORECARD.md](BENCH_SCORECARD.md), [BENCH_ISSUES.md](BENCH_ISSUES.md) — stage-0 setup, scorecard, and issue log for that benchmark work.
 - [inference_report_reranker_2026-11-24.md](inference_report_reranker_2026-11-24.md) and [inference_rerank_acceptance_2026-11-25.md](inference_rerank_acceptance_2026-11-25.md) — reranker/embedding inference measurements and their acceptance record.
 - [NIGHTLY_REPORT_2026-11-24.md](NIGHTLY_REPORT_2026-11-24.md) — the P21 nightly build + fix-round report (per-item DONE/PARTIAL/BLOCKED with CI run ids).
+- [BENCH_DECISIONS.md](BENCH_DECISIONS.md) — owner decision memos (2026-11-26): measured options written for owner calls, with the costs cited; not all were implemented.
+- `../.hermes/plans/2026-09-14_025800-fix-v3-cto-recommendations.md` — a dated plan record from the fix-v3 era (intent, not outcome; kept for the audit trail).
+- The `docs/*.pdf` files — the external research papers the surveys and ADRs cite (ER blocking, probabilistic matching, schema matching); reference material, not project docs.
 - [plans/FIX_BUGS_PLAN.md](plans/FIX_BUGS_PLAN.md) — the fix-bugs plan executed on the `fix-bugs` branch lineage.
 - [verification/GROUND_TRUTH_BUILD_20260916.md](verification/GROUND_TRUTH_BUILD_20260916.md) — the first (2026-09-16) ground-truth build record, predecessor of the 2026-09-24 builds.
 - [tool-evaluation.md](tool-evaluation.md) — the F7 tool survey backing the adopt/reject ADRs.
