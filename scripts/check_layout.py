@@ -47,6 +47,7 @@ ALLOWED_ROOT = {
     ".gitignore",
     ".graphifyignore",
     ".ignore",
+    ".gitleaks.toml",  # B6 scanner config, added 2026-12-20 (owner prompt-4 batch)
     ".lychee.toml",
     ".markdownlint-cli2.jsonc",
     ".mcp.json",

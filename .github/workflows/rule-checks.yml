@@ -1,9 +1,22 @@
 name: Rule checks
 
-# K4 machine-checks for two AGENTS.md rules that agents otherwise forget:
+# K4 machine-checks for AGENTS.md rules that agents otherwise forget:
 #   C4  — no TODO/FIXME added to src/ (ponytail: comments allowed; XXX is
 #         real data — ISO 4217 "no currency" — and never matched).
 #   J13 — every commit touching src/ carries a `Docs:` decision line.
+#   C5  — an added skip/xfail/noqa/type-ignore line carries the full
+#         C5 annotation (reason, approval, review date). Only what the
+#         change ADDS is charged; the pre-existing ledger is
+#         docs/C5_EXCEPTIONS.md (owner accepted 2026-12-20).
+#   L1  — a change that removes test functions names them in a commit
+#         message line starting `C5:` (why the test contradicts reality).
+#   L4  — a test function the change adds or edits carries assertion
+#         evidence (its own asserts, an assert_*/check helper, pytest.raises,
+#         or a C5 note above the def).
+#   M1/M2 — root files on the approved list; no tracked file matches
+#         .gitignore (scripts/check_layout.py, whole-tree, not diff-based).
+#   B6  — gitleaks, pinned + checksum-verified (own job below).
+#   CI files — actionlint + zizmor on .github/ (own job below).
 # Both cheap (git diff/log only, no installs), so they run on every push and
 # pull request. Only what the change ADDS is checked, so existing history and
 # existing markers never block CI.
@@ -33,6 +46,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # J13 walks individual commits; a depth-1 checkout has nothing to
           # walk. The script passes cleanly (with a notice) when the base is
           # genuinely unreachable (new branch, force-push).
@@ -60,7 +74,92 @@ jobs:
           fi
 
       - name: C4 — no TODO/FIXME added to src/
-        run: python3 scripts/ci_rule_checks.py stub-markers "${{ steps.base.outputs.sha }}" HEAD
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: python3 scripts/ci_rule_checks.py stub-markers "$BASE_SHA" HEAD
 
       - name: "J13 — src/ commits carry a Docs: line"
-        run: python3 scripts/ci_rule_checks.py docs-line "${{ steps.base.outputs.sha }}" HEAD
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: python3 scripts/ci_rule_checks.py docs-line "$BASE_SHA" HEAD
+
+      - name: "C5 — new exception lines carry the full annotation"
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: python3 scripts/ci_rule_checks.py exception-lines "$BASE_SHA" HEAD
+
+      - name: "L1 — removed tests need a C5: commit-message line"
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: python3 scripts/ci_rule_checks.py removed-tests "$BASE_SHA" HEAD
+
+      - name: "L4 — touched tests carry assertion evidence"
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: python3 scripts/ci_rule_checks.py assert-tests "$BASE_SHA" HEAD
+
+      - name: "M1/M2 — root-file list + gitignore/tracking consistency"
+        run: python3 scripts/check_layout.py
+
+  secrets:
+    # B6: gitleaks pinned to v8.30.1 with the release's own checksum.
+    # Full history + working tree; --redact so CI logs can never echo a
+    # hit's value. Known false positives are allowlisted in .gitleaks.toml,
+    # each with a hand-verified reason — never silence a real finding here.
+    name: B6 — secret scan (gitleaks, full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install gitleaks (pinned, checksum-verified)
+        run: |
+          set -euo pipefail
+          V=8.30.1
+          curl -sSLO "https://github.com/gitleaks/gitleaks/releases/download/v${V}/gitleaks_${V}_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks_${V}_linux_x64.tar.gz" | sha256sum -c -
+          tar xzf "gitleaks_${V}_linux_x64.tar.gz" gitleaks
+          ./gitleaks version
+
+      - name: Scan
+        run: ./gitleaks git --redact --config .gitleaks.toml --exit-code 1
+
+  workflow-lint:
+    # actionlint (workflow syntax/semantics) pinned v1.7.12 with the
+    # release's own checksum; zizmor (workflow security audit) pinned via
+    # pip (PyPI wheel; no binary download to checksum). Both run offline.
+    name: CI files — actionlint + zizmor
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install actionlint (pinned, checksum-verified)
+        run: |
+          set -euo pipefail
+          V=1.7.12
+          curl -sSLO "https://github.com/rhysd/actionlint/releases/download/v${V}/actionlint_${V}_linux_amd64.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint_${V}_linux_amd64.tar.gz" | sha256sum -c -
+          tar xzf "actionlint_${V}_linux_amd64.tar.gz" actionlint
+          ./actionlint --version
+
+      - name: actionlint
+        run: ./actionlint -color
+
+      # --min-severity medium: 2 pre-existing LOW findings (adhoc-packages
+      # on the pinned-version npm installs in docs.yml/openwiki-update.yml,
+      # present before this workflow existed) accepted 2026-12-20; medium
+      # and above fail the build. Bump the gate when those npm steps get
+      # lockfile installs.
+      - name: zizmor
+        run: |
+          set -euo pipefail
+          pip install --quiet zizmor==1.33.1
+          zizmor --no-online-audits --min-severity medium .github/workflows/

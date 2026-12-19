@@ -428,7 +428,7 @@ class TestAtomicLoad:
         connector = self._connector()
         conn = connector._connection
 
-        with pytest.raises(ValueError, match="company failed"):  # noqa: PT012  # C5: reason=the raise must run inside atomic(); its __exit__ performs the rollback under test; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
+        with pytest.raises(ValueError, match="company failed"):  # noqa: PT012  # C5: reason=the raise must run inside atomic(), whose __exit__ performs the rollback under test; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
             with connector.atomic():
                 connector._commit(conn)  # "person" loaded
                 raise ValueError("company failed")

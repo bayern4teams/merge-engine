@@ -1,0 +1,28 @@
+# gitleaks config — B6 secret scan (.github/workflows/rule-checks.yml, job
+# "secrets"). Baseline scan 2026-12-20 (v8.30.1, full history) found 8 hits,
+# ALL verified by hand as non-secrets; each is allowlisted below with the
+# reason, so the scanner still fires on anything new. Never add an entry to
+# silence a real finding — rotate the credential instead.
+title = "merge-engine gitleaks allowlist"
+
+[allowlist]
+  description = "documented false positives, reviewed line by line 2026-12-20"
+  paths = [
+    # 5 hits: past commits of the graphify tool's regenerable index cache
+    # (graphify-out/cache/stat-index.json, commit 7698b558). The "keys" that
+    # tripped generic-api-key are FILE NAMES ("keyset.py": ...) inside a
+    # build index, not credentials. The dir is untracked today (350 MB,
+    # ignored); only history matches.
+    '''graphify-out/''',
+    # 1 hit: .handoff/P2.acceptance.md line 27 (commit d3a2adc8) — the word
+    # REDACTED after "Key evidence:" inside an already-redacted handoff
+    # excerpt. The file is deleted in the current tree; history-only match.
+    '''\.handoff/P2\.acceptance\.md''',
+  ]
+  regexes = [
+    # 2 hits: the local ClickHouse demo smoke commands in the user guide
+    # (`curl -u clickhouse:clickhouse http://localhost:8124/...`) — public
+    # demo credentials for the repo's own sample container, documented in
+    # sample_databases/ setup.
+    '''clickhouse:clickhouse''',
+  ]

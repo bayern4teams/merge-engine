@@ -25,8 +25,10 @@ Subcommands:
     portability scripts/lint_portability.py (no hardcoded conda/na180 paths; from-scratch files present)
     layout      scripts/check_layout.py (M1 approved root-file list; M2 no
                 tracked file matches .gitignore)
-    test        pytest tests/unit + tests/integration + the P21 mocked tier
-                (tests/part1/test_p21_acceptance.py — no DBs, CI-safe)
+    deps        python -m pip show deptry + deptry src (M4, blocking)
+    test        pytest tests/unit + tests/integration + all of tests/part1
+                (whole part1 tier is mocked/CI-safe; gated in full since
+                2026-12-20)
     test-fast   pytest tests/unit -x (stop on first failure, for tight loops)
     frontend    npm run typecheck && npm run build (src/ui/frontend)
     eval        python -m tests.eval.score (matcher precision/recall gate)
@@ -173,26 +175,31 @@ def check_portability() -> bool:
     return _run([PYTHON, "scripts/lint_portability.py"], label="lint_portability")
 
 
+def check_deps() -> bool:
+    # M4: every declared dependency used, no import undeclared. Moved from
+    # audit.yml's weekly-only run to blocking on every push/PR (owner
+    # decision 2026-12-20); deptry==0.25.1 is pinned in the dev extra so
+    # local and CI run the same version.
+    deptry = shutil.which("deptry")
+    if deptry is None:
+        print("deptry not on PATH — pip install -e '.[dev]' (dev extra pins deptry==0.25.1)")
+        return False
+    return _run([deptry, "src"], label="deptry src")
+
+
 def check_layout() -> bool:
     return _run([PYTHON, "scripts/check_layout.py"], label="check_layout (M1+M2)")
 
 
 def check_test() -> bool:
-    # tests/part1/test_p21_acceptance.py is the P21 MOCKED tier (E2/E3/E4):
-    # no DBs, no env — it belongs in the CI tier like tests/unit. The rest
-    # of tests/part1 is not gated here (pre-existing failures predate P21;
-    # migrating that tree is a separate, larger task).
+    # Full gate: tests/unit, tests/integration and ALL of tests/part1
+    # (owner decision 2026-12-20, chore/tests-and-housekeeping: ~1800 part1
+    # tests were collected but ungated — the biggest trust gap in CI; the
+    # full suite passes under strict config, verified locally on this
+    # branch: 2086 unit + 148 integration + 1817 part1).
     return _run(
-        [
-            PYTHON,
-            "-m",
-            "pytest",
-            "tests/unit",
-            "tests/integration",
-            "tests/part1/test_p21_acceptance.py",
-            "-q",
-        ],
-        label="pytest tests/unit tests/integration tests/part1/test_p21_acceptance.py",
+        [PYTHON, "-m", "pytest", "tests/unit", "tests/integration", "tests/part1", "-q"],
+        label="pytest tests/unit tests/integration tests/part1",
     )
 
 
@@ -272,6 +279,7 @@ _SUBCOMMANDS = {
     "eval": check_eval,
     "prompts": check_prompts,
     "guards": check_guards,
+    "deps": check_deps,
 }
 
 # Order for `all`: cheap/fast checks first, so a broken lint rule fails in
@@ -288,6 +296,7 @@ _ALL_ORDER = [
     "portability",
     "layout",
     "guards",
+    "deps",
     "types",
     "frontend",
     "test",
