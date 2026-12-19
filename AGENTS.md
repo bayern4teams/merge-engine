@@ -155,14 +155,13 @@
   reproduced cannot be fixed.
 - L7 pytest runs strict: `xfail_strict`, `--strict-markers`, `--strict-config`.
   Why: an unexpected pass or a mistyped marker must fail, not pass silently.
-  (Not met yet — set up by prompt 4.)
 
 ### M. Repository layout
 
 - M1 Every file has a fixed home: source, tests, scripts, docs, and `docs/archive/` for
   superseded documents; downloads and outputs live outside the repo (H1). The root folder holds
   only an agreed list of files. Why: a file in the wrong place is hard to find and easy to
-  forget. (Agreed list and moves: prompt 4.)
+  forget.
 - M2 Generated files, caches and virtual environments are git-ignored; the lockfile is
   committed. Why: the repo holds sources, and builds stay reproducible.
 - M3 A superseded document moves to `docs/archive/` and leaves a one-line pointer; deleting one
@@ -205,8 +204,6 @@
   ARCHITECTURE.md (DevOps, CTO, data scientists, DBAs, integration teams),
   TECHNICAL_IMPLEMENTATION.md (developers of this project). GLOSSARY.md is separate. Content
   follows the level-of-detail table below. Why: each reader finds their answers in one place.
-  (ARCHITECTURE.md, TECHNICAL_IMPLEMENTATION.md, GLOSSARY.md, docs/LESSONS.md do not exist
-  yet — prompt 2 creates them.)
 - J2 Each fact has one home; elsewhere a summary plus a link. Why: duplicates drift apart.
 - J3 Diagrams are Mermaid, derived from the code graph; every node exists in the code; at most
   about 15 nodes and one question per diagram. Why: readable, and true to the code.
@@ -447,6 +444,13 @@ Pair `/ponytail-audit` with the graph tiers (E1): the graph finds what is unrefe
 audit decides whether it should exist at all. Neither conclusion is safe alone —
 `affected "X"` returning nothing means the *graph* sees no caller, not that there is none.
 Confirm with grep before deleting.
+
+### Setup status (general rules not yet met, moved out of the general block on the 2026-12-19 rules re-run)
+
+- **L7 (strict pytest) is not met**: `pyproject.toml` has no `xfail_strict`,
+  `--strict-markers` or `--strict-config`. Prompt 4 sets them up.
+- **M1 (agreed root-file list and file moves)** is owed by prompt 4, together with
+  `docs/archive/` for superseded documents.
 
 ### Where to look next
 
