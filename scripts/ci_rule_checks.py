@@ -13,6 +13,12 @@
         and its message has no line starting `Docs:` (e.g.
         `Docs: none, internal refactor`). Failure output shows the expected
         line and how to add it (`git commit --amend` before pushing).
+        A commit that ANOTHER remote branch already carries is existing
+        history (fast-forwarded or merged work pushed once under its own
+        branch's rule-check) and is skipped; only commits this push is
+        the first to publish are charged. Pass the pushed branch's own ref
+        in env SELF_REF (e.g. `origin/chore/agent-setup`) so it does not
+        count as "another" branch after the push updated it.
 
 Exit 0 with a clear notice when <base> is not a commit we can diff against
 (new branch, force-push, shallow fetch): a CI that goes red for something
@@ -21,6 +27,7 @@ nobody can fix trains everyone to ignore the red badge (audit.yml's lesson).
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -83,6 +90,22 @@ def stub_markers(base: str, head: str) -> int:
     return 0
 
 
+def _preexisting(sha: str) -> bool:
+    """True when a remote branch OTHER than the pushed one already carries
+    this commit: from the repo's point of view it is existing history, and
+    J13 must not charge for it (prompt 4b: 'only new commits are checked,
+    so existing history does not block CI'). SELF_REF names the pushed
+    branch, which post-push contains everything and must not count."""
+    self_ref = os.environ.get("SELF_REF", "").strip().removeprefix("refs/remotes/")
+    try:
+        refs = _git("branch", "-r", "--contains", sha).splitlines()
+    except subprocess.CalledProcessError:  # no remote refs at all (local scratch repo)
+        return False
+    others = [line.strip() for line in refs if line.strip()]
+    others = [line.split(" ")[0] for line in others]  # drop "-> origin/main" arrows
+    return any(ref != self_ref for ref in others)
+
+
 def docs_line(base: str, head: str) -> int:
     print(f"J13 Docs:-line check: non-merge commits in {base[:8]}..{head[:8]}")
     if not base or base == _ZERO_SHA or not _exists(base):
@@ -93,9 +116,13 @@ def docs_line(base: str, head: str) -> int:
     commits = _git("rev-list", "--no-merges", f"{base}..{head}").split()
     offenders: list[str] = []
     checked = 0
+    skipped_existing = 0
     for sha in commits:
         files = _git("show", "--name-only", "--format=", sha).splitlines()
         if not any(f.startswith(SCOPE) for f in files):
+            continue
+        if _preexisting(sha):
+            skipped_existing += 1
             continue
         checked += 1
         message = _git("log", "-1", "--format=%B", sha)
@@ -103,6 +130,11 @@ def docs_line(base: str, head: str) -> int:
             short = sha[:8]
             subject = message.splitlines()[0] if message.splitlines() else ""
             offenders.append(f'  {short} "{subject}" touches {SCOPE} but has no `Docs:` line')
+    if skipped_existing:
+        print(
+            f"  skipped {skipped_existing} {SCOPE}-touching commit(s) already carried by "
+            "another remote branch (existing history — never charged)."
+        )
     if offenders:
         print(f"\n  {len(offenders)} of {checked} {SCOPE}-touching commit(s) missing the J13")
         print("  docs decision line. Add one line anywhere in the commit message, e.g.:")
