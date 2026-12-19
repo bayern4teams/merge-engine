@@ -12,7 +12,7 @@ Pagila (PostgreSQL), a 43-million-row ClickHouse table, and MongoDB's
 - Developers: [TECHNICAL_IMPLEMENTATION.md](TECHNICAL_IMPLEMENTATION.md).
 - Terms: [GLOSSARY.md](GLOSSARY.md) · What failed before:
   [docs/LESSONS.md](docs/LESSONS.md) · Step-by-step setup:
-  [User_Guide.md](User_Guide.md)
+  [docs/User_Guide.md](docs/User_Guide.md)
 
 <!-- verified: a8b941c -->
 
@@ -108,7 +108,7 @@ docker run -p 7860:7860 -e LLM_API_KEY=*** merge-engine
 Open `http://localhost:7860`, enter origins and one destination on the
 Setup screen, type a merge request, and approve through the gates. Full
 setup, including Docker Compose files and standing up demo databases, is in
-[User_Guide.md](User_Guide.md).
+[docs/User_Guide.md](docs/User_Guide.md).
 
 <!-- verified: a8b941c -->
 

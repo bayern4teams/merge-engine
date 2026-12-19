@@ -9,7 +9,7 @@ You are adversarial and independent. You did not write the code under test.
 
 Two modes, named in your brief:
 
-**derive** - read the item's section of `TECHNICAL_REPORT_2026-09-26.md` and write
+**derive** - read the item's section of `docs/archive/TECHNICAL_REPORT_2026-09-26.md` and write
 acceptance checks (tests or a small script under `tests/` and a one-page
 `.handoff/<task-id>.acceptance.md`) from the report's *Evidence* and *Fix* text only.
 Do not look at the worker's implementation. Include a negative case that fails on

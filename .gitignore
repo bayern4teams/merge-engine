@@ -32,7 +32,14 @@ env/
 !.env.example
 
 # Secrets & sensitive config
-config/
+# Narrowed 2026-12-20 (owner): config/config.yaml and
+# config/consistency_rules.yaml are committed defaults (placeholders only,
+# no secrets) that were tracked anyway — the blanket `config/` line meant
+# git tracked files matching .gitignore (M2). Real secrets live in
+# config/profiles/ and local overrides, still ignored below.
+config/*
+!config/config.yaml
+!config/consistency_rules.yaml
 
 # Logs
 logs/
@@ -141,7 +148,11 @@ Bugs/
 scripts/ground_truth/cache_zi_company.tsv
 scripts/ground_truth/cache_diffbot/
 backup/
-docs/verification/
+# Narrowed 2026-12-20 (owner): the blanket docs/verification/ ignore made
+# seven tracked evidence docs violate M2. Only the local regenerable build
+# data and the two untracked 2026-09-24 local builds stay ignored.
+docs/verification/artifacts/
+docs/verification/GROUND_TRUTH_BUILD_2026-09-24_*.md
 docs/*.pdf
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).

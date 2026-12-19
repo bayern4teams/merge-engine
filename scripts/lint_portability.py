@@ -40,7 +40,7 @@ _SCANNED_GLOBS = [
     "CLAUDE.md",
     "AGENTS.md",
     "README.md",
-    "User_Guide.md",
+    "docs/User_Guide.md",
     ".claude/launch.json",
     "Dockerfile",
     ".dockerignore",

@@ -1,6 +1,6 @@
 # Part 1 implementation plan — cloud, multi-agent, lead-approved
 
-**Source of truth for *what* to build:** [TECHNICAL_REPORT_2026-09-26.md](../../TECHNICAL_REPORT_2026-09-26.md),
+**Source of truth for *what* to build:** [TECHNICAL_REPORT_2026-09-26.md](../archive/TECHNICAL_REPORT_2026-09-26.md),
 PART 1 (P1–P20) and its "Part 1 ordering and dependencies". This plan says *how* to
 build it. Where the two disagree on substance, the report wins; where the code
 contradicts either, the code wins and the discrepancy goes in the handoff file.
