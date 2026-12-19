@@ -6,9 +6,9 @@ command-line arguments. Observability is provided by a self-hosted Langfuse
 stack (docker/langfuse-compose.yml), started separately.
 
 Usage:
-    python -m src.main --mode gradio      # Start web UI only
+    python -m src.main --mode gradio      # Start web UI only (the default)
     python -m src.main --mode mcp         # Start MCP server only
-    python -m src.main --mode both        # Start MCP + web UI (default)
+    python -m src.main --mode both        # Broken: MCP runs to completion before the UI starts
     python -m src.main --port 7860        # Custom web UI port
     python -m src.main --mcp-port 8000    # Custom MCP port
     python -m src.main --config config/custom.yaml
@@ -55,8 +55,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--mode",
         choices=["mcp", "gradio", "both"],
-        default="both",
-        help="Which service to start (default: both)",
+        default="gradio",
+        help="Which service to start (default: gradio; 'both' is broken — the "
+        "MCP server runs to completion before the web UI would start)",
     )
     parser.add_argument(
         "--config",
