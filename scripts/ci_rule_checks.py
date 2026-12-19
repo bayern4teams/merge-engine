@@ -18,7 +18,9 @@
         branch's rule-check) and is skipped; only commits this push is
         the first to publish are charged. Pass the pushed branch's own ref
         in env SELF_REF (e.g. `origin/chore/agent-setup`) so it does not
-        count as "another" branch after the push updated it.
+        count as "another" branch after the push updated it; when SELF_REF
+        is unset it is derived from the current branch, so a local pre-push
+        run charges its own already-pushed commits.
 
 Exit 0 with a clear notice when <base> is not a commit we can diff against
 (new branch, force-push, shallow fetch): a CI that goes red for something
@@ -90,19 +92,37 @@ def stub_markers(base: str, head: str) -> int:
     return 0
 
 
+def _self_ref() -> str | None:
+    """The ref of the branch being checked (post-push CI: SELF_REF; local
+    run: origin/<current branch>). None when undecidable (detached HEAD with
+    no SELF_REF) — then nothing may be skipped, or a commit would amnesty
+    itself through a ref nobody named."""
+    ref = os.environ.get("SELF_REF", "").strip()
+    if ref:
+        return ref
+    try:
+        branch = _git("symbolic-ref", "--short", "HEAD").strip()
+    except subprocess.CalledProcessError:  # detached HEAD (CI checkout)
+        return None
+    return f"origin/{branch}"
+
+
 def _preexisting(sha: str) -> bool:
     """True when a remote branch OTHER than the pushed one already carries
     this commit: from the repo's point of view it is existing history, and
     J13 must not charge for it (prompt 4b: 'only new commits are checked,
     so existing history does not block CI'). SELF_REF names the pushed
     branch, which post-push contains everything and must not count."""
-    self_ref = os.environ.get("SELF_REF", "").strip().removeprefix("refs/remotes/")
+    self_ref = _self_ref()
+    if self_ref is None:
+        return False
     try:
         refs = _git("branch", "-r", "--contains", sha).splitlines()
     except subprocess.CalledProcessError:  # no remote refs at all (local scratch repo)
         return False
-    others = [line.strip() for line in refs if line.strip()]
-    others = [line.split(" ")[0] for line in others]  # drop "-> origin/main" arrows
+    others = [
+        line.split()[0] for line in refs if line.strip()
+    ]  # drop leading spaces and "-> origin/main" arrows
     return any(ref != self_ref for ref in others)
 
 
@@ -134,6 +154,15 @@ def docs_line(base: str, head: str) -> int:
         print(
             f"  skipped {skipped_existing} {SCOPE}-touching commit(s) already carried by "
             "another remote branch (existing history — never charged)."
+        )
+    if not checked and skipped_existing:
+        # A run that charged nothing must not read as a run that checked
+        # everything: a second remote ref (WIP push, mirror) amnesties every
+        # commit in range, and the green badge would claim a check that
+        # never happened.
+        print(
+            f"  WARNING: J13 charged NOTHING this run — {skipped_existing} commit(s) "
+            "skipped as pre-existing. Verify that is really existing history."
         )
     if offenders:
         print(f"\n  {len(offenders)} of {checked} {SCOPE}-touching commit(s) missing the J13")
