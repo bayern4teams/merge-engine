@@ -65,4 +65,5 @@ def test_accepted_mapping_is_logged(caplog) -> None:
         mapped = _apply_value_evidence_phase(["navn"], dict(_MAPPING), dict(_SCHEMA), _CANDIDATES)
     assert mapped == 1
     lines = " ".join(r.getMessage() for r in caplog.records)
-    assert "value evidence" in lines.lower() and "navn" in lines
+    assert "value evidence" in lines.lower()
+    assert "navn" in lines

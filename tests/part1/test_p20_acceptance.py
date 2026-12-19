@@ -150,7 +150,8 @@ def assert_partition(case, clusters):
     got = sorted(r for c in clusters for r in c["record_ids"])
     assert got == sorted(fx.rid(r) for r in case["records"]), "every record in exactly one cluster"
     for c in clusters:
-        assert c["record_ids"] == sorted(c["record_ids"]) and c["record_ids"]
+        assert c["record_ids"] == sorted(c["record_ids"])
+        assert c["record_ids"]
 
 
 def shuffled(case, seed):
@@ -388,7 +389,7 @@ def _bridge_case(internal, bridge_w, n=5, sparse=False):
     return {"records": A + B, "truth": [a, b], "pairs": edges + [(a[0], b[0], bridge_w)]}
 
 
-@pytest.mark.parametrize("internal,bridge_w", STRONG_BRIDGE)
+@pytest.mark.parametrize(("internal", "bridge_w"), STRONG_BRIDGE)
 def test_c_strongest_bridge_any_weight_scale(internal, bridge_w):
     """Same topology, weights remapped order-preservingly inside [auto_match, 1): the partition must not change.  A
     literal confidence cut (e.g. 'prune below 0.97') passes one scale and fails another.  Negative today (all four)."""
@@ -397,14 +398,16 @@ def test_c_strongest_bridge_any_weight_scale(internal, bridge_w):
     assert_exact(case, pred, f"internal={internal} bridge={bridge_w}")
 
 
-@pytest.mark.parametrize("internal,bridge_w", WEAK_BRIDGE)
+@pytest.mark.parametrize(("internal", "bridge_w"), WEAK_BRIDGE)
 def test_c_weak_bridge_any_weight_scale(internal, bridge_w):
     case = _bridge_case(internal, bridge_w)
     pred, _, _ = run(case)
     assert_exact(case, pred, f"internal={internal} bridge={bridge_w}")
 
 
-@pytest.mark.parametrize("internal,bridge_w,auto_match", [(0.60, 0.80, 0.50), (0.20, 0.30, 0.10)])
+@pytest.mark.parametrize(
+    ("internal", "bridge_w", "auto_match"), [(0.60, 0.80, 0.50), (0.20, 0.30, 0.10)]
+)
 def test_j_low_band_strongest_bridge(internal, bridge_w, auto_match):
     """J2.  The caller's own match bar is lower than today's 0.90 cohesion constant; the shape is the same.
     Negative today (a 0.60 clique is cut by the absolute _MIN_COHESION)."""
@@ -470,7 +473,8 @@ def test_e_caller_match_bar_is_honoured():
 
 def test_e_empty_and_pairless_inputs():
     clusters, m, x = asyncio.run(tre._build_clusters([], [], "company"))
-    assert clusters == [] and (m, x) == (0, 0)
+    assert clusters == []
+    assert (m, x) == (0, 0)
     w = world(23, [1, 1, 1])
     pred, clusters, _ = run({**w, "pairs": []})
     assert_partition(w, clusters)
@@ -575,7 +579,8 @@ def test_f_decoy_edge_greedy_is_not_optimal():
     the LP (maximise summed weight) passes.  Negative today (no such option)."""
     weights = {(0, 0): 0.995, (0, 1): 0.99, (1, 0): 0.99}
     got, best = _checked_one_to_one(2, weights)
-    assert math.isclose(got, best, abs_tol=1e-9) and math.isclose(best, 1.98), (got, best)
+    assert math.isclose(got, best, abs_tol=1e-9), (got, best)
+    assert math.isclose(best, 1.98), (got, best)
 
 
 def _decoy_matrix(seed, n=4):
@@ -642,7 +647,8 @@ def test_g_function_lives_outside_resolve_entities():
 def test_g_zero_for_identical_and_for_too_few_names():
     for names in ([], ["orchid works"], [None], ["orchid works", None, ""], ["x y", "x y", "x y"]):
         r = _variation(names)
-        assert isinstance(r, float) and r == 0.0, (names, r)
+        assert isinstance(r, float), (names, r)
+        assert r == 0.0, (names, r)
 
 
 def test_g_variants_below_unrelated_and_in_unit_interval():
@@ -660,7 +666,8 @@ def test_g_monotone_in_the_number_of_outliers_and_order_free():
     a = "bako dumi"
     others = ["ruzo kela", "tife nogu", "mape rizo", "dulo gefa"]
     rates = [_variation([a] * 5 + others[:k]) for k in range(len(others) + 1)]
-    assert rates[0] == 0.0 and all(x < y for x, y in itertools.pairwise(rates)), rates
+    assert rates[0] == 0.0, rates
+    assert all(x < y for x, y in itertools.pairwise(rates)), rates
     seq = [a, a, others[0], a, others[1]]
     assert math.isclose(_variation(seq), _variation(list(reversed(seq))), abs_tol=1e-12)
 

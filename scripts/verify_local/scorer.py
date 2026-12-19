@@ -181,8 +181,10 @@ def _check() -> None:
     assert (a["tp"], a["fp"], a["fn"]) == (5, 0, 0), a
     assert a["precision"] == a["recall"] == a["f1"] == 1.0
     assert r["bcubed"] == {"precision": 1.0, "recall": 1.0, "f1": 1.0}
-    assert r["cluster"]["exact"] == 5 and r["cluster"]["f1"] == 1.0
-    assert r["over_merged_clusters"] == 0 and r["split_true_clusters"] == 0
+    assert r["cluster"]["exact"] == 5
+    assert r["cluster"]["f1"] == 1.0
+    assert r["over_merged_clusters"] == 0
+    assert r["split_true_clusters"] == 0
     assert r["fp_sample"] == {"cross_source": [], "within_source": []}
     assert r["fn_sample"] == {"cross_source": [], "within_source": []}
 
@@ -190,27 +192,34 @@ def _check() -> None:
     r = score(_TRUTH, fp, _SRC)
     a = r["pairwise"]["all"]
     assert (a["tp"], a["fp"], a["fn"]) == (5, 1, 0), a
-    assert r["pairwise"]["cross_source"]["fp"] == 1 and r["pairwise"]["within_source"]["fp"] == 0
+    assert r["pairwise"]["cross_source"]["fp"] == 1
+    assert r["pairwise"]["within_source"]["fp"] == 0
     assert r["fp_sample"]["cross_source"] == [("c1", "d1")]
-    assert r["over_merged_clusters"] == 1 and r["bcubed"]["precision"] < 1.0
+    assert r["over_merged_clusters"] == 1
+    assert r["bcubed"]["precision"] < 1.0
 
     fn = dict(_TRUTH, b2="B2")  # b1/b2 (both s1) wrongly split: one within-source FN
     r = score(_TRUTH, fn, _SRC)
     a = r["pairwise"]["all"]
     assert (a["tp"], a["fp"], a["fn"]) == (4, 0, 1), a
-    assert r["pairwise"]["within_source"]["fn"] == 1 and r["pairwise"]["cross_source"]["fn"] == 0
+    assert r["pairwise"]["within_source"]["fn"] == 1
+    assert r["pairwise"]["cross_source"]["fn"] == 0
     assert r["fn_sample"]["within_source"] == [("b1", "b2")]
-    assert r["split_true_clusters"] == 1 and r["bcubed"]["recall"] < 1.0
+    assert r["split_true_clusters"] == 1
+    assert r["bcubed"]["recall"] < 1.0
 
     dropped = {k: v for k, v in _TRUTH.items() if k != "e3"}  # run lost e3: 2 FNs, 1 missing
     r = score(_TRUTH, dropped, _SRC)
-    assert r["missing_records"] == 1 and r["missing_sample"] == ["e3"]
+    assert r["missing_records"] == 1
+    assert r["missing_sample"] == ["e3"]
     assert r["pairwise"]["all"]["fn"] == 2
 
     giant = dict.fromkeys(_TRUTH, "G")  # everything in one cluster
     r = score(_TRUTH, giant, _SRC)
-    assert r["largest_cluster"] == 9 and r["largest_cluster_share"] == 1.0
-    assert r["pairwise"]["all"]["fp"] == 36 - 5 and r["over_merged_clusters"] == 1
+    assert r["largest_cluster"] == 9
+    assert r["largest_cluster_share"] == 1.0
+    assert r["pairwise"]["all"]["fp"] == 36 - 5
+    assert r["over_merged_clusters"] == 1
 
 
 if __name__ == "__main__":

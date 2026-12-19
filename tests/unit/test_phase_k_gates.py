@@ -72,7 +72,7 @@ async def test_load_reports_the_rejection_reason() -> None:
 
 
 @pytest.mark.parametrize(
-    "feedback,expected",
+    ("feedback", "expected"),
     [
         ({"decision": "approve"}, "forward"),
         ({"decision": "edit"}, "forward"),

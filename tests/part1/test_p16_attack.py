@@ -155,7 +155,8 @@ def test_rebuilding_the_report_within_one_run_does_not_compare_the_run_to_itself
     run2 = _cl([1], [2], [3], [4, 5, 6])
     preview = _bcubed(_state(run2, p, "run2"))  # final-approval gate (workflow_manager)
     final = _bcubed(_state(run2, p, "run2"))  # load_data_node's report
-    assert preview is not None and preview < 1.0
+    assert preview is not None
+    assert preview < 1.0
     assert final == pytest.approx(preview)
 
 

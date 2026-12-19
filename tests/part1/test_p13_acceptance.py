@@ -170,9 +170,11 @@ def _all_finite(model):
             assert math.isfinite(w), f"{fm.name}.{lvl} weight {w}"
             assert abs(w) < 64, f"{fm.name}.{lvl} weight {w} is not floored"
         for lvl, p in fm.u.items():
-            assert math.isfinite(p) and 0.0 < p <= 1.0, f"{fm.name}.u[{lvl}]={p}"
+            assert math.isfinite(p), f"{fm.name}.u[{lvl}]={p}"
+            assert 0.0 < p <= 1.0, f"{fm.name}.u[{lvl}]={p}"
         for lvl, p in fm.m.items():
-            assert math.isfinite(p) and 0.0 < p <= 1.0, f"{fm.name}.m[{lvl}]={p}"
+            assert math.isfinite(p), f"{fm.name}.m[{lvl}]={p}"
+            assert 0.0 < p <= 1.0, f"{fm.name}.m[{lvl}]={p}"
 
 
 def test_3_level_with_zero_sampled_agreement_floors_u():

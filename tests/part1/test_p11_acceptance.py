@@ -350,7 +350,8 @@ def test_3d_repeated_and_overlapping_runs_are_safe(monkeypatch):
 
     probe.peak = 0
     oa, ob = asyncio.run(asyncio.wait_for(both(), 20))
-    assert view(oa) == expected(ents_a) and view(ob) == expected(ents_b)
+    assert view(oa) == expected(ents_a)
+    assert view(ob) == expected(ents_b)
     assert probe.peak <= 2 * declared_bound(), (
         "two overlapping runs may each use the bound, never more"
     )
@@ -425,7 +426,8 @@ def test_6b_bound_mirrors_the_existing_pattern_not_a_new_number():
         )
     for name, value in BASELINE_MODULE_NUMERICS.items():
         assert getattr(NODE, name) == value, f"pre-existing {name} changed"
-    assert isinstance(REF_BOUND, int) and REF_BOUND >= 1
+    assert isinstance(REF_BOUND, int)
+    assert REF_BOUND >= 1
 
 
 def test_6c_no_inline_numeric_pool_size():

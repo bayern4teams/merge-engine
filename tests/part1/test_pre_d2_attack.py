@@ -33,7 +33,7 @@ def cc(a, b, ka="name", kb="name") -> bool:
 
 # --------------------------------------------------------------------------- A. pure function
 @pytest.mark.parametrize(
-    "a,b,expected",
+    ("a", "b", "expected"),
     [
         # same product, written differently -> never a conflict
         ("Mount 20WLBK", "mount 20wlbk", False),  # case

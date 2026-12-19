@@ -119,7 +119,7 @@ def _p6_corpus(extra_ltd_fillers: int, filler_ltd_every: int = 1):
     return recs, groups
 
 
-@pytest.mark.parametrize("fillers,every", [(0, 1), (60, 3), (200, 3), (200, 1)])
+@pytest.mark.parametrize(("fillers", "every"), [(0, 1), (60, 3), (200, 3), (200, 1)])
 def test_legal_form_dropped_names_still_merge_when_email_and_address_agree(fillers, every):
     recs, groups = _p6_corpus(fillers, every)
     res = run("company", recs)

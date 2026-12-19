@@ -164,7 +164,7 @@ def _spool_isolation(tmp_path, monkeypatch):
     import src.orchestrator.spool as spool_mod
 
     monkeypatch.setattr(spool_mod, "SPOOL_DIR", tmp_path / "spool")
-    yield
+    return
 
 
 class TestExtractData:

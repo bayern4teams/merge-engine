@@ -279,7 +279,8 @@ def test_1c_defect_is_in_the_returned_state_and_survives_json(shape, tmp_path, t
     assert find_defect(out, shape, twin[1]), "defect not in the returned state update"
     json.dumps(out, default=str)  # checkpointable / gate-payload serialisable
     rep = out.get("reconciliation_report")
-    assert isinstance(rep, dict) and find_defect(rep, shape, twin[1]), (
+    assert isinstance(rep, dict), "defect not in the reconciliation report the reviewer reads"
+    assert find_defect(rep, shape, twin[1]), (
         "defect not in the reconciliation report the reviewer reads"
     )
 
@@ -326,7 +327,8 @@ def test_3b_pending_schema_change_for_the_missing_columns_is_still_refused(shape
     d = _dest(shape)
     out = run_node(st, d, tmp_path)
     assert find_defect(out, shape, twin[1]), "vacuous: no defect was reported"
-    assert not d.ddl and d.cols == d.cols0
+    assert not d.ddl
+    assert d.cols == d.cols0
     assert len(d.rows[shape["table"]]) == 0
 
 
@@ -345,7 +347,8 @@ def test_5_healthy_table_in_same_run_loads_unchanged(shape, tmp_path, twin):
     out = run_node(_state(shape), d, tmp_path)
     h = shape["healthy"]
     assert find_defect(out, shape, twin[1]), "vacuous: no defect was reported"  # old code fails
-    assert len(d.rows[h]) == 9 and all(r["label"].startswith("Label") for r in d.rows[h].values())
+    assert len(d.rows[h]) == 9
+    assert all(r["label"].startswith("Label") for r in d.rows[h].values())
     assert not out.get("failure"), out.get("failure")
     assert out["reconciliation_report"].get("load_rolled_back") is False
 

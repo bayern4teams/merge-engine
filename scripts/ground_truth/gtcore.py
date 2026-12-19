@@ -733,7 +733,8 @@ def stage_b():
     exec_multi(stmts)
     n_sr = int(dpsi1("SELECT count(*) FROM gt_build.seed_roots"))
     n_fp = int(dpsi1("SELECT count(*) FROM gt_build.false_positives"))
-    assert n_sr == len(SEED_ROOTS) and n_fp == len(FALSE_POSITIVES)
+    assert n_sr == len(SEED_ROOTS)
+    assert n_fp == len(FALSE_POSITIVES)
     for fam, org, rid, _ in SEED_ROOTS:
         if org == "diffbot":
             n = int(dpsi1(f"SELECT count(*) FROM gt_origin1.company WHERE companyid={q(rid)}"))

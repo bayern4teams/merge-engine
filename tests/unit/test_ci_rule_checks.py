@@ -18,7 +18,8 @@ import pytest
 _SPEC = importlib.util.spec_from_file_location(
     "ci_rule_checks", Path(__file__).resolve().parents[2] / "scripts" / "ci_rule_checks.py"
 )
-assert _SPEC is not None and _SPEC.loader is not None  # path is fixed above
+assert _SPEC is not None
+assert _SPEC.loader is not None
 crc = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(crc)
 
@@ -27,7 +28,7 @@ def _git(*args: str) -> str:
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
 
 
-@pytest.fixture()
+@pytest.fixture
 def scratch_repo(tmp_path, monkeypatch):
     """One src/-touching commit with NO Docs: line; returns its sha."""
     monkeypatch.chdir(tmp_path)

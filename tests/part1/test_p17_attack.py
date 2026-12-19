@@ -80,8 +80,10 @@ def test_healthy_table_with_unmapped_field_still_loads_all_rows(tmp_path):
 def test_id_only_table_is_defective_and_counts_rows():
     st = _state(entity="x_y", recs=_recs(4, a_id=1, b_id=1), mapping=_m("a_id", "b_id"))
     (d,) = nld.destination_schema_defects(st, _sch(x_y=["id"]))
-    assert d["missing_columns"] == ["a_id", "b_id"] and d["unprojectable_rows"] == 4
-    assert d["table"] == "x_y" and len(d["held_links"]) == 4
+    assert d["missing_columns"] == ["a_id", "b_id"]
+    assert d["unprojectable_rows"] == 4
+    assert d["table"] == "x_y"
+    assert len(d["held_links"]) == 4
 
 
 def test_zero_column_table_does_not_crash_or_false_positive():
@@ -186,7 +188,9 @@ def test_partially_projectable_table_is_left_empty_and_no_ddl(tmp_path):
     recs = _recs(5, a_id=1, b_id=1)
     d = FakeDest({"x_y": ["id", "a_id"]})
     out = run_node(_node_state("x_y", recs, _m("a_id", "b_id")), d, tmp_path)
-    assert d.rows["x_y"] == {} and not d.ddl and d.cols == d.cols0
+    assert d.rows["x_y"] == {}
+    assert not d.ddl
+    assert d.cols == d.cols0
     (df,) = out["destination_defects"]
     assert df["missing_columns"] == ["b_id"]
 
@@ -208,7 +212,8 @@ def test_defective_run_is_not_a_clean_completion(tmp_path):
     d = FakeDest({"x_y": ["id"]})
     out = run_node(_node_state("x_y", _recs(4, a_id=1), _m("a_id")), d, tmp_path)
     rep = out["reconciliation_report"]
-    assert out["errors"] and rep["destination_defects"]
+    assert out["errors"]
+    assert rep["destination_defects"]
     assert any("x_y" in f for f in rep["data_quality"]["red_flags"])
 
 
@@ -220,7 +225,8 @@ def test_two_defective_tables_node_level(tmp_path):
     d = FakeDest({"p_q": ["id"], "r_s": ["id"]})
     out = run_node(st, d, tmp_path)
     assert {x["table"] for x in out["destination_defects"]} == {"p_q", "r_s"}
-    assert d.rows == {"p_q": {}, "r_s": {}} and not d.ddl
+    assert d.rows == {"p_q": {}, "r_s": {}}
+    assert not d.ddl
 
 
 def test_missing_table_is_not_created_and_loaded_with_key_only_rows(tmp_path):
@@ -237,7 +243,8 @@ def test_missing_table_is_not_created_and_loaded_with_key_only_rows(tmp_path):
     d = Dest({"other": ["id"]})
     st = _node_state("x_y", _recs(4, a_id=1), _m("a_id"))
     run_node(st, d, tmp_path)
-    assert not d.ddl and not d.rows.get("x_y")
+    assert not d.ddl
+    assert not d.rows.get("x_y")
 
 
 # ---------------- grep ratchets (plan 2.4) ----------------

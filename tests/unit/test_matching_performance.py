@@ -46,7 +46,7 @@ class TestMemoisationPreservesSemantics:
     """
 
     @pytest.mark.parametrize(
-        "a,b",
+        ("a", "b"),
         [
             ("rory", "rori"),
             ("smith", "smyth"),

@@ -24,7 +24,7 @@ from src.mcp_server.tools.profiling import (
 
 class TestClassifyPattern:
     @pytest.mark.parametrize(
-        "value,expected",
+        ("value", "expected"),
         [
             ("a1b2c3d4-e5f6-7890-abcd-ef1234567890", "uuid"),
             ("user@example.com", "email"),

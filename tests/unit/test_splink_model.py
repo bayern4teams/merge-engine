@@ -56,7 +56,8 @@ class TestSplinkCompat:
 
     def test_require_splink_returns_info_dict(self) -> None:
         info = splink_compat.require_splink()
-        assert "available" in info and "required_major" in info
+        assert "available" in info
+        assert "required_major" in info
         assert info["required_major"] == 4
 
 
@@ -90,11 +91,11 @@ class TestNormaliseRule:
 
 class TestStoreLayout:
     def test_safe_name_rejects_path_traversal(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="must be alphanumeric"):
             model._safe_name("a/b")
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="must be alphanumeric"):
             model._safe_name("a b")
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="must be alphanumeric"):
             model._safe_name("")
 
     def test_next_version_is_one_for_empty(self, tmp_path) -> None:
@@ -140,7 +141,8 @@ class TestLoadList:
         model.activate_version(store, "m", 2)
         versions = model.list_versions(store, "m")
         active = {v["version"]: v["is_active"] for v in versions}
-        assert active[2] is True and active[1] is False
+        assert active[2] is True
+        assert active[1] is False
 
     def test_list_versions_empty_model(self, tmp_path) -> None:
         assert model.list_versions(str(tmp_path), "nope") == []
@@ -191,7 +193,8 @@ class TestCompare:
         assert out["n_changed_leaves"] == 1
         (d,) = out["diffs"]
         assert d["path"] == "prior"
-        assert d["version_a"] == 0.1 and d["version_b"] == 0.3
+        assert d["version_a"] == 0.1
+        assert d["version_b"] == 0.3
 
     def test_nested_path_diff(self, tmp_path) -> None:
         store = str(tmp_path)
@@ -211,7 +214,8 @@ class TestLifecycle:
         store = str(tmp_path)
         _seed(store, "m", 1, {}, _verified_meta(1))
         out = model.activate_version(store, "m", 1)
-        assert out["activated"] == 1 and out["previous_active"] is None
+        assert out["activated"] == 1
+        assert out["previous_active"] is None
         assert model._active_pointer(store, "m").exists()
 
     def test_activate_demotes_previous_to_evaluated(self, tmp_path) -> None:
@@ -229,7 +233,7 @@ class TestLifecycle:
         bad["round_trip_verified"] = False
         bad["status"] = "draft"
         _seed(store, "m", 1, {}, bad)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="failed round-trip verification"):
             model.activate_version(store, "m", 1)
 
     def test_activate_refuses_archived_version(self, tmp_path) -> None:
@@ -237,7 +241,7 @@ class TestLifecycle:
         meta = _verified_meta(1)
         meta["status"] = "archived"
         _seed(store, "m", 1, {}, meta)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="is archived"):
             model.activate_version(store, "m", 1)
 
     def test_rollback_restores_previous_activation(self, tmp_path) -> None:
@@ -260,7 +264,7 @@ class TestLifecycle:
         store = str(tmp_path)
         _seed(store, "m", 1, {}, _verified_meta(1))
         model.activate_version(store, "m", 1)  # only one entry in history
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="only one activation"):
             model.rollback(store, "m")
 
     def test_archive_clears_active_pointer(self, tmp_path) -> None:
@@ -279,11 +283,11 @@ class TestLifecycle:
         # trained -> evaluated is legal
         assert model.set_status(store, "m", 1, "evaluated")["status"] == "evaluated"
         # evaluated -> trained is NOT (backward)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="illegal status transition"):
             model.set_status(store, "m", 1, "trained")
 
     def test_set_status_rejects_unknown(self, tmp_path) -> None:
         store = str(tmp_path)
         _seed(store, "m", 1, {}, _verified_meta(1))
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="not one of"):
             model.set_status(store, "m", 1, "bogus")

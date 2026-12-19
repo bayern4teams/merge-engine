@@ -23,7 +23,7 @@ from src.mcp_server.tools.semantic_type_inference import (
 
 class TestNormalizeColumnName:
     @pytest.mark.parametrize(
-        "raw,expected",
+        ("raw", "expected"),
         [
             ("companyID", "company_id"),
             ("CompanyId", "company_id"),

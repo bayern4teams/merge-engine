@@ -423,7 +423,8 @@ def test_2c_etl_columns_kept_in_run_output_and_inputs_not_mutated(fake_db, tmp_p
 def test_3a_layer0_detected_default(fake_db):
     st = discover(_state())
     f = mapped(st, "oa")
-    assert "etl_batch_id" not in f and "headcount" in f
+    assert "etl_batch_id" not in f
+    assert "headcount" in f
 
 
 def test_3b_origin_override_beats_default_and_is_scoped_to_its_origin(fake_db):
@@ -434,9 +435,8 @@ def test_3b_origin_override_beats_default_and_is_scoped_to_its_origin(fake_db):
     assert "headcount" not in fa, (
         "per-origin override (force metadata) did not beat the detected default"
     )
-    assert "etl_batch_id" not in fb and "headcount" in fb, (
-        "origin oa's override leaked into origin ob"
-    )
+    assert "etl_batch_id" not in fb, "origin oa's override leaked into origin ob"
+    assert "headcount" in fb, "origin oa's override leaked into origin ob"
 
 
 def test_3c_run_override_beats_origin_override(fake_db):
@@ -454,7 +454,8 @@ def test_3d_run_override_alone_beats_default_for_every_origin(fake_db):
     st = discover(_state(run=override_payload(business=("created_at",), metadata=("email",))))
     for origin in ("oa", "ob"):
         f = mapped(st, origin)
-        assert "created_at" in f and "email" not in f, (origin, f)
+        assert "created_at" in f, (origin, f)
+        assert "email" not in f, (origin, f)
 
 
 def test_3e_overrides_leave_no_state_behind(fake_db):

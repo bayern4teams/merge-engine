@@ -389,7 +389,8 @@ class TestBuildJoinGraph:
 
         person_edges = graph.neighbors(("origin_2", "Person"))
         to_experience = [e for e in person_edges if e.child_table == "Experience"]
-        assert to_experience and to_experience[0].confidence == "verified"
+        assert to_experience
+        assert to_experience[0].confidence == "verified"
 
         contact_edges = graph.neighbors(("origin_2", "PersonContact"))
         assert any(

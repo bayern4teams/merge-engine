@@ -73,7 +73,7 @@ PATHS = ["heuristic", "fitted"]
 @pytest.fixture(autouse=True)
 def _spool_isolation(tmp_path, monkeypatch):
     monkeypatch.setattr(spool_mod, "SPOOL_DIR", tmp_path / "spool")
-    yield
+    return
 
 
 # ── harness: run the real node with planted scores ───────────────────────────────────────────
@@ -428,7 +428,8 @@ def expected_counts(ledger, am=0.95, ae=0.70):
 def test_a1_band_pair_surfaces_at_gate_and_is_not_merged(path):
     r = run_node(["P", "M", "X"], path)
     assert fz(r.ids, "P") in pending_pairs(r.pre), "the ~0.8 pair is not a gate item"
-    assert fz(r.ids, "M") not in pending_pairs(r.pre) and fz(r.ids, "X") not in pending_pairs(r.pre)
+    assert fz(r.ids, "M") not in pending_pairs(r.pre)
+    assert fz(r.ids, "X") not in pending_pairs(r.pre)
     assert fz(r.ids, "P") not in groups(r.pre), (
         "a Possible Match must not merge before a human decides"
     )
@@ -517,7 +518,8 @@ def test_a6_splink_engine_band_pair_is_a_gate_item_and_resolvable():
     assert fz(r.ids, "P") not in groups(r.pre)
 
     def check(post):
-        assert fz(r.ids, "P") in groups(post) and fz(r.ids, "M") in groups(post)
+        assert fz(r.ids, "P") in groups(post)
+        assert fz(r.ids, "M") in groups(post)
         assert not pending_pairs(post)
 
     any_shape(r.pre, decisions("company", [(r.ids["P"], "merge")]), check)
@@ -537,7 +539,8 @@ def test_b1_match_and_exclude_behaviour_unchanged(path):
         "no band pair: the gate must still be skipped"
     )
     st = r.pre["resolution_stats"]["company"]
-    assert st["auto_matched"] >= 2 and st["auto_excluded"] >= 1
+    assert st["auto_matched"] >= 2
+    assert st["auto_excluded"] >= 1
     assert not st.get("pending_merge_candidates")
     assert all(not c.get("required_human_review") for c in clusters_for(r.pre, "company"))
 
@@ -551,7 +554,8 @@ def test_b2_band_edges_are_the_reports_table():
     assert pend(0.6996) == []
     assert pend(0.9496) == [["a", "b"]], "banding must use the unrounded score"
     assert pend(0.95) == []
-    assert pend(0.99) == [] and pend(0.10) == []
+    assert pend(0.99) == []
+    assert pend(0.10) == []
 
 
 @pytest.mark.parametrize("path", PATHS)
@@ -563,8 +567,10 @@ def test_b2b_band_edges_end_to_end(path):
 
 
 def test_b3_defaults_stay_095_and_070():
-    assert tre._AUTO_MATCH == 0.95 and tre._AUTO_EXCLUDE == 0.70
-    assert tre._thresholds_for(None) == (0.95, 0.70) and tre._thresholds_for({}) == (0.95, 0.70)
+    assert tre._AUTO_MATCH == 0.95
+    assert tre._AUTO_EXCLUDE == 0.70
+    assert tre._thresholds_for(None) == (0.95, 0.70)
+    assert tre._thresholds_for({}) == (0.95, 0.70)
     assert tre._thresholds_for({"strictness": "loose"}) == (0.90, 0.70)
     assert tre._thresholds_for({"strictness": "strict"}) == (0.98, 0.70)
     assert tre._thresholds_for({"auto_match": 0.9, "strictness": "strict"}) == (0.9, 0.70)
@@ -603,8 +609,10 @@ def test_c2_counts_come_from_the_data_not_constants():
     a = run_node(["P", "M", "X"], "heuristic")
     b = run_node(["P", "Q", "B", "M", "R", "X", "E"], "heuristic")
     ca, cb = band_counts(payload(a.pre)), band_counts(payload(b.pre))
-    assert ca == expected_counts(a.ledger) and cb == expected_counts(b.ledger)
-    assert ca != cb and cb == (2, 3, 2)
+    assert ca == expected_counts(a.ledger)
+    assert cb == expected_counts(b.ledger)
+    assert ca != cb
+    assert cb == (2, 3, 2)
 
 
 @pytest.mark.parametrize("path", PATHS)
@@ -616,13 +624,15 @@ def test_c3_distribution_covers_every_scored_pair(path):
         f"(every candidate pair, not only the band)"
     )
     counts, axis, ctx = got
-    assert len(counts) >= 3 and all(c >= 0 for c in counts)
+    assert len(counts) >= 3
+    assert all(c >= 0 for c in counts)
     assert sum(1 for c in counts if c) >= 2, "all pairs in one bin: not a distribution"
     if path == "fitted":
         assert re.search(r"log|weight|m\s*/\s*u|bits", ctx, re.I), (
             "fitted path: distribution is not labelled log m/u"
         )
-        assert axis and min(axis) < 0 < max(axis), (
+        assert axis, f"log m/u axis must span negative and positive: {axis[:6]}"
+        assert min(axis) < 0 < max(axis), (
             f"log m/u axis must span negative and positive: {axis[:6]}"
         )
 
@@ -634,21 +644,22 @@ def test_c3b_distribution_changes_with_the_data():
         distribution(payload(a.pre), len(a.ledger)),
         distribution(payload(b.pre), len(b.ledger)),
     )
-    assert da and db and da[0] != db[0], "same histogram for different data: a constant"
+    assert da, "same histogram for different data: a constant"
+    assert db, "same histogram for different data: a constant"
+    assert da[0] != db[0], "same histogram for different data: a constant"
 
 
 @pytest.mark.parametrize("path", PATHS)
 def test_c4_the_two_thresholds_are_shown_and_not_hardcoded(path):
     r = run_node(["P", "M", "X"], path)
     nums = numbers_in(payload(r.pre))
-    assert 0.95 in nums and 0.7 in nums, (
-        "the gate must show the thresholds the counts were computed at"
-    )
+    assert 0.95 in nums, "the gate must show the thresholds the counts were computed at"
+    assert 0.7 in nums, "the gate must show the thresholds the counts were computed at"
     r2 = run_node(["P", "M", "X"], path, rules={"auto_match": 0.9, "auto_exclude": 0.6})
     n2 = numbers_in(payload(r2.pre))
-    assert 0.9 in n2 and 0.6 in n2 and 0.95 not in n2, (
-        "shown thresholds ignore the entity's own rules"
-    )
+    assert 0.9 in n2, "shown thresholds ignore the entity's own rules"
+    assert 0.6 in n2, "shown thresholds ignore the entity's own rules"
+    assert 0.95 not in n2, "shown thresholds ignore the entity's own rules"
 
 
 def test_c5_more_band_pairs_than_the_display_cap_are_counted_and_all_resolvable():
@@ -696,7 +707,8 @@ def test_d1_lowering_the_match_bar_merges_the_band_pair(path):
         assert fz(r.ids, "P") in groups(post), (
             "0.80 pair is not merged under a committed match bar of 0.75"
         )
-        assert fz(r.ids, "R") in groups(post) and fz(r.ids, "X") not in groups(post)
+        assert fz(r.ids, "R") in groups(post)
+        assert fz(r.ids, "X") not in groups(post)
         assert not pending_pairs(post)
 
     any_shape(r.pre, thresholds("company", 0.75, 0.70), check)

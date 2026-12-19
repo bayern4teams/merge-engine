@@ -305,7 +305,7 @@ ORG_FROZEN = {
 }
 
 
-@pytest.mark.parametrize("seed,extra", sorted(ORG_FROZEN))
+@pytest.mark.parametrize(("seed", "extra"), sorted(ORG_FROZEN))
 def test_c_org_flags_equal_the_flags_at_base(seed, extra):
     """Single name column per record (company_name / org_title): the person fix must not change
     which organisation clusters are flagged.  ``extra`` adds company_id / email / organization_type
@@ -463,4 +463,5 @@ def test_e_new_numeric_constants_are_listed_for_the_attacker(path, capsys):
 def test_e_repro_uses_best_name_field_still_importable():
     """The strict-xfail repro imports ``_best_name_field``/``_record_id``; keep them (the test
     file for the fix must not be broken by a rename)."""
-    assert callable(_best_name_field) and callable(_record_id)
+    assert callable(_best_name_field)
+    assert callable(_record_id)

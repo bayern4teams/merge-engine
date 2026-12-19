@@ -104,7 +104,8 @@ def test_exempt_zeros_leave_the_median_so_the_floor_gets_STRICTER() -> None:
     gate = pre_load_gate(state, contract_tables=["a", "b", "c", "d"])
     violating = gate["entities_violating"]["mapping_coverage"]
     assert {"c", "d"} <= set(violating)
-    assert "junction_x" not in violating and "junction_x" in gate["coverage_exempt"]
+    assert "junction_x" not in violating
+    assert "junction_x" in gate["coverage_exempt"]
 
 
 def test_no_contract_information_behaves_exactly_as_before() -> None:

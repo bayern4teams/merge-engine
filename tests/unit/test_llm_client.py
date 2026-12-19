@@ -401,7 +401,8 @@ class TestLLMClientPersistentCache:
 
     @pytest.mark.asyncio
     async def test_a_persistent_cache_hit_avoids_calling_the_model_at_all(
-        self, _isolated_persistent_cache
+        self,
+        _isolated_persistent_cache,  # noqa: PT019  # C5: reason=fixture yields the isolated cache, used in the body; PT019 misreads autouse+yield fixtures; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
     ) -> None:
         from src.llm.cost import SEMANTIC_CACHE, cache_key
 
@@ -432,7 +433,8 @@ class TestLLMClientPersistentCache:
 
     @pytest.mark.asyncio
     async def test_a_persistent_hit_populates_the_in_memory_layer_too(
-        self, _isolated_persistent_cache
+        self,
+        _isolated_persistent_cache,  # noqa: PT019  # C5: reason=fixture yields the isolated cache, used in the body; PT019 misreads autouse+yield fixtures; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
     ) -> None:
         """So the NEXT call in the same process hits L1 without another
         disk round trip."""
@@ -460,7 +462,8 @@ class TestLLMClientPersistentCache:
 
     @pytest.mark.asyncio
     async def test_a_real_call_writes_through_to_the_persistent_layer(
-        self, _isolated_persistent_cache
+        self,
+        _isolated_persistent_cache,  # noqa: PT019  # C5: reason=fixture yields the isolated cache, used in the body; PT019 misreads autouse+yield fixtures; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
     ) -> None:
         from src.llm.cost import SEMANTIC_CACHE, cache_key
 
@@ -492,7 +495,8 @@ class TestLLMClientPersistentCache:
 
     @pytest.mark.asyncio
     async def test_a_malformed_response_is_not_written_to_the_persistent_layer(
-        self, _isolated_persistent_cache
+        self,
+        _isolated_persistent_cache,  # noqa: PT019  # C5: reason=fixture yields the isolated cache, used in the body; PT019 misreads autouse+yield fixtures; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
     ) -> None:
         """Same guarantee as the in-memory layer's validate_before_cache
         check: a response that fails to parse must never be replayed
@@ -526,7 +530,8 @@ class TestLLMClientPersistentCache:
 
     @pytest.mark.asyncio
     async def test_persistent_cache_enabled_false_skips_both_read_and_write(
-        self, _isolated_persistent_cache
+        self,
+        _isolated_persistent_cache,  # noqa: PT019  # C5: reason=fixture yields the isolated cache, used in the body; PT019 misreads autouse+yield fixtures; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
     ) -> None:
         from src.llm.cost import SEMANTIC_CACHE, cache_key
 

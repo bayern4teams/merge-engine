@@ -130,7 +130,8 @@ def test_guard_common_extra_token_costs_little():
     docs += [{"n": f"co{i} widgets"} for i in range(10)]
     d, n = build_token_document_frequencies(docs)
     df, nn = d["n"], n["n"]
-    assert df["ltd"] == 100 and nn == 110
+    assert df["ltd"] == 100
+    assert nn == 110
     common = _f({"acme", "widgets"}, {"acme", "widgets", "ltd"}, df, nn)
     assert common >= 0.97, common  # old code: 0.995
     # and it costs strictly less than a rare extra of the same kind

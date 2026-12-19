@@ -95,7 +95,8 @@ async def test_all_undecided_fields_go_in_several_batches_not_one_prompt() -> No
             primary_table="company",
             llm_config=dict(_LLM_CONFIG),
         )
-    assert decisions is not None and len(decisions) == 20
+    assert decisions is not None
+    assert len(decisions) == 20
     assert len(client.prompts) > 1, "the one-prompt-for-everything call is the defect"
     assert len(client.prompts) == 5  # isqrt(20) = 4 fields per call
 
@@ -114,7 +115,8 @@ async def test_tiny_lists_stay_a_single_call() -> None:
             primary_table="company",
             llm_config=dict(_LLM_CONFIG),
         )
-    assert decisions is not None and len(decisions) == 2
+    assert decisions is not None
+    assert len(decisions) == 2
     assert len(client.prompts) == 1, "batching must not double the calls on small runs"
 
 
@@ -132,7 +134,8 @@ async def test_batch_size_comes_from_llm_config_when_set() -> None:
             primary_table="company",
             llm_config={**_LLM_CONFIG, "field_mapping_batch_size": 7},
         )
-    assert decisions is not None and len(decisions) == 20
+    assert decisions is not None
+    assert len(decisions) == 20
     assert len(client.prompts) == 3  # ceil(20/7)
 
 

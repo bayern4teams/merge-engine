@@ -26,7 +26,8 @@ def test_x1_reversed_record_id_order_still_matches(band_run):
     r, post = _api_resume(
         band_run.pre, {"decision": "approve", "pair_decisions": [_pd(ids, "merge")]}
     )
-    assert r.status_code == 200 and fz(band_run.ids, "P") in groups(post)
+    assert r.status_code == 200
+    assert fz(band_run.ids, "P") in groups(post)
 
 
 def test_x2_non_string_ids_are_stringified(band_run):
@@ -35,8 +36,10 @@ def test_x2_non_string_ids_are_stringified(band_run):
         band_run.pre,
         {"decision": "approve", "pair_decisions": [_pd([123, 456], "merge")]},
     )
-    assert r.status_code == 200 and post is not None
-    assert fz(band_run.ids, "P") not in groups(post) and fz(band_run.ids, "Q") not in groups(post)
+    assert r.status_code == 200
+    assert post is not None
+    assert fz(band_run.ids, "P") not in groups(post)
+    assert fz(band_run.ids, "Q") not in groups(post)
 
 
 def test_x3_keep_separate_beats_a_committed_threshold_below_its_score(band_run):
@@ -50,7 +53,8 @@ def test_x3_keep_separate_beats_a_committed_threshold_below_its_score(band_run):
             "band_thresholds": {"company": {"auto_match": bar, "auto_exclude": bar / 2}},
         },
     )
-    assert r.status_code == 200 and post is not None
+    assert r.status_code == 200
+    assert post is not None
     assert fz(band_run.ids, "P") not in groups(post), (
         "operator said keep_separate; threshold merged it anyway"
     )
@@ -96,7 +100,8 @@ def test_x6_band_thresholds_alone_resumes_and_applies(band_run):
             "band_thresholds": {"company": {"auto_match": bar, "auto_exclude": bar / 2}},
         },
     )
-    assert r.status_code == 200 and fz(band_run.ids, "P") in groups(post)
+    assert r.status_code == 200
+    assert fz(band_run.ids, "P") in groups(post)
 
 
 def test_x7_band_thresholds_for_absent_entity_is_inert(band_run):
@@ -191,4 +196,5 @@ def test_x13_duplicate_conflicting_answers_never_merge_silently(band_run):
 @pytest.mark.parametrize("bad", ["x", 3, {"a": 1}, [1], ["a"], [[1, 2]]])
 def test_x14_pair_decisions_wrong_shapes_422(bad):
     r, sent, mgr = _post_mock({"decision": "approve", "pair_decisions": bad})
-    assert r.status_code == 422 and not mgr.resume_workflow.called
+    assert r.status_code == 422
+    assert not mgr.resume_workflow.called

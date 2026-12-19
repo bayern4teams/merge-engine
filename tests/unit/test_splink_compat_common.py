@@ -101,7 +101,8 @@ class TestRecordsToDataFrame:
         assert "_origin_id" not in df.columns
         assert "_origin_table" not in df.columns
         assert "_origin_id_row" not in df.columns
-        assert "name" in df.columns and "age" in df.columns
+        assert "name" in df.columns
+        assert "age" in df.columns
         # mixed types are stringified; a missing int becomes the float column's
         # NaN, which stringifies to "nan" (Splink comparators treat it as an
         # empty/null value at the level definitions).
@@ -150,7 +151,8 @@ class TestLabelsAndUid:
     def test_labels_default_column_is_the_workbench_uid(self) -> None:
         df = splink_common.labels_dataframe([("a", "b", 1.0)])
         col = splink_common.DEFAULT_UNIQUE_ID_COLUMN
-        assert f"{col}_l" in df.columns and f"{col}_r" in df.columns
+        assert f"{col}_l" in df.columns
+        assert f"{col}_r" in df.columns
 
     def test_unique_id_column_of_reads_the_linker_setting(self) -> None:
         linker = SimpleNamespace(

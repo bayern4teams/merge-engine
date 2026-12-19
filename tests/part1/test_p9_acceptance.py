@@ -111,7 +111,8 @@ def test_run2_identical_questions_asks_zero_and_reports_count(mod, tmp_path):
     p = tmp_path / "decisions.json"
     m1 = mod.DecisionMemory(p)
     asked1, d1 = run_gate(m1, QUESTIONS)
-    assert len(asked1) == len(QUESTIONS) and m1.applied_count == 0
+    assert len(asked1) == len(QUESTIONS)
+    assert m1.applied_count == 0
     m2 = mod.DecisionMemory(p)  # a new run == a new instance on the same file
     asked2, d2 = run_gate(m2, QUESTIONS, answer=lambda q: pytest.fail("asked in run 2"))
     assert asked2 == []
@@ -125,7 +126,8 @@ def test_run2_with_one_new_question_asks_exactly_that_one(mod, tmp_path):
     new = mapping_q("never_seen")
     m2 = mod.DecisionMemory(p)
     asked, _ = run_gate(m2, QUESTIONS + [new])
-    assert asked == [new] and m2.applied_count == len(QUESTIONS)
+    assert asked == [new]
+    assert m2.applied_count == len(QUESTIONS)
 
 
 def test_decisions_accumulate_across_runs(mod, tmp_path):
@@ -135,7 +137,8 @@ def test_decisions_accumulate_across_runs(mod, tmp_path):
     run_gate(mod.DecisionMemory(p), QUESTIONS[2:])
     m3 = mod.DecisionMemory(p)
     asked, _ = run_gate(m3, QUESTIONS)
-    assert asked == [] and m3.applied_count == len(QUESTIONS)
+    assert asked == []
+    assert m3.applied_count == len(QUESTIONS)
 
 
 @pytest.mark.parametrize("decision", [False, 0, "", [], {}, {"approved": False}, "reject", "é☃"])
@@ -144,7 +147,8 @@ def test_falsy_and_unicode_decisions_roundtrip_and_are_not_a_miss(mod, tmp_path,
     mod.DecisionMemory(p).record(pair_q(), decision)
     m = mod.DecisionMemory(p)
     got = m.lookup(pair_q())
-    assert got == decision and type(got) is type(decision)
+    assert got == decision
+    assert type(got) is type(decision)
     assert m.applied_count == 1
 
 
@@ -158,7 +162,8 @@ def test_revised_decision_wins(mod, tmp_path):
 
 def test_miss_does_not_count_as_applied(mod, tmp_path):
     m = mod.DecisionMemory(tmp_path / "d.json")
-    assert m.lookup(pair_q()) is None and m.applied_count == 0
+    assert m.lookup(pair_q()) is None
+    assert m.applied_count == 0
 
 
 # ── 2. the key: stable across processes, order-free, sensitive to every change ──────────────
@@ -191,7 +196,8 @@ def _child_key(mod_name, qjson, seed, cwd=None):
 
 def test_key_is_a_hex_digest(mod):
     k = mod.question_key(pair_q())
-    assert isinstance(k, str) and re.fullmatch(r"[0-9a-f]{16,}", k), k  # >=64 bits: judgement
+    assert isinstance(k, str), k
+    assert re.fullmatch(r"[0-9a-f]{16,}", k), k  # >=64 bits: judgement  # >=64 bits: judgement
 
 
 def test_key_stable_across_processes_and_hashseeds(mod, tmp_path):
@@ -248,7 +254,8 @@ def test_changing_any_single_field_changes_the_key_and_misses(mod, q, tmp_path):
         assert mod.question_key(changed) != base, f"field {path} ignored by the key"
         assert m.lookup(changed) is None, f"changed {path} matched an old decision"
         n += 1
-    assert n >= 3 and m.applied_count == 0
+    assert n >= 3
+    assert m.applied_count == 0
     # adding / removing a field is also a changed question
     assert mod.question_key({**q, "extra": 1}) != base
     assert mod.question_key({k: v for k, v in list(q.items())[1:]}) != base
@@ -306,7 +313,8 @@ def test_location_is_configurable_and_nothing_written_elsewhere(mod, tmp_path, m
     monkeypatch.chdir(cwd)
     p = tmp_path / "somewhere" / "else" / "memory.json"  # parent dirs do not exist: judgement
     mod.DecisionMemory(p).record(pair_q(), "yes")
-    assert p.is_file() and p.stat().st_size > 0
+    assert p.is_file()
+    assert p.stat().st_size > 0
     assert list(cwd.iterdir()) == []  # not written next to the cwd
     q2 = tmp_path / "other.json"
     assert mod.DecisionMemory(q2).lookup(pair_q()) is None  # a different file is a different memory
@@ -333,17 +341,20 @@ def test_write_goes_via_tmp_file_in_same_dir_then_os_replace(mod, tmp_path, monk
         src, dst = Path(src), Path(dst)
         calls.append((src, dst))
         assert dst.read_bytes() == old, "final file touched before the replace"
-        assert src.exists() and src != dst
+        assert src.exists()
+        assert src != dst
         assert src.parent.resolve() == dst.parent.resolve(), "tmp must be on the same filesystem"
         json.loads(src.read_text(encoding="utf-8"))  # tmp already holds the COMPLETE new content
         return real(src, dst, *a, **k)
 
     monkeypatch.setattr(os, "replace", spy)
     mod.DecisionMemory(p).record(mapping_q(), "new")
-    assert len(calls) == 1 and calls[0][1].resolve() == p.resolve()
+    assert len(calls) == 1
+    assert calls[0][1].resolve() == p.resolve()
     assert [f.name for f in tmp_path.iterdir()] == [p.name], "stray tmp file left behind"
     m = mod.DecisionMemory(p)
-    assert m.lookup(pair_q()) == "old" and m.lookup(mapping_q()) == "new"
+    assert m.lookup(pair_q()) == "old"
+    assert m.lookup(mapping_q()) == "new"
 
 
 def test_crash_at_replace_leaves_old_file_intact(mod, tmp_path, monkeypatch):
@@ -362,7 +373,8 @@ def test_crash_at_replace_leaves_old_file_intact(mod, tmp_path, monkeypatch):
     monkeypatch.undo()
     assert p.read_bytes() == old
     m = mod.DecisionMemory(p)
-    assert m.lookup(pair_q()) == "old" and m.lookup(mapping_q()) is None
+    assert m.lookup(pair_q()) == "old"
+    assert m.lookup(mapping_q()) is None
 
 
 def test_crash_while_writing_tmp_leaves_old_file_intact(mod, tmp_path, monkeypatch):
@@ -426,7 +438,8 @@ def test_bad_file_means_ask_again_never_raise(mod, tmp_path, name):
     assert len(asked) == len(QUESTIONS)
     m2 = mod.DecisionMemory(p)
     asked2, _ = run_gate(m2, QUESTIONS, answer=lambda q: pytest.fail("asked after self-heal"))
-    assert asked2 == [] and m2.applied_count == len(QUESTIONS)
+    assert asked2 == []
+    assert m2.applied_count == len(QUESTIONS)
 
 
 def test_path_is_a_directory_degrades_not_crashes(mod, tmp_path):
@@ -510,7 +523,10 @@ def test_module_has_no_module_level_mutable_state(mod):
     for n in ast.parse(src).body:
         if isinstance(n, (ast.Assign, ast.AnnAssign)):
             v = n.value
-            assert not isinstance(v, (ast.Dict, ast.List, ast.Set)) and not (
+            assert not isinstance(v, (ast.Dict, ast.List, ast.Set)), (
+                f"module-level mutable at line {n.lineno}"
+            )
+            assert not (
                 isinstance(v, ast.Call)
                 and getattr(v.func, "id", "") in {"dict", "list", "set", "defaultdict"}
             ), f"module-level mutable at line {n.lineno}"

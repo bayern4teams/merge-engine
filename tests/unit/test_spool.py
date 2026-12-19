@@ -32,7 +32,7 @@ from src.orchestrator.utils.retry import DataQualityError
 @pytest.fixture(autouse=True)
 def _isolated_spool_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(spool_mod, "SPOOL_DIR", tmp_path / "spool")
-    yield
+    return
 
 
 def _row(i: int, origin: str = "pg", table: str = "staff") -> dict[str, Any]:

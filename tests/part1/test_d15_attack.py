@@ -48,8 +48,10 @@ def test_odd_possible_never_crashes_and_never_shows_n_of_smaller_m(possible):
     sh = d["pending_merge_shown"]
     e = sh["per_entity"]["company"]
     assert e["listed"] == 12
-    assert isinstance(e["total"], int) and e["total"] >= e["listed"]
-    assert sh["listed"] == 12 and sh["total"] >= 12
+    assert isinstance(e["total"], int)
+    assert e["total"] >= e["listed"]
+    assert sh["listed"] == 12
+    assert sh["total"] >= 12
     json.dumps(d)
 
 
@@ -122,13 +124,16 @@ def test_note_and_shown_agree_for_any_sizes():
         d = payload({"company": stats(listed, band)})
         sh = d["pending_merge_shown"]
         if listed == 0:
-            assert d["pending_merge_note"] == "" and sh["total"] == 0
+            assert d["pending_merge_note"] == ""
+            assert sh["total"] == 0
             continue
         m = re.match(r"(\d+) of (\d+) pair", d["pending_merge_note"])
         if band > listed:
-            assert m and (int(m[1]), int(m[2])) == (sh["listed"], sh["total"]) == (listed, band)
+            assert m
+            assert (int(m[1]), int(m[2])) == (sh["listed"], sh["total"]) == (listed, band)
         else:
-            assert not m and sh["total"] == sh["listed"] == listed
+            assert not m
+            assert sh["total"] == sh["listed"] == listed
 
 
 # ── the empty-list case: band pairs exist, the list is empty ────────────────────────────────
@@ -245,7 +250,8 @@ def test_splink_path_returns_a_dict_whose_possible_is_a_plain_int():
 
     f = tre._band_fields([("a", "b", 0.8), ("c", "d", float("nan"))], 0.95, 0.70, True)
     v = f["band_summary"]["predicted_counts"]["possible"]
-    assert type(v) is int and v == 1
+    assert type(v) is int
+    assert v == 1
 
 
 # ── serialisation and resume path ───────────────────────────────────────────────────────────

@@ -162,7 +162,9 @@ def test_control_lone_edge_variants_stay_together(names):
     assert named(names, [(0, 1)]) == [[0, 1]]
 
 
-@pytest.mark.parametrize("a,b", [(None, "Acme"), ("", "Acme"), (None, None), ("  ", "Acme Ltd")])
+@pytest.mark.parametrize(
+    ("a", "b"), [(None, "Acme"), ("", "Acme"), (None, None), ("  ", "Acme Ltd")]
+)
 def test_control_missing_names_are_not_evidence(a, b):
     assert named([a, b], [(0, 1)]) == [[0, 1]]
 
@@ -192,7 +194,7 @@ def test_chain_of_person_initial_variants_stays_whole():
 
 
 @pytest.mark.parametrize(
-    "a,b", [("Société Générale", "Societe Generale SA"), ("Nestle SA", "Nestlé")]
+    ("a", "b"), [("Société Générale", "Societe Generale SA"), ("Nestle SA", "Nestlé")]
 )
 def test_lone_edge_accent_variants_are_not_split(a, b):
     assert named([a, b], [(0, 1)]) == [[0, 1]]
@@ -273,7 +275,8 @@ def test_one_to_one_parts_equals_brute_force_optimum_unequal_sizes():
         for p in parts:
             ls = [m for m in p if m in left]
             rs = [m for m in p if m in right]
-            assert len(ls) <= 1 and len(rs) <= 1, "one record per source per cluster"
+            assert len(ls) <= 1, "one record per source per cluster"
+            assert len(rs) <= 1, "one record per source per cluster"
             if ls and rs:
                 got += edges[(ls[0], rs[0]) if ls[0] < rs[0] else (rs[0], ls[0])]
         assert got == pytest.approx(_brute_best(left, right, edges)), (nl, nr)
@@ -572,7 +575,7 @@ def test_control_r2_single_bridge_between_two_cliques_still_cut():
 
 
 @pytest.mark.parametrize(
-    "a,b",
+    ("a", "b"),
     [
         ("Сбербанк", "ПАО Сбербанк России"),
         ("Яндекс", "ООО Яндекс Технологии"),  # noqa: RUF001
@@ -647,7 +650,8 @@ def test_control_r3_legit_variants_of_real_names_are_rarely_split():
         for a, b in itertools.combinations(sorted(vs), 2):
             total += 1
             splits += len(named([a, b], [(0, 1)])) == 2
-    assert total > 30 and splits <= 1, (splits, total)
+    assert total > 30, (splits, total)
+    assert splits <= 1, (splits, total)
 
 
 def test_control_gate_noop_with_band_records_only_equals_build():

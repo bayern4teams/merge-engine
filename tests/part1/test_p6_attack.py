@@ -161,7 +161,10 @@ def test_building_without_phone_column_yields_related_edges_only():
         for i in range(60)
     ]
     merged, pend, rel = run("company", recs)
-    assert merged == [] and pend == [] and len(rel) == 30 and len(set(rel)) == 30
+    assert merged == []
+    assert pend == []
+    assert len(rel) == 30
+    assert len(set(rel)) == 30
     assert all(len(e) == 2 for e in rel)  # no self-pairs
 
 
@@ -200,7 +203,8 @@ def test_single_origin_pairs_and_exact_triplicates_merge_control():
         for i in range(3)
     ]
     res = run("company", recs)
-    assert cls(res, recs[0], recs[1]) == "merged" and cls(res, recs[0], recs[2]) == "merged"
+    assert cls(res, recs[0], recs[1]) == "merged"
+    assert cls(res, recs[0], recs[2]) == "merged"
 
 
 def test_shared_mailbox_of_three_unrelated_companies_is_not_evidence():
@@ -219,7 +223,10 @@ def test_related_edges_never_in_cluster_or_pending_and_no_self_or_duplicates():
         R("a", "2", name="Qux Bar", address="9 Other", phone="7"),
     ]
     merged, pend, rel = run("company", recs)
-    assert len(rel) == 1 and len(set(rel)) == 1 and not pend and not merged
+    assert len(rel) == 1
+    assert len(set(rel)) == 1
+    assert not pend
+    assert not merged
 
 
 def test_outcomes_are_order_independent():
@@ -260,7 +267,7 @@ def test_outcomes_are_order_independent():
 
 
 @pytest.mark.parametrize(
-    "a,b", [("John Smith", "Smith, John"), ("John Smith", "SMITH JOHN"), ("Li Wei", "Wei Li")]
+    ("a", "b"), [("John Smith", "Smith, John"), ("John Smith", "SMITH JOHN"), ("Li Wei", "Wei Li")]
 )
 def test_swapped_person_names_with_same_email_merge(a, b):
     fill = [

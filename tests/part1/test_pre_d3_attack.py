@@ -192,7 +192,8 @@ def test_fallback_chain_index_and_flag_survive_rebuild(chat: type[_Chat]) -> Non
     assert c._advance_model() is True  # quota fallback happens mid-run
     c._json_mode_unsupported = True
     asyncio.run(c.call("s", "q", json_mode=True))  # new loop => rebuild
-    assert c.model_name == "m2" and c._model_chain_idx == 1
+    assert c.model_name == "m2"
+    assert c._model_chain_idx == 1
     assert chat.built[-1].kw["model"] == "m2"  # the rebuild uses the advanced model, not m1
     assert c._json_mode_unsupported is True
 
@@ -205,7 +206,8 @@ def test_sync_build_then_loop_rebuild_and_in_flight_model_is_stable(chat: type[_
 
     async def go() -> None:
         m1 = c._get_model()
-        assert m1 is not m0 and "http_async_client" in m1.kw
+        assert m1 is not m0
+        assert "http_async_client" in m1.kw
         assert c._get_model() is m1
 
     asyncio.run(go())

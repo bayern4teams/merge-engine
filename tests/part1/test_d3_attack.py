@@ -42,7 +42,8 @@ def test_t3_two_symmetric_overmerged_entities_are_both_refused():
 
 def test_t4_two_entity_run_the_small_one_is_not_refused_for_being_small_when_below_the_cap():
     g = gate(build({"A": [2] * 500, "B": [6] + [1] * 14}))  # B share .263, A pairs
-    assert viol(g) == [] and not g["would_fail"]
+    assert viol(g) == []
+    assert not g["would_fail"]
 
 
 def test_t5_two_tiny_merged_entity_beside_a_big_one_is_refused_documented_change():
@@ -139,7 +140,8 @@ def test_t13_operator_edit_is_used_as_given_even_when_slack_would_differ():
     st = build({"e": [21] + [1] * 9})  # share .69 single entity
     assert viol(gate(st)) == ["e"]
     g = gate(st, {SHARE: 0.9})
-    assert viol(g) == [] and g["invariants"][SHARE]["confirmed"] == 0.9
+    assert viol(g) == []
+    assert g["invariants"][SHARE]["confirmed"] == 0.9
     # tightening a small lookup that relied on slack: the operator's number wins, no slack
     st2 = build({"A": BIG, "B": [6] + [1] * 14})
     assert viol(gate(st2)) == []
@@ -164,7 +166,7 @@ def test_t15_garbage_edit_fails_closed_and_nan_does_not_disable():
 
 # ── NULL identity (single entity of 1-3 records) ─────────────────────────────────────────────────
 @pytest.mark.parametrize(
-    "sizes,k,refused",
+    ("sizes", "k", "refused"),
     [([1], 1, True), ([1, 1], 1, False), ([1, 1, 1], 1, False), ([1, 1, 1], 2, True)],
 )
 def test_t16_single_entity_null_identity_small_runs(sizes, k, refused):

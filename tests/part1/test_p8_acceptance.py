@@ -255,7 +255,9 @@ def test_a2_single_pair_and_empty_input(installed):
     assert judge([]) == []
     assert stub.calls == []
     res = judge(make_pairs(1))
-    assert len(res) == 1 and len(stub.calls) == 1 and stub.calls[0] == (0,)
+    assert len(res) == 1
+    assert len(stub.calls) == 1
+    assert stub.calls[0] == (0,)
 
 
 def test_a3_chunk_size_constant_is_gone_or_one():
@@ -286,7 +288,8 @@ def test_b2_judged_pairs_get_llm_evidence(installed):
     sink: dict = {}
     installed(Stub(spec={0: 0.99, 1: 0.01}))
     judge(make_pairs(2), sink=sink)
-    assert len(sink) == 2 and all(e.get("method") == "llm" for e in sink.values())
+    assert len(sink) == 2
+    assert all(e.get("method") == "llm" for e in sink.values())
 
 
 # ── c. one malformed response damages exactly one pair ───────────────────────────────────────
@@ -365,7 +368,8 @@ def test_c3_two_failures_damage_exactly_two_and_all_fail_damages_only_heuristic(
     assert all(got[i] >= AUTO_MATCH for i in got if i not in (2, 7))
     installed(Stub(spec={i: ("raise", RuntimeError("down")) for i in range(n)}))
     got = by_idx(judge(make_pairs(n)))
-    assert len(got) == n and all(s == pytest.approx(HEUR) for s in got.values()), (
+    assert len(got) == n, "endpoint down: pipeline never blocks"
+    assert all(s == pytest.approx(HEUR) for s in got.values()), (
         "endpoint down: pipeline never blocks"
     )
 
@@ -381,9 +385,8 @@ def test_d1_concurrency_is_bounded_and_greater_than_one(installed):
         "calls must overlap (serial dispatch loses the one thing the report kept)"
     )
     if isinstance(bound, int):
-        assert bound >= 2 and stub.max_in_flight <= bound, (
-            f"in flight {stub.max_in_flight} > bound {bound}"
-        )
+        assert bound >= 2, f"in flight {stub.max_in_flight} > bound {bound}"
+        assert stub.max_in_flight <= bound, f"in flight {stub.max_in_flight} > bound {bound}"
     else:
         assert stub.max_in_flight < n, "unbounded gather"
 
@@ -399,7 +402,8 @@ def test_d2_results_stay_aligned_when_calls_finish_out_of_order(installed):
     got = by_idx(res)
     scores = [got[i] for i in range(n)]
     assert scores == sorted(scores), f"a score landed on the wrong pair: {scores}"
-    assert scores[0] < AUTO_EXCLUDE and scores[-1] >= AUTO_MATCH
+    assert scores[0] < AUTO_EXCLUDE
+    assert scores[-1] >= AUTO_MATCH
     for a, b, _s in res:  # both ids of a result belong to one pair
         assert idx_of(a) == idx_of(b)
 
@@ -411,18 +415,21 @@ def test_e1_prompt_carries_both_records_public_fields_only(installed):
     assert stub.prompts
     for p in stub.prompts:
         for i in {int(m.group(2)) for m in TOKEN.finditer(p)}:
-            assert f"ZQ{i:04d}A" in p and f"ZQ{i:04d}B" in p, "both records of the pair"
+            assert f"ZQ{i:04d}A" in p, "both records of the pair"
+            assert f"ZQ{i:04d}B" in p, "both records of the pair"
         assert "Lyon" in p
-        assert "PRIVATEVALUE" not in p and "_origin" not in p, (
-            "internal fields must not reach the model"
-        )
-        assert "{pairs_block}" not in p and "{pair_count}" not in p and "{entity_type}" not in p
+        assert "PRIVATEVALUE" not in p, "internal fields must not reach the model"
+        assert "_origin" not in p, "internal fields must not reach the model"
+        assert "{pairs_block}" not in p
+        assert "{pair_count}" not in p
+        assert "{entity_type}" not in p
 
 
 def test_e2_retry_hint_reaches_every_call(installed):
     stub = installed(Stub())
     judge(make_pairs(4), llm_config={"provider": "openai", "retry_hint": "HINT-MARKER-7"})
-    assert stub.prompts and all("HINT-MARKER-7" in p for p in stub.prompts)
+    assert stub.prompts
+    assert all("HINT-MARKER-7" in p for p in stub.prompts)
 
 
 # ── f. targeting: the uncertain band, end to end ─────────────────────────────────────────────
@@ -441,7 +448,8 @@ def test_f1_exactly_the_band_pairs_are_sent_decided_pairs_never(installed, monke
     )
     assert len(sent_set(stub)) < 30 + 40
     bs = res["band_summary"]["predicted_counts"]
-    assert bs["match"] >= 20 and bs["exclude"] >= 20, "decided pairs keep their side"
+    assert bs["match"] >= 20, "decided pairs keep their side"
+    assert bs["exclude"] >= 20, "decided pairs keep their side"
     assert sum(bs.values()) == 30 + 40, "no pair lost"
 
 
@@ -471,14 +479,16 @@ def test_f2_budget_binding_selection_is_not_nearest_to_auto_match(installed, mon
     assert pc["possible"] == n - k, (
         f"unsent band pairs must stay in the review band: {pc['possible']} != {n - k}"
     )
-    assert pc["match"] == 20 + k and pc["exclude"] == 20
+    assert pc["match"] == 20 + k
+    assert pc["exclude"] == 20
 
 
 def test_f8_one_pair_per_call_also_end_to_end(installed, monkeypatch):
     """Old code: ceil(band/40) calls of up to 40 pairs -> FAILS."""
     stub = installed(Stub())
     run_impl(_band(30), stub, monkeypatch)
-    assert stub.calls and all(len(c) == 1 for c in stub.calls), [len(c) for c in stub.calls]
+    assert stub.calls, [len(c) for c in stub.calls]
+    assert all(len(c) == 1 for c in stub.calls), [len(c) for c in stub.calls]
 
 
 def test_f3_number_sent_not_above_the_old_selection_unless_it_covers_the_band(
@@ -638,10 +648,8 @@ def test_g3_no_new_module_level_numeric_constant():
     assert not added, (
         f"new module constant(s): {added} (budget, margin, chunk, floor must be derived or sanctioned)"
     )
-    assert (
-        base["_AUTO_MATCH"] == cur["_AUTO_MATCH"] == 0.95
-        and base["_AUTO_EXCLUDE"] == cur["_AUTO_EXCLUDE"] == 0.7
-    )
+    assert base["_AUTO_MATCH"] == cur["_AUTO_MATCH"] == 0.95
+    assert base["_AUTO_EXCLUDE"] == cur["_AUTO_EXCLUDE"] == 0.7
 
 
 def test_g4_prompt_substitution_is_not_str_format():

@@ -221,14 +221,16 @@ def test_world_shape(shop):
     w = shop["world"]
     assert shop["core"]["model_fitted"]
     assert 300 <= shop["n"] <= 600
-    assert len(w.variants["within"]) >= 40 and len(w.variants["cross"]) >= 40
+    assert len(w.variants["within"]) >= 40
+    assert len(w.variants["cross"]) >= 40
     assert all(len(v) >= 25 for v in w.dups.values())
     assert {r["_origin_id"] for r in w.recs} == {"abt", "buy"}
 
 
 def test_bars_are_unchanged(shop):
     """A fix may not buy precision by raising the auto bar or the exclude bar (sanctioned P15)."""
-    assert shop["am"] == 0.95 and shop["ax"] == 0.70
+    assert shop["am"] == 0.95
+    assert shop["ax"] == 0.70
 
 
 @pytest.mark.parametrize("kind", ["within", "cross"])
@@ -404,7 +406,7 @@ FROZEN = {
 
 
 @pytest.mark.parametrize(
-    "name,build",
+    ("name", "build"),
     [
         ("persons", lambda: (_persons(20261013), [(f"p{i}", f"q{i}") for i in range(12)])),
         (

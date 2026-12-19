@@ -184,9 +184,8 @@ def test_control_reason_any_type_never_breaks_the_pair(installed, reason):
     res = _judge(
         acc.make_pairs(2), Raw(lambda p: {"probability": 0.99, "reason": reason}), installed, sink
     )
-    assert len(res) == 2 and all(
-        e["method"] == "llm" and isinstance(e["reason"], str) for e in sink.values()
-    )
+    assert len(res) == 2
+    assert all(e["method"] == "llm" and isinstance(e["reason"], str) for e in sink.values())
     assert all(s == pytest.approx(0.99) for *_x, s in res)
 
 
@@ -227,7 +226,8 @@ def test_control_evidence_probability_in_unit_interval_and_matches_score(install
     )
     scores = {(a, b): s for a, b, s in res}
     for (a, b), ev in sink.items():
-        assert 0 <= ev["llm_probability"] <= 1 and 0 <= ev["confidence"] <= 1
+        assert 0 <= ev["llm_probability"] <= 1
+        assert 0 <= ev["confidence"] <= 1
         # the evidence records the score the pair was given (p when decisive, else heuristic)
         assert any(abs(s - ev["confidence"]) < 1e-12 for s in scores.values())
 
@@ -250,7 +250,8 @@ def test_control_no_batch_vocabulary_in_prompt_files_or_sent_prompts(installed):
     _judge(acc.make_pairs(3), stub, installed)
     for p in stub.prompts:
         assert not re.search(r"Pair \d|\{pair_count\}|\{pairs_block\}|\{entity_type\}", p)
-        assert p.count("Record A:") == 1 and p.count("Record B:") == 1
+        assert p.count("Record A:") == 1
+        assert p.count("Record B:") == 1
 
 
 def test_control_prompt_harness_offline_passes():
@@ -261,7 +262,8 @@ def test_control_prompt_harness_offline_passes():
         text=True,
         timeout=120,
     )
-    assert r.returncode == 0 and "entity_resolution" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "entity_resolution" in r.stdout, r.stdout + r.stderr
 
 
 def test_control_no_consumer_of_removed_llm_match_field():
@@ -294,7 +296,8 @@ def test_control_golden_split_preserves_every_pair_and_verdict():
     flat_n = [
         (json.dumps(c["input"]["pairs"][0], sort_keys=True), c["expected"]["matches"][0]) for c in n
     ]
-    assert all(len(c["input"]["pairs"]) == 1 for c in n) and flat_o == flat_n
+    assert all(len(c["input"]["pairs"]) == 1 for c in n)
+    assert flat_o == flat_n
 
 
 # ── 4. throughput ─────────────────────────────────────────────────────────────────────────────
@@ -304,7 +307,8 @@ def test_control_1000_pairs_concurrency_four_throughput(installed):
     t0 = time.perf_counter()
     res = acc.judge(pairs)
     dt = time.perf_counter() - t0
-    assert len(res) == 1000 and len(stub.prompts) == 1000
+    assert len(res) == 1000
+    assert len(stub.prompts) == 1000
     assert stub.max_in_flight == tre._LLM_CONCURRENCY == 4
     assert dt < 4.5, f"{dt:.2f}s for 1000 pairs at 10ms/4-wide (ideal 2.5s)"
 
@@ -344,10 +348,12 @@ def test_control_high_probability_merges_like_parent_and_low_stays_apart(monkeyp
     """Parent (match=true, conf=0.99 -> merge; match=false -> apart) gave the same outcomes on the P6 fixture."""
     _patch_p(monkeypatch, 0.99)
     res, _ = _band_run(0.99)
-    assert res["pending_merge_candidates"] == [] and res["llm_scored"] == 1
+    assert res["pending_merge_candidates"] == []
+    assert res["llm_scored"] == 1
     _patch_p(monkeypatch, 0.01)
     res, _ = _band_run(0.01)
-    assert res["pending_merge_candidates"] == [] and res["llm_scored"] == 1
+    assert res["pending_merge_candidates"] == []
+    assert res["llm_scored"] == 1
 
 
 def test_control_probability_in_band_goes_to_review_on_p6_fixture(monkeypatch):

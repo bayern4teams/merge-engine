@@ -234,7 +234,7 @@ def _spool_isolation(tmp_path, monkeypatch):
     import src.orchestrator.spool as spool_mod
 
     monkeypatch.setattr(spool_mod, "SPOOL_DIR", tmp_path / "spool")
-    yield
+    return
 
 
 def _family_state(run_id: str, self_links: list[dict[str, str]] | None) -> dict[str, Any]:

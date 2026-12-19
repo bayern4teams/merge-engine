@@ -522,7 +522,8 @@ def test_5b_magnitude_tracks_the_inputs_not_a_constant() -> None:
             if DISAGREE_KEY.search(p)
         }
 
-    assert mags(100, 250) and mags(100, 250) != mags(100, 101)
+    assert mags(100, 250)
+    assert mags(100, 250) != mags(100, 101)
 
 
 def test_5c_no_threshold_tiny_disagreement_is_still_recorded() -> None:

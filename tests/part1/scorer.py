@@ -50,7 +50,8 @@ _TRUTH = [["a1", "a2"], ["b1", "b2"], ["c1"], ["d1"]]  # a: cross-source, b: wit
 def test_identity() -> None:
     r = score_clusters(_TRUTH, _TRUTH, _SRC)
     assert (r["all"]["tp"], r["all"]["fp"], r["all"]["fn"]) == (2, 0, 0)
-    assert r["all"]["fp_pairs"] == [] and r["all"]["fn_pairs"] == []
+    assert r["all"]["fp_pairs"] == []
+    assert r["all"]["fn_pairs"] == []
 
 
 def test_injected_fp_is_named() -> None:
@@ -58,7 +59,8 @@ def test_injected_fp_is_named() -> None:
     r = score_clusters(pred, _TRUTH, _SRC)
     assert (r["all"]["fp"], r["all"]["fn"]) == (1, 0)
     assert r["all"]["fp_pairs"] == [("c1", "d1")]
-    assert r["cross_source"]["fp_pairs"] == [("c1", "d1")] and r["within_source"]["fp"] == 0
+    assert r["cross_source"]["fp_pairs"] == [("c1", "d1")]
+    assert r["within_source"]["fp"] == 0
 
 
 def test_injected_fn_is_named() -> None:
@@ -66,7 +68,8 @@ def test_injected_fn_is_named() -> None:
     r = score_clusters(pred, _TRUTH, _SRC)
     assert (r["all"]["fp"], r["all"]["fn"]) == (0, 1)
     assert r["all"]["fn_pairs"] == [("b1", "b2")]
-    assert r["within_source"]["fn_pairs"] == [("b1", "b2")] and r["cross_source"]["fn"] == 0
+    assert r["within_source"]["fn_pairs"] == [("b1", "b2")]
+    assert r["cross_source"]["fn"] == 0
 
 
 if __name__ == "__main__":

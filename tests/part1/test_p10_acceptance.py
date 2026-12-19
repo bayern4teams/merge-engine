@@ -433,10 +433,10 @@ def assert_refused(out, kinds=None):
     assert out.status == "failed", (
         f"run did not FAIL pre-load: status={out.status!r}, failure={out.failure}"
     )
-    assert out.failure and str(out.failure.get("disposition", "")).lower() == "fail", (
-        out.failure
-    )  # J5
-    assert out.dest.writes == [] and out.dest.ddl == [], (out.dest.writes, out.dest.ddl)
+    assert out.failure, out.failure
+    assert str(out.failure.get("disposition", "")).lower() == "fail", out.failure  # J5
+    assert out.dest.writes == [], (out.dest.writes, out.dest.ddl)
+    assert out.dest.ddl == [], (out.dest.writes, out.dest.ddl)
     assert not out.dest.rows or all(not r for r in out.dest.rows.values()), (
         "rows reached the destination"
     )
@@ -449,7 +449,8 @@ def assert_refused(out, kinds=None):
 
 
 def assert_loaded(out, world):
-    assert out.status == "completed" and not out.failure, (out.status, out.failure)
+    assert out.status == "completed", (out.status, out.failure)
+    assert not out.failure, (out.status, out.failure)
     for e, recs in world.state["unified_entities"].items():
         if world.state["field_mappings"].get(
             e
@@ -489,12 +490,12 @@ def test_a_fixtures_are_what_they_claim(scale):
     assert all(v["quality"]["flagged_count"] == 0 for v in q.values()), (
         "healthy world must have no P16 flag"
     )
-    assert max(h.meta["share"].values()) <= 0.1 and max(h.meta["null"].values()) <= 0.1
+    assert max(h.meta["share"].values()) <= 0.1
+    assert max(h.meta["null"].values()) <= 0.1
     f = rep(only("flagged", scale).state, {}, [])["entities"]
     assert [f[e]["quality"]["flagged_count"] > 0 for e in sorted(f)][:2] == [True, True]
-    assert (
-        replay(scale).meta["share"]["ent_b"] >= 0.5 and replay(scale).meta["null"]["ent_a"] >= 0.7
-    )
+    assert replay(scale).meta["share"]["ent_b"] >= 0.5
+    assert replay(scale).meta["null"]["ent_a"] >= 0.7
     z = replay(scale).state
     assert sum(1 for m in z["field_mappings"].values() if not m) == SCALES[scale]["n_ent"] // 2
 
@@ -524,7 +525,8 @@ def test_b_replay_of_the_old_failure_fails_pre_load_and_writes_nothing(scale):
 def test_b_refusal_leaves_an_auditable_json_clean_report(scale):
     out = run(replay(scale))
     rep = out.values.get("reconciliation_report")
-    assert isinstance(rep, dict) and rep, "no reconciliation report on a refused run"
+    assert isinstance(rep, dict), "no reconciliation report on a refused run"
+    assert rep, "no reconciliation report on a refused run"
     json.dumps(rep, default=str)
     json.dumps(out.failure, allow_nan=False, default=str)
     assert gate(out)["would_fail"] is True
@@ -544,7 +546,8 @@ def test_c_twin_without_that_defect_loads(kind):
     w = healthy()
     out = run(w)
     assert_loaded(out, w)
-    assert violated(out) == set() and gate(out)["would_fail"] is False
+    assert violated(out) == set()
+    assert gate(out)["would_fail"] is False
 
 
 @pytest.mark.parametrize("kind", ["null", "cluster", "coverage"])
@@ -558,7 +561,8 @@ def test_c_trips_at_a_second_scale_too(kind):
 def test_c_uniformly_sparse_mapping_is_not_a_defect():
     w = make_world("uniform-sparse", **SCALES["s8x40"], mapped=("name",))
     out = run(w)
-    assert out.status == "completed" and not out.failure, (out.status, out.failure)
+    assert out.status == "completed", (out.status, out.failure)
+    assert not out.failure, (out.status, out.failure)
     assert "coverage" not in violated(out)
 
 
@@ -581,11 +585,16 @@ def test_d_payload_proposes_thresholds_from_both_producers(w):
     assert len(set(nm.values())) == 4
     for kind, k in nm.items():
         e = live["invariants"][k]
-        assert isinstance(e["threshold"], (int, float)) and not isinstance(e["threshold"], bool), (
+        assert isinstance(e["threshold"], (int, float)), (
             k,
             e,
         )
-        assert isinstance(e["measured"], (int, float)) and isinstance(e["violated"], bool), (k, e)
+        assert not isinstance(e["threshold"], bool), (
+            k,
+            e,
+        )
+        assert isinstance(e["measured"], (int, float)), (k, e)
+        assert isinstance(e["violated"], bool), (k, e)
         want = (
             e["measured"] < e["threshold"] if kind in MIN_KINDS else e["measured"] > e["threshold"]
         )
@@ -673,9 +682,9 @@ def test_d_garbage_edit_fails_closed(bad):
     nm = names_of(gate(run(w)))
     for shape in FEEDBACK_SHAPES:
         out = run(w, {nm[k]: bad for k in KINDS}, shape)
-        assert out.dest.writes == [] and out.dest.ddl == [] and out.impl_calls == [], (
-            f"{shape}: wrote"
-        )
+        assert out.dest.writes == [], f"{shape}: wrote"
+        assert out.dest.ddl == [], f"{shape}: wrote"
+        assert out.impl_calls == [], f"{shape}: wrote"
         assert out.status != "completed", f"{shape}: invariants silently disabled by {bad!r}"
 
 
@@ -701,7 +710,8 @@ def _bare(name, **over):
 
 def test_e_no_entities_does_not_crash_writes_nothing_and_is_finite():
     out = run(_bare("empty"))  # J7: status unspecified
-    assert out.dest.writes == [] and out.dest.ddl == []
+    assert out.dest.writes == []
+    assert out.dest.ddl == []
     finite(gate(out, "live"))  # the gate must exist even with nothing to measure
     finite(gate(out, "body"))
 
@@ -748,7 +758,9 @@ def test_e_the_preview_is_read_only_and_does_not_mutate_state():
         st = copy.deepcopy(w.state)
         WorkflowManager._build_interrupt_data_inner("human_final_approval", st)
         asyncio.run(human_nodes.human_final_approval(st))
-    assert pre.writes == [] and pre.ddl == [] and st == w.state
+    assert pre.writes == []
+    assert pre.ddl == []
+    assert st == w.state
 
 
 def test_e_gate_wiring_untouched_pause_before_final_approval_and_router_still_forwards():

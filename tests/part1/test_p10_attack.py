@@ -164,7 +164,8 @@ def test_control_partial_unknown_bool_text_negative_huge():
     base = gate(w.state)
     # unknown name: silently ignored (see F6, LOW)
     g = gate(w.state, {"null_identity": 1.0})
-    assert g["would_fail"] and g["unusable_edits"] == []
+    assert g["would_fail"]
+    assert g["unusable_edits"] == []
     # bool / text / nan / inf: unusable -> fail closed
     for bad in (True, "0.5", float("nan"), float("inf"), None, [1]):
         g = gate(w.state, {k: bad for k in base["invariants"]})
@@ -182,7 +183,8 @@ def test_control_partial_unknown_bool_text_negative_huge():
     assert not ok["would_fail"]
     assert gate(make_world("h", n_ent=4, per=40).state, {"null_identity_share": -1})["would_fail"]
     # non-dict `thresholds` is ignored, proposals bind
-    assert gate(w.state, [1, 2])["would_fail"] and gate(w.state, "x")["would_fail"]
+    assert gate(w.state, [1, 2])["would_fail"]
+    assert gate(w.state, "x")["would_fail"]
 
 
 def test_the_feedback_endpoint_can_carry_confirmed_thresholds():
@@ -221,7 +223,8 @@ def test_control_human_feedback_edit_survives_the_graph_and_decision_edit_works(
     w = replay("s8x40")
     nm = {"mapping_coverage": 0.0, "null_identity_share": 1.0, "largest_cluster_share": 1.0}
     out = run(w, nm, "thresholds")
-    assert out.status == "completed" and out.dest.writes
+    assert out.status == "completed"
+    assert out.dest.writes
 
 
 def test_confirmed_thresholds_survive_a_load_retry_through_the_error_gate():
@@ -412,9 +415,13 @@ def test_e2e_api_without_thresholds_refuses_the_replay_and_writes_nothing():
         replay_world := _world("e2e-default", replay("s8x40").state),
         _approve({"decision": "approve"}),
     )
-    assert out.resp.status_code == 200 and "thresholds" not in out.seen[0]
-    assert out.status == "failed" and out.failure.get("disposition") == "fail"
-    assert out.dest.writes == [] and out.impl_calls == [] and replay_world
+    assert out.resp.status_code == 200
+    assert "thresholds" not in out.seen[0]
+    assert out.status == "failed"
+    assert out.failure.get("disposition") == "fail"
+    assert out.dest.writes == []
+    assert out.impl_calls == []
+    assert replay_world
 
 
 def test_e2e_api_thresholds_taken_verbatim_from_the_payload_are_what_the_ui_sends_and_change_nothing():
@@ -428,7 +435,9 @@ def test_e2e_api_thresholds_taken_verbatim_from_the_payload_are_what_the_ui_send
         )
 
     out = _drive(_world("e2e-verbatim", replay("s8x40").state), post)
-    assert out.seen[0]["thresholds"] and out.status == "failed" and out.dest.writes == []
+    assert out.seen[0]["thresholds"]
+    assert out.status == "failed"
+    assert out.dest.writes == []
 
 
 def test_e2e_api_permissive_thresholds_load_the_replay():
@@ -443,7 +452,9 @@ def test_e2e_api_permissive_thresholds_load_the_replay():
         _approve({"decision": "approve", "thresholds": nm}),
     )
     assert out.seen[0]["thresholds"] == nm
-    assert out.status == "completed" and out.dest.writes and not out.failure
+    assert out.status == "completed"
+    assert out.dest.writes
+    assert not out.failure
 
 
 def test_e2e_api_a_partial_edit_does_not_disable_the_other_invariants():
@@ -451,7 +462,8 @@ def test_e2e_api_a_partial_edit_does_not_disable_the_other_invariants():
         _world("e2e-partial", replay("s8x40").state),
         _approve({"decision": "approve", "thresholds": {"mapping_coverage": 0.0}}),
     )
-    assert out.status == "failed" and out.dest.writes == []
+    assert out.status == "failed"
+    assert out.dest.writes == []
 
 
 def test_e2e_api_non_dict_thresholds_is_a_422_and_the_gate_stays_open():
@@ -459,18 +471,18 @@ def test_e2e_api_non_dict_thresholds_is_a_422_and_the_gate_stays_open():
         _world("e2e-422", replay("s8x40").state),
         _approve({"decision": "approve", "thresholds": [1, 2]}),
     )
-    assert out.resp.status_code == 422 and out.seen == [] and out.dest.writes == []
+    assert out.resp.status_code == 422
+    assert out.seen == []
+    assert out.dest.writes == []
 
 
 def test_e2e_f1_half_the_entities_unmapped_and_unlisted_is_refused_through_the_graph():
     w = make_world("f1e", n_ent=8, per=40)
     st = _drop_unmapped(w.state, ["ent_a", "ent_b", "ent_c", "ent_d"])
     out = _drive(_world("e2e-f1", st), _approve({"decision": "approve"}))
-    assert (
-        out.status == "failed"
-        and out.dest.writes == []
-        and "mapping_coverage" in out.failure["error"]
-    )
+    assert out.status == "failed"
+    assert out.dest.writes == []
+    assert "mapping_coverage" in out.failure["error"]
 
 
 def test_e2e_f2_78_percent_null_names_beside_a_populated_company_id_is_refused_through_the_graph():
@@ -479,17 +491,17 @@ def test_e2e_f2_78_percent_null_names_beside_a_populated_company_id_is_refused_t
     for r in st["extracted_data"]["ent_a"]:
         r["company_id"] = f"c{r['id']}"
     out = _drive(_world("e2e-f2", st), _approve({"decision": "approve"}))
-    assert (
-        out.status == "failed"
-        and out.dest.writes == []
-        and "null_identity_share" in out.failure["error"]
-    )
+    assert out.status == "failed"
+    assert out.dest.writes == []
+    assert "null_identity_share" in out.failure["error"]
 
 
 def test_e2e_f3_a_small_healthy_lookup_beside_large_entities_loads_through_the_graph():
     st = _with_lookup(50, 0)
     out = _drive(_world("e2e-f3", st), _approve({"decision": "approve"}))
-    assert out.status == "completed" and not out.failure and out.dest.rows.get("lookup")
+    assert out.status == "completed"
+    assert not out.failure
+    assert out.dest.rows.get("lookup")
 
 
 def test_e2e_f6_api_error_gate_retry_keeps_the_confirmed_thresholds():
@@ -526,7 +538,8 @@ def test_e2e_f6_api_error_gate_retry_keeps_the_confirmed_thresholds():
         out = _drive(w, post, then=then)
     assert box["next"] == ("handle_error",), box
     assert box["retry_status"] == 200
-    assert not (out.extra.get("failure") or {}), out.extra.get("failure", {}).get("error", "")[:200]
+    assert not (out.extra.get("failure")), out.extra.get("failure", {}).get("error", "")[:200]
+    assert not ({}), out.extra.get("failure", {}).get("error", "")[:200]
     assert out.extra.get("pre_load_thresholds") == {"mapping_coverage": 0.0}
 
 
@@ -541,9 +554,12 @@ def test_control_a_fresh_run_never_inherits_an_earlier_runs_confirmation():
         _world("fresh-a", replay("s8x40").state),
         _approve({"decision": "approve", "thresholds": nm}),
     )
-    assert a.status == "completed" and a.final.get("pre_load_thresholds") == nm
+    assert a.status == "completed"
+    assert a.final.get("pre_load_thresholds") == nm
     b = _drive(_world("fresh-b", replay("s8x40").state), _approve({"decision": "approve"}))
-    assert b.status == "failed" and "pre_load_thresholds" not in b.final and b.dest.writes == []
+    assert b.status == "failed"
+    assert "pre_load_thresholds" not in b.final
+    assert b.dest.writes == []
 
 
 def test_control_confirmed_thresholds_precedence_new_feedback_beats_stored_stored_beats_error_gate_feedback():
@@ -718,7 +734,8 @@ def test_control_without_the_tiny_lookup_both_bursts_are_caught_and_big_enough_l
 def test_control_slack_never_exceeds_the_cap_so_the_replay_still_fails_beside_a_one_row_lookup():
     st = _lookup_state(1, big_null=390, giant=300)
     g = gate(st)["invariants"]
-    assert g["null_identity_share"]["violated"] and g["largest_cluster_share"]["violated"]
+    assert g["null_identity_share"]["violated"]
+    assert g["largest_cluster_share"]["violated"]
     assert all(
         v["threshold"] <= 0.5
         for k, v in g.items()
@@ -750,16 +767,19 @@ def _giant_beside_lookup_world(n_lookup):
 def test_r3_e2e_a_giant_cluster_beside_a_tiny_lookup_is_refused_through_the_graph():
     """r2 finding 1 end to end (was: 5-row lookup lifted the ceiling to the 1/2 cap, the 45% cluster loaded)."""
     out = _drive(_giant_beside_lookup_world(5), _approve({"decision": "approve"}))
-    assert out.status == "failed" and out.failure.get("disposition") == "fail"
+    assert out.status == "failed"
+    assert out.failure.get("disposition") == "fail"
     assert "largest_cluster_share" in out.failure["error"]
-    assert out.dest.writes == [] and out.impl_calls == []
+    assert out.dest.writes == []
+    assert out.impl_calls == []
 
 
 def test_r3_e2e_a_null_burst_beside_a_two_row_lookup_is_refused_through_the_graph():
     out = _drive(
         _world("r3-null-2", _lookup_state(2, big_null=225)), _approve({"decision": "approve"})
     )
-    assert out.status == "failed" and "null_identity_share" in out.failure["error"]
+    assert out.status == "failed"
+    assert "null_identity_share" in out.failure["error"]
     assert out.dest.writes == []
 
 
@@ -773,7 +793,8 @@ def test_r3_e2e_a_mixed_origin_entity_with_every_name_populated_loads():
     out = _drive(
         _world("r3-mixed", _rename(base.state, "ent_a", fn)), _approve({"decision": "approve"})
     )
-    assert out.status == "completed" and not out.failure, out.failure
+    assert out.status == "completed", out.failure
+    assert not out.failure, out.failure
 
 
 def test_r3_per_entity_slack_catches_what_the_run_wide_minimum_hid():
@@ -818,7 +839,8 @@ def test_r3_e2e_f3_still_loads_when_the_ui_sends_the_proposals_verbatim():
         )
 
     out = _drive(_world("r3-f3-verbatim", st), post)
-    assert out.status == "completed" and out.dest.rows.get("lookup")
+    assert out.status == "completed"
+    assert out.dest.rows.get("lookup")
 
 
 def test_r3_control_a_confirmed_number_is_used_as_given_and_loosening_it_loads():
@@ -922,7 +944,8 @@ def test_r3_control_listed_width_ignores_audit_columns_and_the_unlisted_replay_i
     }
     st["entity_tables"] = {"ent_a": [{"origin_id": "o1", "table": "ent_a"}]}
     m = nld._entity_measures(st, "ent_a")
-    assert m["fields"] == len(cols) - 2 and m["mapping_coverage"] == 0.0
+    assert m["fields"] == len(cols) - 2
+    assert m["mapping_coverage"] == 0.0
 
 
 # -- identity ranking ---------------------------------------------------------------------------------
@@ -949,7 +972,8 @@ def test_r3_control_ranking_orders_that_hold():
     assert f({"first_name", "nickname", "username"}) == "first_name"  # whole word before buried
     assert f({"company_name", "company_id"}) == "company_name"
     assert f({"org_id", "name_id"}) == "name_id"  # only id-likes: still one
-    assert f({"id", "val"}) is None and f(set()) is None
+    assert f({"id", "val"}) is None
+    assert f(set()) is None
 
 
 # -- no fitted constants (plan 2.4) -------------------------------------------------------------------

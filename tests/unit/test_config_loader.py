@@ -6,6 +6,7 @@ import tempfile
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from src.utils.config_loader import (
     DestinationConfig,
@@ -52,7 +53,7 @@ class TestDestinationConfig:
 
     def test_invalid_type_raises(self):
         """Invalid type should raise ValidationError."""
-        with pytest.raises(Exception):  # Pydantic ValidationError
+        with pytest.raises(ValidationError):
             DestinationConfig(type="mysql")
 
 
@@ -75,7 +76,7 @@ class TestLLMConfig:
 
     def test_invalid_provider_raises(self):
         """Invalid provider should raise ValidationError."""
-        with pytest.raises(Exception):  # Pydantic ValidationError
+        with pytest.raises(ValidationError):
             LLMConfig(model="gpt-4", api_key="test-key", provider="gemini")
 
     def test_base_url_optional(self):
@@ -348,5 +349,5 @@ class TestLoadConfig:
         with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
             yaml.dump(config_data, f)
             f.flush()
-            with pytest.raises(Exception):  # Pydantic ValidationError
+            with pytest.raises(ValidationError):
                 load_config(f.name)

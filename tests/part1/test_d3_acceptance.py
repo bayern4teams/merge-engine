@@ -103,22 +103,26 @@ def test_a1_the_reports_fixture_30_records_one_cluster_of_21_is_refused():
     g = gate(st)
     inv = g["invariants"][SHARE]
     assert inv["measured"] == pytest.approx(20 / 29)
-    assert inv["violated"] and g["would_fail"]
+    assert inv["violated"]
+    assert g["would_fail"]
     assert g["entities_violating"][SHARE] == ["person"]
     assert consistent(g) == []
     fail = _pre_load_failure(g)  # what load_data enforces (not the gate body: resume trap)
-    assert fail and fail["disposition"] == "fail" and SHARE in fail["error"]
+    assert fail
+    assert fail["disposition"] == "fail"
+    assert SHARE in fail["error"]
 
 
 @pytest.mark.parametrize(
-    "n,giant",
+    ("n", "giant"),
     [(30, 16), (10, 7), (100, 52), (1000, 600), (1000, 999), (50, 50), (7, 5), (3, 3)],
 )
 def test_a2_every_share_above_one_half_is_refused_at_every_scale(n, giant):
     sizes = giant_spec(n, giant)
     assert share(sizes) > CAP
     g = gate(build({"e": sizes}))
-    assert g["invariants"][SHARE]["violated"] and g["would_fail"], g["invariants"][SHARE]
+    assert g["invariants"][SHARE]["violated"], g["invariants"][SHARE]
+    assert g["would_fail"], g["invariants"][SHARE]
     assert g["invariants"][SHARE]["threshold"] <= CAP
     assert consistent(g) == []
 
@@ -126,7 +130,8 @@ def test_a2_every_share_above_one_half_is_refused_at_every_scale(n, giant):
 @pytest.mark.parametrize("others", ["singles", "pairs"])
 def test_a3_giant_beside_pairs_or_singles_is_refused(others):
     g = gate(build({"e": giant_spec(400, 300, others)}))
-    assert g["invariants"][SHARE]["violated"] and g["would_fail"]
+    assert g["invariants"][SHARE]["violated"]
+    assert g["would_fail"]
 
 
 def test_a4_ui_echoing_the_proposals_back_is_not_an_edit_and_does_not_lift_the_cap():
@@ -134,7 +139,8 @@ def test_a4_ui_echoing_the_proposals_back_is_not_an_edit_and_does_not_lift_the_c
     first = gate(st)
     echo = {k: v["threshold"] for k, v in first["invariants"].items()}
     again = gate(st, echo)
-    assert again["would_fail"] and again["invariants"][SHARE]["violated"]
+    assert again["would_fail"]
+    assert again["invariants"][SHARE]["violated"]
 
 
 def test_a5_single_entity_violation_is_exactly_share_above_the_cap_random_worlds():
@@ -155,7 +161,8 @@ def test_a5_single_entity_violation_is_exactly_share_above_the_cap_random_worlds
         assert consistent(g) == [], (sizes, consistent(g))
         refused += want
         passed += not want
-    assert refused >= 30 and passed >= 30  # the sample really exercises both sides
+    assert refused >= 30
+    assert passed >= 30
 
 
 def test_a6_exactly_one_half_is_not_a_majority():
@@ -243,7 +250,8 @@ def test_c4_growing_ones_own_giant_never_turns_a_refusal_into_a_pass():
         r = gate(build({"A": sizes, "B": [2] * 15}))
         verdicts.append("A" in r["entities_violating"][SHARE])
     assert verdicts == sorted(verdicts), verdicts  # False...False True...True
-    assert verdicts[-1] is True and verdicts[0] is False
+    assert verdicts[-1] is True
+    assert verdicts[0] is False
 
 
 def test_c5_three_giant_entities_each_judged_without_themselves():

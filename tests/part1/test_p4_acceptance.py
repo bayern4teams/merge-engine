@@ -306,7 +306,8 @@ def test_3c_gate_pauses_and_carries_the_proposal(ran):
     runs only when feedback exists.  No feedback -> pause with the proposal; feedback -> echo."""
     state = ran[0]
     paused = asyncio.run(hn.human_review_deps(dict(state)))
-    assert "interrupt_data" in paused and "dependency_tree" not in paused
+    assert "interrupt_data" in paused
+    assert "dependency_tree" not in paused
     assert claims(paused["interrupt_data"]["data"], "weak", set(fx.rows(30))) >= W
     tree = {"room": ["building"]}
     resumed = asyncio.run(
@@ -435,7 +436,8 @@ def test_4_repeated_text_becomes_dimension_row_plus_link(shape_id, n_rows, texts
             assert row.get(shape["link"]) == by_name[rec["dimtext"]], (
                 "link must point at the dimension row"
             )
-    assert None not in names and "" not in names  # no empty dimension row for the empty text
+    assert None not in names
+    assert "" not in names
 
 
 @pytest.mark.parametrize("shape_id", list(DEST_SHAPES))
@@ -473,8 +475,10 @@ def test_4d_apply_schema_changes_still_refuses():
             d, [{"table": "company", "column": "industry"}], errors, connector=d
         )
     )
-    assert errors and "Refused" in errors[0]
-    assert d.cols == d.cols0 and not d.called
+    assert errors
+    assert "Refused" in errors[0]
+    assert d.cols == d.cols0
+    assert not d.called
 
 
 def test_4e_schema_change_gate_defaults_closed():
@@ -496,7 +500,8 @@ def test_4f_mapper_routes_text_to_dimension_with_no_schema_change(shape_id):
     )
     assert res["schema_changes"] == []
     m = res["field_mapping"].get(s["dim"])
-    assert m and m.get("dest_table") == s["dim"], f"text not routed to the dimension table: {res}"
+    assert m, f"text not routed to the dimension table: {res}"
+    assert m.get("dest_table") == s["dim"], f"text not routed to the dimension table: {res}"
     assert m["dest_column"] != s["link"], "text mapped onto the FK (link) column"
     assert m["dest_column"] in d.cols[s["dim"]]
 
@@ -523,7 +528,8 @@ def test_4g_mapping_node_keeps_pending_schema_changes_empty(shape_id):
         out = asyncio.run(mfn.map_fields(state))
     assert out["pending_schema_changes"] == []
     m = out["field_mappings"][s["main"]].get(s["dim"])
-    assert m and m.get("dest_table") == s["dim"], out["field_mappings"]
+    assert m, out["field_mappings"]
+    assert m.get("dest_table") == s["dim"], out["field_mappings"]
     assert s["dim"] not in [
         u.get("field") for u in out.get("unmapped_fields", {}).get(s["main"], [])
     ]

@@ -22,7 +22,7 @@ NAN = float("nan")
 @pytest.fixture(autouse=True)
 def _spool_isolation(tmp_path, monkeypatch):
     monkeypatch.setattr(spool_mod, "SPOOL_DIR", tmp_path / "spool")
-    yield
+    return
 
 
 def _fb(**kw):
@@ -304,8 +304,10 @@ def test_exact_boundaries_end_to_end_unchanged_for_match():
     r = acc.run_node(["D", "C", "B", "E"], "heuristic")
     assert acc.fz(r.ids, "D") in acc.groups(r.pre)
     pend = acc.pending_pairs(r.pre)
-    assert acc.fz(r.ids, "C") in pend and acc.fz(r.ids, "B") in pend
-    assert acc.fz(r.ids, "E") not in pend and acc.fz(r.ids, "E") not in acc.groups(r.pre)
+    assert acc.fz(r.ids, "C") in pend
+    assert acc.fz(r.ids, "B") in pend
+    assert acc.fz(r.ids, "E") not in pend
+    assert acc.fz(r.ids, "E") not in acc.groups(r.pre)
     s = r.pre["resolution_stats"]["company"]["band_summary"]["predicted_counts"]
     assert s == {"match": 1, "possible": 2, "exclude": 1}
 
@@ -571,7 +573,8 @@ def test_r2_raised_bar_leaves_a_kept_cluster_whole_even_for_edges_under_the_new_
         r.pre, _fb(band_thresholds=thr, cluster_decisions=[_cd(r.pre, ids, "ABE", "keep")])
     )
     g = _g(post, ids)
-    assert frozenset("ABE") in g and frozenset("CD") not in g
+    assert frozenset("ABE") in g
+    assert frozenset("CD") not in g
 
 
 def test_r2_persisted_keep_wins_over_a_later_accept_is_consistent():
@@ -608,7 +611,9 @@ def test_r2_persistence_threshold_then_decision_then_plain_approve():
     s4 = acc.resume_manager(s3, _fb())
     for s in (s2, s3, s4):
         g = _g(s, ids)
-        assert frozenset("AB") in g and frozenset("EF") in g and frozenset("CD") not in g
+        assert frozenset("AB") in g
+        assert frozenset("EF") in g
+        assert frozenset("CD") not in g
 
 
 def test_r2_persisted_keep_survives_a_later_lowered_bar():
@@ -702,7 +707,8 @@ def test_r2_lowered_committed_bar_survives_a_second_resume():
     )
     assert frozenset("PQ") in _g(s1, ids)
     s2 = acc.resume_manager(s1, _fb(pair_decisions=[_dec(ids, "C", "D", "keep_separate")]))
-    assert frozenset("PQ") in _g(s2, ids) and frozenset("CD") not in _g(s2, ids)
+    assert frozenset("PQ") in _g(s2, ids)
+    assert frozenset("CD") not in _g(s2, ids)
 
 
 def test_r2_a5_edit_is_a_real_order_dependence_not_a_hidden_defect():

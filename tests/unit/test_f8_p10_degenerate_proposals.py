@@ -210,4 +210,5 @@ def test_ceilings_are_never_zero_or_negative(spec):
     g = gate(state(spec))
     for key in ("cluster", "null", "flag"):
         t = inv(g, key)["threshold"]
-        assert math.isfinite(t) and t > 0, f"{key} ceiling {t} is not a positive number"
+        assert math.isfinite(t), f"{key} ceiling {t} is not a positive number"
+        assert t > 0, f"{key} ceiling {t} is not a positive number"

@@ -230,7 +230,7 @@ class TestConfigResolutionIntegration:
         # "postgresql" (Phase 0 Sec 0.7, stale assertion found while wiring
         # tests/integration into the default gate for the first time).
         with pytest.raises(ValidationError, match="must be one of"):
-            DestinationConfig(type="databricks")  # type: ignore
+            DestinationConfig(type="databricks")  # type: ignore[arg-type]  # C5: reason=pre-existing exception in docs/C5_EXCEPTIONS.md ledger, now given its exact mypy code; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 
     def test_config_validation_missing_fields(self) -> None:
         """Test that missing required fields raises ValidationError."""
@@ -238,8 +238,8 @@ class TestConfigResolutionIntegration:
 
         with pytest.raises(ValidationError):
             Config(
-                destination={},  # type: ignore
-                llm={},  # type: ignore
+                destination={},  # type: ignore[arg-type]  # C5: reason=pre-existing exception in docs/C5_EXCEPTIONS.md ledger, now given its exact mypy code; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
+                llm={},  # type: ignore[arg-type]  # C5: reason=pre-existing exception in docs/C5_EXCEPTIONS.md ledger, now given its exact mypy code; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
             )
 
     def test_retry_config_defaults(self) -> None:

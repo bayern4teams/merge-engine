@@ -105,4 +105,5 @@ class TestMultiOriginMappingRows:
             }
         )
         assert len(rows) == 1
-        assert rows[0]["origin_id"] == "" and rows[0]["table"] == ""
+        assert rows[0]["origin_id"] == ""
+        assert rows[0]["table"] == ""

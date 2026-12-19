@@ -154,7 +154,7 @@ class TestRetryOnTransientSync:
             call_count += 1
             raise ValueError("not retryable")
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="not retryable"):
             fails_with_value_error()
         assert call_count == 1
 

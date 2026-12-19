@@ -122,7 +122,8 @@ def test_remembered_keep_separate_is_a_cannot_link_for_the_rest_of_the_run(mem):
     r1 = run_node(["P", "Q"])
     decide(r1, [("P", "keep_separate"), ("Q", "merge")])
     r2 = run_node(["P", "Q"])
-    assert fz(r2.ids, "P") not in groups(r2.pre) and fz(r2.ids, "Q") in groups(r2.pre)
+    assert fz(r2.ids, "P") not in groups(r2.pre)
+    assert fz(r2.ids, "Q") in groups(r2.pre)
     stats = r2.pre["resolution_stats"]["company"]
     assert sorted(fz(r2.ids, "P")) in [sorted(p) for p in stats["band_kept_apart"]]
 
@@ -327,7 +328,8 @@ def test_two_instances_do_not_lose_each_others_decisions(tmp_path):
     a.record({"q": "x"}, "merge")
     b.record({"q": "y"}, "merge")
     fresh = DecisionMemory(p)
-    assert fresh.lookup({"q": "x"}) == "merge" and fresh.lookup({"q": "y"}) == "merge"
+    assert fresh.lookup({"q": "x"}) == "merge"
+    assert fresh.lookup({"q": "y"}) == "merge"
 
 
 # ── 7. corrupt / truncated / wrong-type files -> ask again, no crash, self-heal ──────────────
@@ -395,7 +397,8 @@ def test_unwritable_parent_gate_applies_the_human_answer_and_leaves_no_tmp(tmp_p
     monkeypatch.setenv("MERGE_ENGINE_DECISION_MEMORY", str(blocker / "sub" / "d.json"))
     r = run_node(["P", "Q"])
     post = decide(r, [("P", "merge"), ("Q", "keep_separate")])
-    assert fz(r.ids, "P") in groups(post) and fz(r.ids, "Q") not in groups(post)
+    assert fz(r.ids, "P") in groups(post)
+    assert fz(r.ids, "Q") not in groups(post)
     assert blocker.read_text() == "x"
 
 
@@ -446,7 +449,8 @@ def test_state_key_enables_memory_and_wins_over_env(tmp_path, monkeypatch):
     r = run_node(["P"])
     r.pre["decision_memory_path"] = str(st_p)
     decide(r, [("P", "merge")])
-    assert st_p.exists() and not env_p.exists()
+    assert st_p.exists()
+    assert not env_p.exists()
     r2 = run_node(["P"])
     assert pending_pairs(r2.pre) == {fz(r2.ids, "P")}  # env path is empty: state key not in run 2
     out = node.apply_remembered_decisions({**r2.pre, "decision_memory_path": str(st_p)})

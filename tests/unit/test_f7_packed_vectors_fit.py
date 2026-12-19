@@ -128,9 +128,11 @@ class TestFitBitCompatibility:
             for r1, r2 in zip(recs, recs[1::2])
         ]
         model, vectors = _fit_match_model(recs, pairs)
-        assert model is not None and vectors is not None
+        assert model is not None
+        assert vectors is not None
         assert isinstance(vectors, PackedComparisonVectors)
         assert len(vectors) == len(pairs)
         # Reuse reads: every positional index round-trips a full vector.
         v0 = vectors[0]
-        assert v0 and all(isinstance(t, tuple) for t in v0.values())
+        assert v0
+        assert all(isinstance(t, tuple) for t in v0.values())

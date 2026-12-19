@@ -162,7 +162,8 @@ def derive(rows, monkeypatch):
         )
     with deadline():
         out = asyncio.run(fn(graph, schemas, origins))
-    assert isinstance(out, dict) and {"edges", "cycles"} <= set(out), "result keys: edges, cycles"
+    assert isinstance(out, dict), "result keys: edges, cycles"
+    assert {"edges", "cycles"} <= set(out), "result keys: edges, cycles"
     return out
 
 
@@ -620,7 +621,7 @@ def test_7_grep_join_graph_no_corpus_literal_in_code():
 
 
 @pytest.mark.parametrize(
-    "path,name",
+    ("path", "name"),
     [
         (TRE_SRC, "build_relationship_index"),
         (TRE_SRC, "_company_native_id"),
@@ -685,5 +686,6 @@ def test_7d_new_derivation_code_has_only_structural_literals():
 
 def test_7e_hierarchy_vocabulary_is_the_reports_not_invented():
     src = SRC.read_text()
-    assert "DIRECT_PARENT" in src and "ULTIMATE_PARENT" in src, "typed vocabulary missing"
+    assert "DIRECT_PARENT" in src, "typed vocabulary missing"
+    assert "ULTIMATE_PARENT" in src, "typed vocabulary missing"
     assert not re.search(r"\b(PARENT_OF|SUBSIDIARY_OF|IS_CHILD_OF)\b", src)

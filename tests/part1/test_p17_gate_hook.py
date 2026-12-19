@@ -57,4 +57,6 @@ def test_preview_is_read_only():
     shape = next(iter(SHAPES.values()))
     dest = _dest(shape)
     _payloads(_state(shape), dest)
-    assert dest.ddl == [] and dest.writes == [] and dest.cols == dest.cols0
+    assert dest.ddl == []
+    assert dest.writes == []
+    assert dest.cols == dest.cols0

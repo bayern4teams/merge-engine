@@ -86,6 +86,11 @@ dev = [
     "mypy~=2.3.1",
     "ruff~=0.16.8",
     "pre-commit>=3.6.0",
+    # M4 gate (check.py `deps`): moved from weekly audit to blocking on
+    # every push/PR, owner decision 2026-12-20. Pinned series like ruff/
+    # mypy above: a deptry version drift means a different verdict local
+    # vs CI.
+    "deptry~=0.25.1",
 ]
 # Phase 0 §0.1: every branch's dependency is pre-declared here so no branch
 # ever has to edit pyproject.toml — the single worst six-way merge conflict
@@ -134,7 +139,10 @@ line-length = 100
 # need a human judgment call (not auto-fixable) are ignored per-rule below
 # with a reason, rather than hand-editing files across the codebase in one
 # unreviewed pass - shrink this list over time, never grow it silently.
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "PT", "PGH"]
+# PGH: blanket `noqa` is itself an exception without a reason (C5's teeth).
+# PT: pytest-style rules; all of PT is on (owner decision 2026-12-20, prompt-4
+# batch) — including PT018 composite assertions, which were fixed, not waived.
 ignore = [
     "E501",   # line length is enforced by `line-length` + formatter, not this
 ]
@@ -169,6 +177,15 @@ ignore = [
 ]
 "scripts/**" = [
     "RUF059", "F841", "B007", "RUF012", "B905", "SIM105", "RUF013",
+    # PT targets pytest test code; scripts/ and src/ are not collected by
+    # pytest (measured 2026-12-20: 4 findings, all false positives — e.g.
+    # PT028 fired on FastAPI route params in src/ui/components/db_discovery.py).
+    # C5: reason=PT rules only apply to pytest test files; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
+    "PT",
+]
+"src/**" = [
+    # C5: reason=PT rules only apply to pytest test files; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
+    "PT",
 ]
 
 [tool.mypy]

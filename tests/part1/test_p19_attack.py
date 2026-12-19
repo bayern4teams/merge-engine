@@ -73,23 +73,32 @@ def test_truth_four_tuples_and_generators_accepted_once():
     cand = ((x, y, {}, {}) for x, y in CAND)
     truth = ((x, y) for x, y in [P("a", "b")])
     rep = br(EX1, cand, truth)
-    assert rep["candidate_pairs"] == 2 and rep["pair_completeness"] == pytest.approx(1.0)
+    assert rep["candidate_pairs"] == 2
+    assert rep["pair_completeness"] == pytest.approx(1.0)
 
 
 def test_one_record_and_duplicate_ids():
     one = br([R("a", "x")], [])
-    assert one["records"] == 1 and one["total_comparisons"] == 0
-    assert "reduction_ratio" not in one and one["cep_K"] == 0 and not GT_KEYS & set(one)
+    assert one["records"] == 1
+    assert one["total_comparisons"] == 0
+    assert "reduction_ratio" not in one
+    assert one["cep_K"] == 0
+    assert not GT_KEYS & set(one)
     # the same id twice is one record (the engine keeps one per id): N=2, one block {a,b}
     dup = br([R("a", "x"), R("a", "x"), R("b", "x")], [])
-    assert dup["records"] == 2 and dup["total_comparisons"] == 1
-    assert dup["block_assignments"] == 2 and dup["cep_K"] == 1.0 and dup["cnp_k"] == 1.0
+    assert dup["records"] == 2
+    assert dup["total_comparisons"] == 1
+    assert dup["block_assignments"] == 2
+    assert dup["cep_K"] == 1.0
+    assert dup["cnp_k"] == 1.0
 
 
 def test_zero_records_no_crash_rr_absent_no_pc_without_truth():
     rep = br([], [])
-    assert rep["records"] == 0 and rep["total_comparisons"] == 0
-    assert "reduction_ratio" not in rep and not GT_KEYS & set(rep)
+    assert rep["records"] == 0
+    assert rep["total_comparisons"] == 0
+    assert "reduction_ratio" not in rep
+    assert not GT_KEYS & set(rep)
     # truth=[] with no candidates and no records: nothing defined
     rep = br([], [], [])
     assert not GT_KEYS & set(rep)
@@ -161,7 +170,8 @@ def test_real_engine_candidates_feed_the_report():
     cand = re_._generate_candidate_pairs(recs, stats=stats)
     rep = br(recs, cand)
     assert rep["candidate_pairs"] == stats["candidate_pairs"] == len(cand)
-    assert rep["records"] == 12 and rep["total_comparisons"] == 66
+    assert rep["records"] == 12
+    assert rep["total_comparisons"] == 66
     assert rep["reduction_ratio"] == pytest.approx(1 - len(cand) / 66)
     assert 0 <= rep["reduction_ratio"] <= 1
 
@@ -223,11 +233,12 @@ def test_tokenless_records_match_engines_fallback_block():
     recs = [R("a", ""), R("b", ""), R("c", "")]
     stats: dict = {}
     re_._generate_candidate_pairs(recs, stats=stats)
-    assert (
-        stats["blocks_used"] == 1 and stats["candidate_pairs"] == 3
-    )  # engine: one block of all three
+    assert stats["blocks_used"] == 1
+    assert stats["candidate_pairs"] == 3
     rep = br(recs, [P("a", "b"), P("a", "c"), P("b", "c")])
-    assert rep["block_assignments"] == 3 and rep["cep_K"] == 1.5 and rep["cnp_k"] == 1.0
+    assert rep["block_assignments"] == 3
+    assert rep["cep_K"] == 1.5
+    assert rep["cnp_k"] == 1.0
 
 
 def test_explicit_blocking_keys_are_honoured():
@@ -241,7 +252,9 @@ def test_explicit_blocking_keys_are_honoured():
     rep = br(
         recs, cand, blocking_keys=["name"]
     )  # engine blocks on name only: acme={0,1}, zed={2,3}
-    assert rep["block_assignments"] == 4 and rep["cep_K"] == 2.0 and rep["cnp_k"] == 1.0
+    assert rep["block_assignments"] == 4
+    assert rep["cep_K"] == 2.0
+    assert rep["cnp_k"] == 1.0
 
 
 def test_truth_naming_no_corpus_record_is_not_reported_as_zero():

@@ -260,7 +260,7 @@ def make_service(mongo: Any = None) -> ErService:
     return svc
 
 
-@pytest.fixture()
+@pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """/v1 over a real app + the fake-backed service; keys per test."""
     er_routes.reset_service()
@@ -311,9 +311,11 @@ def test_e3_entity_types_shape_with_provisional_bars(
     assert set(entries) == {"companies", "certifications"}
 
     uni = entries["companies"]
-    assert uni["store"] == "unified" and uni["table"] == "companies"
+    assert uni["store"] == "unified"
+    assert uni["table"] == "companies"
     assert uni["fields"] == {"name": "string", "country": "string", "notes": "string"}
-    assert uni["identity_fields"] == ["name"] and uni["required_fields"] == ["name"]
+    assert uni["identity_fields"] == ["name"]
+    assert uni["required_fields"] == ["name"]
     assert uni["reference_fields"] == {}
     # No fitted model was ever loaded here → the honest provisional bars.
     assert uni["provisional"] is True
@@ -342,10 +344,12 @@ def test_e4_relaxed_patch_survivorship_decides(
     assert r.json()["attributes"]["country"] == "DE"
     svc: Any = er_routes._service
     rejected = [h for h in svc.conn.history if "LOWER_PRIORITY_REJECTED" in [str(x) for x in h]]
-    assert rejected and rejected[0][3] == "country"  # field slot of the history row
+    assert rejected
+    assert rejected[0][3] == "country"
     # An EMPTY field is filled — that is the enrichment value arriving.
     r = client.patch("/v1/entities/companies/c-1", headers=key, json={"set": {"notes": "from er"}})
-    assert r.status_code == 200 and r.json()["attributes"]["notes"] == "from er"
+    assert r.status_code == 200
+    assert r.json()["attributes"]["notes"] == "from er"
     assert svc.conn.rows["companies"]["c-1"]["notes"] == "from er"
 
 
@@ -356,7 +360,8 @@ def test_e4_stale_if_match_is_412(client: TestClient, monkeypatch: pytest.Monkey
         headers={"X-API-Key": "k", "If-Match": '"99"'},
         json={"set": {"country": "FR"}},
     )
-    assert r.status_code == 412 and r.json()["error"] == "VERSION_CONFLICT"
+    assert r.status_code == 412
+    assert r.json()["error"] == "VERSION_CONFLICT"
     # a non-numeric If-Match is a 400 at the route (shape error, not conflict)
     r = client.patch(
         "/v1/entities/companies/c-1",
@@ -373,7 +378,8 @@ def test_e4_add_aliases_gated_by_the_field(
     key = {"X-API-Key": "k"}
     # unified `companies` declares no aliases field → 422 (contract §5.6)
     r = client.patch("/v1/entities/companies/c-1", headers=key, json={"add_aliases": ["AcmeCo"]})
-    assert r.status_code == 422 and r.json()["error"] == "VALIDATION_FAILED"
+    assert r.status_code == 422
+    assert r.json()["error"] == "VALIDATION_FAILED"
     assert "add_aliases" in json.dumps(r.json())
     # extension `certifications` DOES declare aliases → accepted (fake Mongo)
     svc: Any = er_routes._service

@@ -143,9 +143,8 @@ def fit_pairs(fxt):
 def fit(fxt):
     pairs, iA, iB = fit_pairs(fxt)
     model, vectors = re_._fit_match_model(fxt["records"], pairs)
-    assert model is not None and vectors is not None, (
-        "match model did not fit (fell back to heuristic)"
-    )
+    assert model is not None, "match model did not fit (fell back to heuristic)"
+    assert vectors is not None, "match model did not fit (fell back to heuristic)"
     return model, vectors, iA, iB
 
 
@@ -161,7 +160,8 @@ def core_confs(fxt):
         got[frozenset((x, y))] = c
     keyA = frozenset((fx.rid(fxt["A"][0]), fx.rid(fxt["A"][1])))
     keyB = frozenset((fx.rid(fxt["B"][0]), fx.rid(fxt["B"][1])))
-    assert keyA in got and keyB in got, "probe pairs were not scored by _resolve_core"
+    assert keyA in got, "probe pairs were not scored by _resolve_core"
+    assert keyB in got, "probe pairs were not scored by _resolve_core"
     return core, got[keyA], got[keyB]
 
 
@@ -354,12 +354,14 @@ def test_3_null_text_values_everywhere(caplog):
     for p in null_pairs:
         vec = re_._build_comparison_vector(p[2], p[3])  # raises if unguarded
         c = re_._score_pair(p[2], p[3], model)
-        assert 0.0 <= c <= 1.0 and not math.isnan(c)
+        assert 0.0 <= c <= 1.0
+        assert not math.isnan(c)
         p_model = model.probability(vec)  # direct: not swallowed
         assert 0.0 <= p_model <= 1.0
     for a, b in [(None, "x y z"), ("x y z", None), (None, None), ("", "acme"), ("  ", "  ")]:
         lvl, val = re_._comparison_level(a, b, field_name="name")
-        assert lvl == fs.LEVEL_NULL and val is None, (a, b, lvl)
+        assert lvl == fs.LEVEL_NULL, (a, b, lvl)
+        assert val is None, (a, b, lvl)
     # NULL contributes no evidence either way
     nul_vec = re_._build_comparison_vector(nulls[0], nulls[5])
     assert model.score(nul_vec) == pytest.approx(model.prior_weight)
@@ -403,10 +405,10 @@ def test_4b_df_counts_documents_not_occurrences_and_n_excludes_null():
     df, n = df_tables(call_df_builder(DF_RECS, keep_space))
     assert n["name"] == 4, "N = non-NULL names (4); the NULL name record is not a document"
     d = {k.lower(): v for k, v in df["name"].items()}
-    assert d["group"] == 3 and d["ltd"] == 3, (
-        "df counts a record once even if the token repeats ('Delta Ltd Ltd')"
-    )
-    assert d["acme"] == 1 and d["gamma"] == 1
+    assert d["group"] == 3, "df counts a record once even if the token repeats ('Delta Ltd Ltd')"
+    assert d["ltd"] == 3, "df counts a record once even if the token repeats ('Delta Ltd Ltd')"
+    assert d["acme"] == 1
+    assert d["gamma"] == 1
     assert not any(k.startswith("_") for k in df), "private/_origin fields are not compared fields"
 
 
@@ -503,7 +505,8 @@ def test_5b_fitted_model_and_emitted_levels_use_only_the_four_levels():
     fxt = text_corpus()
     model, vectors, _a, _b = fit(fxt)
     for f in model.fields.values():
-        assert set(f.m) == set(fs._LEVELS) and set(f.u) == set(fs._LEVELS), f.name
+        assert set(f.m) == set(fs._LEVELS), f.name
+        assert set(f.u) == set(fs._LEVELS), f.name
     seen = {lv for v in vectors for lv, _x in v.values()}
     assert seen <= set(RANK), seen
     # D-14 changes one thing: the level of a text field.  All four are still reachable on this corpus.

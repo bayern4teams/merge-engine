@@ -52,7 +52,7 @@ class TestBaseConnector:
     def test_base_connector_is_abstract(self) -> None:
         """Should not be instantiable directly."""
         with pytest.raises(TypeError):
-            BaseConnector()  # type: ignore
+            BaseConnector()  # type: ignore[abstract, call-arg]  # C5: reason=pre-existing exception in docs/C5_EXCEPTIONS.md ledger, now given its exact mypy code; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 
     def test_abstract_methods_not_implemented(self) -> None:
         """Subclass without abstract methods should raise TypeError."""
@@ -61,7 +61,7 @@ class TestBaseConnector:
             pass
 
         with pytest.raises(TypeError):
-            IncompleteConnector()  # type: ignore
+            IncompleteConnector()  # type: ignore[abstract, call-arg]  # C5: reason=pre-existing exception in docs/C5_EXCEPTIONS.md ledger, now given its exact mypy code; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 
     def test_all_abstract_methods_defined(self) -> None:
         """BaseConnector should define expected abstract methods."""

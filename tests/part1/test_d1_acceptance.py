@@ -126,7 +126,8 @@ def _df_for(sets, n_docs=2000):
 def test_cost_fixture_pair_is_linear_not_quadratic():
     """The report's fixture: 120 + 179 tokens -> 42,960 calls (2*|A|*|B|) on the old code."""
     a, b = _fixture_sets()
-    assert len(a) > 100 and len(b) > 100  # fixture sanity (report: 120 + 179 tokens)
+    assert len(a) > 100
+    assert len(b) > 100
     for sim_fn in (lambda x, y: 1.0 if x == y else 0.0, _sim):
         sim = _Counting(sim_fn)
         idf_soft_similarity(a, b, {}, 1000, sim)
@@ -293,14 +294,21 @@ def test_short_text_equals_todays_values(seed, sim_name):
     pairs, df, n = _short_pairs(seed, 400)
     contained = distinct = 0
     for a, b in pairs:
-        assert 1 <= len(a) <= 8 and 1 <= len(b) <= 8
+        assert 1 <= len(a) <= 8
+        assert 1 <= len(b) <= 8
         want = _reference(a, b, df, n, sim)
         for x, y in ((a, b), (b, a)):
             got = idf_soft_similarity(x, y, df, n, sim)
             if want is None:
                 assert got is None, (x, y, got)
             else:
-                assert got is not None and abs(got - want) <= 1e-9, (
+                assert got is not None, (
+                    sorted(x),
+                    sorted(y),
+                    got,
+                    want,
+                )
+                assert abs(got - want) <= 1e-9, (
                     sorted(x),
                     sorted(y),
                     got,
@@ -309,7 +317,8 @@ def test_short_text_equals_todays_values(seed, sim_name):
         contained += (a <= b or b <= a) and a != b
         distinct += want is not None and 0.05 < want < 0.995
     # the generator really exercises the interesting shapes (guards the guard)
-    assert contained >= 20 and distinct >= 100, (contained, distinct)
+    assert contained >= 20, (contained, distinct)
+    assert distinct >= 100, (contained, distinct)
 
 
 def test_short_text_pinned_values():
@@ -366,7 +375,8 @@ def test_long_near_duplicates_with_small_edits_stay_high():
     df, n = _df_for([sa, sb])
     got = idf_soft_similarity(sa, sb, df, n, _sim)
     unrelated = idf_soft_similarity(sa, set(rng.sample(vocab, 200)) - sa, df, n, _sim)
-    assert got is not None and unrelated is not None
+    assert got is not None
+    assert unrelated is not None
     assert got >= 0.85, got
     assert got >= unrelated + 0.15, (got, unrelated)
 
@@ -377,7 +387,8 @@ def test_long_is_symmetric():
         b = set(list(b)[: max(1, int(len(b) * 0.8))])  # unequal sizes
         df, n = _df_for([a, b])
         s_ab, s_ba = idf_soft_similarity(a, b, df, n, _sim), idf_soft_similarity(b, a, df, n, _sim)
-        assert s_ab is not None and s_ba is not None
+        assert s_ab is not None
+        assert s_ba is not None
         assert s_ab == pytest.approx(s_ba, abs=1e-9), (k, s_ab, s_ba)
 
 

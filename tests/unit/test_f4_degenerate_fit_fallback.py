@@ -119,7 +119,8 @@ class TestBandDegenerateFit:
         want = {re_._record_id(base), re_._record_id(near_rec)}
         pairs = res["scored_pairs"] + [(a, b, s) for a, b, _r1, _r2, s in res["borderline"]]
         near = [s for a, b, s in pairs if want == {a, b}]
-        assert near and max(near) >= 0.7  # RED pre-F4b: excluded, max < 0.7
+        assert near
+        assert max(near) >= 0.7
 
     def test_single_field_NAME_fit_stays_on_the_narrow_floor(self, forced_fit):
         # The one exception to the rule path: a dead single field that READS
@@ -184,8 +185,10 @@ class TestBandDegenerateFit:
         near_want = {re_._record_id(recs[0]), re_._record_id(recs[2])}
         dup = [s for a, b, s in scored if dup_want == {a, b}]
         near = [s for a, b, s in scored if near_want == {a, b}]
-        assert dup and dup[0] >= 0.95  # narrow floor still rescues full agreement
-        assert near and near[0] < 0.7  # model score untouched for the near pair
+        assert dup
+        assert dup[0] >= 0.95
+        assert near
+        assert near[0] < 0.7
 
     def test_ceiling_clearing_fit_is_business_as_usual(self, forced_fit, caplog):
         recs = _affiliations_like()

@@ -67,7 +67,7 @@ OLD_KEYS = {  # payload keys that exist before D15
 def _spool_isolation(tmp_path, monkeypatch):
     monkeypatch.setattr(spool_mod, "SPOOL_DIR", tmp_path / "spool")
     monkeypatch.delenv("MERGE_ENGINE_DECISION_MEMORY", raising=False)
-    yield
+    return
 
 
 # ── harness ──────────────────────────────────────────────────────────────────────────────────
@@ -310,7 +310,8 @@ def test_b4_mixed_entities_cap_is_per_entity_and_so_is_the_total():
 def test_b5_no_band_pairs_means_no_note_and_no_crash():
     w = build({"company": 0}, seed=5)
     data = gate(w)
-    assert data["pending_merge_candidates"] == [] and data["pending_merge_note"] == ""
+    assert data["pending_merge_candidates"] == []
+    assert data["pending_merge_note"] == ""
 
 
 # ── C. strongest first, cap unchanged ────────────────────────────────────────────────────────
@@ -400,7 +401,8 @@ def _match_body():
 def test_e1_ui_renders_the_note_in_the_pending_section():
     """GUARD (passes today): whatever the note says is shown."""
     body = _match_body()
-    assert "pending_merge_note" in body and "pending.length > 0" in body
+    assert "pending_merge_note" in body
+    assert "pending.length > 0" in body
 
 
 def test_e2_ui_shows_n_of_m(big):
@@ -465,7 +467,8 @@ def test_f1_old_state_never_crashes_and_never_claims_more_than_it_knows(stats):
     data = gate(state)
     listed = len(data["pending_merge_candidates"])
     for n, m in n_of_m(note_of(data)):
-        assert n == listed and m >= listed, f"'{n} of {m}' with {listed} listed"
+        assert n == listed, f"'{n} of {m}' with {listed} listed"
+        assert m >= listed, f"'{n} of {m}' with {listed} listed"
 
 
 def test_f2_memory_resolved_pairs_keep_the_arithmetic_coherent():

@@ -890,7 +890,7 @@ class TestIDUtilsEdgeCases:
         from src.utils.id_utils import hex_to_dash
 
         dash_uuid = "550e8400-e29b-41d4-a716-446655440000"
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid hex UUID"):
             hex_to_dash(dash_uuid)
 
     def test_convert_uuid_to_hex(self):
@@ -906,5 +906,5 @@ class TestIDUtilsEdgeCases:
         from src.utils.id_utils import dash_to_hex
 
         hex_uuid = "550e8400e29b41d4a716446655440000"
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid standard UUID"):
             dash_to_hex(hex_uuid)

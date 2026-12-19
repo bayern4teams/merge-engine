@@ -206,12 +206,12 @@ _VOCAB = {t for toks in SNAPSHOT.values() for t in toks} | {
 }
 
 
-@pytest.mark.parametrize("name,expected", list(SNAPSHOT.items()))
+@pytest.mark.parametrize(("name", "expected"), list(SNAPSHOT.items()))
 def test_snapshot_without_vocabulary(name, expected):
     assert mf._tokenize_field(name) == expected
 
 
-@pytest.mark.parametrize("name,expected", list(SNAPSHOT.items()))
+@pytest.mark.parametrize(("name", "expected"), list(SNAPSHOT.items()))
 def test_snapshot_with_vocabulary_delimited_and_camel_unchanged(name, expected):
     assert _tok(name, _VOCAB) == expected
 
@@ -266,7 +266,8 @@ def test_unsplittable_name_keeps_reason_string():
         "zzqxv": OLD_REASON,
         "wheelbase": OLD_REASON,
     }
-    assert res["field_mapping"] == {} and res["schema_changes"] == []
+    assert res["field_mapping"] == {}
+    assert res["schema_changes"] == []
 
 
 def test_no_new_destination_columns_ever():

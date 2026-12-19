@@ -86,7 +86,7 @@ class TestExtractDataIntegration:
         self,
     ) -> None:
         """Test that a missing origin config raises a descriptive error."""
-        with pytest.raises(ValueError) as exc_info:
+        with pytest.raises(ValueError, match="origin_config must have") as exc_info:
             await extract_data_impl(
                 origin_config={},
                 table_name="companies",

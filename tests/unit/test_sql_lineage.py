@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from sqlglot.errors import SqlglotError
 
 from src.mcp_server.tools.sql_lineage import column_lineage, mapping_to_sql
 
@@ -28,7 +29,7 @@ class TestColumnLineage:
 
     def test_unknown_column_raises(self):
         sql = "SELECT c.amount AS revenue FROM diffbot.companyfinancials c"
-        with pytest.raises(Exception):
+        with pytest.raises(SqlglotError):
             column_lineage(sql, "does_not_exist")
 
 

@@ -214,7 +214,7 @@ def _run_set(sname, path, monkeypatch):
 
 
 # ── A. the report's three examples, as outcome CLASSES, on both paths ─────────────────────────
-@pytest.mark.parametrize("sname,case,path", _case_params())
+@pytest.mark.parametrize(("sname", "case", "path"), _case_params())
 def test_a_three_way_outcome_class(sname, case, path, monkeypatch):
     recs, ia, ib = _load(sname, case, path)
     res, fitted = run(

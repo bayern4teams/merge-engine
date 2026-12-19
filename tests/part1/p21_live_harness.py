@@ -273,7 +273,7 @@ def itest_schema() -> Iterator[str]:
         conn.close()
 
 
-@pytest.fixture()
+@pytest.fixture
 def dest(itest_schema: str) -> Iterator[Any]:
     """A PostgreSQLDestinationConnector bound to the session schema.
 
@@ -297,7 +297,7 @@ def dest(itest_schema: str) -> Iterator[Any]:
         connector.close()
 
 
-@pytest.fixture()
+@pytest.fixture
 def mongo_db(p21_mongo_stack: None) -> Any:
     """The throwaway local mongod (acceptance 15/16); None skips Mongo tests.
 
@@ -318,7 +318,7 @@ def mongo_db(p21_mongo_stack: None) -> Any:
     client.close()
 
 
-@pytest.fixture()
+@pytest.fixture
 def seeded(dest: Any) -> Any:
     """The connector plus a `companies` destination table for the service to
     serve — the acceptance tests' one entity type. Created inside the session
@@ -334,7 +334,7 @@ def seeded(dest: Any) -> Any:
     return dest
 
 
-@pytest.fixture()
+@pytest.fixture
 def svc(seeded: Any) -> Any:
     """ErService over the seeded connector, no Mongo (extension tests inject
     their own)."""
@@ -343,7 +343,7 @@ def svc(seeded: Any) -> Any:
     return ErService(seeded)
 
 
-@pytest.fixture()
+@pytest.fixture
 def sql(dest: Any) -> Iterator[Any]:
     """Raw cursor on the same isolated connection (independent verification)."""
     conn = dest._ensure_connection()

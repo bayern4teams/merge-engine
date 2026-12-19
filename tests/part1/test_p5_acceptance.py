@@ -309,7 +309,8 @@ def test_3b_p2_cleaning_still_applies_to_schema_agnostic_blocks() -> None:
     print(
         f"\n[P5] holdings-corpus n={len(recs)} candidates={len(pairs)} PC={pc:.3f} RR={rr:.3f} stats={stats}"
     )
-    assert pc >= PC_FLOOR and rr >= RR_FLOOR
+    assert pc >= PC_FLOOR
+    assert rr >= RR_FLOOR
 
 
 def test_3c_p2_oom_guard_still_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -211,13 +211,14 @@ def test_a_signals_has_every_key_and_is_json_clean():
     for key in (K_HOM, K_VAR, K_HILL, K_B3, K_B3_NOTE, K_FLAGGED, K_COUNT, K_THR):
         assert key in out, f"missing key {key!r}: {sorted(out)}"
     json.dumps(out, allow_nan=False)  # P10 and the report file read it: no NaN, no non-JSON types
-    assert isinstance(out[K_COUNT], int) and not isinstance(out[K_COUNT], bool)
-    assert isinstance(out[K_FLAGGED], list) and out[K_COUNT] == len(out[K_FLAGGED]) == len(
-        set(out[K_FLAGGED])
-    )
+    assert isinstance(out[K_COUNT], int)
+    assert not isinstance(out[K_COUNT], bool)
+    assert isinstance(out[K_FLAGGED], list)
+    assert out[K_COUNT] == len(out[K_FLAGGED]) == len(set(out[K_FLAGGED]))
     assert set(out[K_FLAGGED]) <= {c["cluster_id"] for c in clusters}
     for key in (K_HOM, K_VAR):
-        assert isinstance(out[key], float) and 0.0 <= out[key] <= 1.0, (key, out[key])
+        assert isinstance(out[key], float), (key, out[key])
+        assert 0.0 <= out[key] <= 1.0, (key, out[key])
     for q in (0, 1, 2):
         assert hill_q(out[K_HILL], q) > 0
 
@@ -228,7 +229,8 @@ def test_a_inputs_are_not_mutated():
 
     n0, c0 = copy.deepcopy(names), copy.deepcopy(clusters)
     signals(clusters, names)
-    assert names == n0 and clusters == c0
+    assert names == n0
+    assert clusters == c0
 
 
 # ══ B. Hill numbers on known distributions ════════════════════════════════════════════════════
@@ -331,7 +333,8 @@ def test_c_only_records_in_both_runs_are_compared():
     assert (
         bcubed([["a", "b"]], [["x", "y"]]) is None
     )  # nothing in common: not 0 and not 1, unavailable
-    assert bcubed([], [["a"]]) is None and bcubed([["a"]], []) is None
+    assert bcubed([], [["a"]]) is None
+    assert bcubed([["a"]], []) is None
 
 
 # ══ D. persistence across two calls; run one is "not available" ═══════════════════════════════
@@ -348,7 +351,8 @@ def test_d_first_run_says_not_available_and_second_run_gives_a_number(tmp_path):
     assert "not available" in first[K_B3_NOTE].lower()
     assert path.exists(), "the current clustering must be persisted for the next run"
     second = signals(clusters, names, history=path)
-    assert isinstance(second[K_B3], float) and second[K_B3] == pytest.approx(1.0)
+    assert isinstance(second[K_B3], float)
+    assert second[K_B3] == pytest.approx(1.0)
     assert second[K_B3_NOTE] is None or "not available" not in second[K_B3_NOTE].lower()
 
 
@@ -383,7 +387,8 @@ def test_d_no_path_means_no_number_and_no_file(tmp_path, monkeypatch):
     names, clusters, _, _ = planted_run(31)
     for _ in range(2):
         out = signals(clusters, names, history=None)
-        assert out[K_B3] is None and "not available" in out[K_B3_NOTE].lower()
+        assert out[K_B3] is None
+        assert "not available" in out[K_B3_NOTE].lower()
     assert list(tmp_path.iterdir()) == [], "nothing may be written when no history path is given"
 
 
@@ -463,7 +468,8 @@ def test_e_homonymy_pinned_where_all_definitions_agree():
     assert homonymy(mk([["a", "c"], ["b", "d"]]), nm) == pytest.approx(
         0.0
     )  # same name twice in ONE cluster is fine
-    assert homonymy([], nm) == 0.0 and homonymy(mk([["a"]]), nm) == 0.0
+    assert homonymy([], nm) == 0.0
+    assert homonymy(mk([["a"]]), nm) == 0.0
 
 
 def test_e_homonymy_rises_with_the_number_of_split_names_and_ignores_missing_names():
@@ -473,7 +479,8 @@ def test_e_homonymy_rises_with_the_number_of_split_names_and_ignores_missing_nam
         c1 = [f"{k}1" for k in range(6)] + [f"{k}2" for k in range(split, 6)]
         c2 = [f"{k}2" for k in range(split)]
         rates.append(homonymy(mk([c1, c2] if c2 else [c1]), nm))
-    assert rates[0] == 0.0 and all(x < y for x, y in itertools.pairwise(rates)), rates
+    assert rates[0] == 0.0, rates
+    assert all(x < y for x, y in itertools.pairwise(rates)), rates
     gaps = {"a": None, "b": "", "c": None, "d": "  "}  # nothing known: nothing to call a homonym
     assert homonymy(mk([["a", "b"], ["c", "d"]]), gaps) == 0.0
     assert homonymy(mk([["zz"], ["yy"]]), {}) == 0.0  # ids with no name at all
@@ -520,7 +527,9 @@ def test_f_no_multi_record_cluster_means_zero_not_an_error():
     names = {"a": "x y", "b": "p q", "c": None}
     for clusters in ([], mk([["a"], ["b"], ["c"]])):
         out = signals(clusters, names)
-        assert out[K_VAR] == 0.0 and out[K_COUNT] == 0 and out[K_FLAGGED] == []
+        assert out[K_VAR] == 0.0
+        assert out[K_COUNT] == 0
+        assert out[K_FLAGGED] == []
         json.dumps(out, allow_nan=False)
 
 
@@ -547,31 +556,38 @@ def test_f_reuses_the_existing_function_and_defines_no_second_one():
 
 
 # ══ G. the flag (user decision c): derived from the run's own data, a count + which clusters ═════
-@pytest.mark.parametrize("seed,k", [(30, 2), (31, 2), (32, 3), (33, 3), (34, 4)])
+@pytest.mark.parametrize(("seed", "k"), [(30, 2), (31, 2), (32, 3), (33, 3), (34, 4)])
 def test_g_planted_incoherent_cluster_is_flagged_and_nothing_coherent_is(seed, k):
     names, clusters, bad, _ = planted_run(seed, k)
     out = signals(clusters, names)
-    assert set(out[K_FLAGGED]) == bad and out[K_COUNT] == len(bad) == 1, (
+    assert set(out[K_FLAGGED]) == bad, (
+        out[K_FLAGGED],
+        bad,
+        out[K_THR],
+    )
+    assert out[K_COUNT] == len(bad) == 1, (
         out[K_FLAGGED],
         bad,
         out[K_THR],
     )
 
 
-@pytest.mark.parametrize("seed,k", [(30, 2), (31, 3)])
+@pytest.mark.parametrize(("seed", "k"), [(30, 2), (31, 3)])
 def test_g_two_incoherent_clusters_and_a_lone_incoherent_pair(seed, k):
     names, clusters, bad, _ = planted_run(seed, k, merge=((0, 1), (2, 3)), pair_of_singletons=True)
     assert len(bad) == 3
     out = signals(clusters, names)
-    assert set(out[K_FLAGGED]) == bad and out[K_COUNT] == 3, (out[K_FLAGGED], bad)
+    assert set(out[K_FLAGGED]) == bad, (out[K_FLAGGED], bad)
+    assert out[K_COUNT] == 3, (out[K_FLAGGED], bad)
 
 
-@pytest.mark.parametrize("seed,k", [(30, 2), (31, 2), (32, 3), (33, 3), (34, 4), (35, 2)])
+@pytest.mark.parametrize(("seed", "k"), [(30, 2), (31, 2), (32, 3), (33, 3), (34, 4), (35, 2)])
 def test_g_a_run_of_coherent_clusters_flags_nothing(seed, k):
     """The false-positive negative: variants (case, punctuation, a typo, a legal-form suffix) are not incoherence."""
     w = coherent_world(seed, k)
     out = signals(mk(w["truth"]), names_of(w["records"]))
-    assert out[K_COUNT] == 0 and out[K_FLAGGED] == [], (out[K_FLAGGED], out[K_THR])
+    assert out[K_COUNT] == 0, (out[K_FLAGGED], out[K_THR])
+    assert out[K_FLAGGED] == [], (out[K_FLAGGED], out[K_THR])
 
 
 def test_g_giant_cluster_among_coherent_ones_is_flagged():
@@ -580,7 +596,8 @@ def test_g_giant_cluster_among_coherent_ones_is_flagged():
     giant = [r for g in truth[:6] for r in g]  # six entities fused: the shape of a giant component
     clusters = mk([giant, *truth[6:]])
     out = signals(clusters, names_of(w["records"]))
-    assert out[K_FLAGGED] == [clusters[0]["cluster_id"]] and out[K_COUNT] == 1
+    assert out[K_FLAGGED] == [clusters[0]["cluster_id"]]
+    assert out[K_COUNT] == 1
 
 
 def test_g_singletons_and_missing_names_are_never_evidence_of_incoherence():
@@ -592,7 +609,8 @@ def test_g_singletons_and_missing_names_are_never_evidence_of_incoherence():
     lone = [[r] for g in truth[1:3] for r in g]  # wholly different names, but each alone
     clusters = mk([odd, *lone, *truth[3:]])
     out = signals(clusters, names)
-    assert out[K_COUNT] == 0 and out[K_FLAGGED] == [], out[K_FLAGGED]
+    assert out[K_COUNT] == 0, out[K_FLAGGED]
+    assert out[K_FLAGGED] == [], out[K_FLAGGED]
 
 
 def test_g_flag_is_independent_of_input_order():
@@ -605,7 +623,8 @@ def test_g_flag_is_independent_of_input_order():
         ]
         rng.shuffle(shuffled)
         out = signals(shuffled, dict(rng.sample(sorted(names.items()), len(names))))
-        assert set(out[K_FLAGGED]) == bad and out[K_COUNT] == base[K_COUNT]
+        assert set(out[K_FLAGGED]) == bad
+        assert out[K_COUNT] == base[K_COUNT]
         assert out[K_THR] == pytest.approx(base[K_THR])
 
 
@@ -616,7 +635,8 @@ def test_g_threshold_is_exposed_and_comes_from_the_data():
         names, clusters, bad, _ = planted_run(seed, k)
         out = signals(clusters, names)
         assert set(out[K_FLAGGED]) == bad
-        assert isinstance(out[K_THR], float) and 0.0 <= out[K_THR] <= 1.0, out[K_THR]
+        assert isinstance(out[K_THR], float), out[K_THR]
+        assert 0.0 <= out[K_THR] <= 1.0, out[K_THR]
         thr[label] = out[K_THR]
     assert thr["short"] != thr["long"], f"identical threshold on different corpora: {thr}"
 
@@ -630,12 +650,13 @@ def test_g_coherent_non_latin_names_are_not_incoherent():
     names.update(extra)
     clusters += mk([[f"j{i}0", f"j{i}1"] for i in range(4)], prefix="jp")
     out = signals(clusters, names)
-    assert out[K_COUNT] == 0 and out[K_FLAGGED] == []
+    assert out[K_COUNT] == 0
+    assert out[K_FLAGGED] == []
 
 
 # ══ H. robustness: empty / singletons / None names ═══════════════════════════════════════════
 @pytest.mark.parametrize(
-    "clusters,names",
+    ("clusters", "names"),
     [
         ([], {}),
         ([], {"a": "x"}),
@@ -667,8 +688,10 @@ def test_h_every_record_alone_every_name_identical_is_all_homonymy_no_variation(
     names = {f"r{i}": "same name" for i in range(6)}
     out = signals(mk([[r] for r in names]), names)
     assert out[K_HOM] == pytest.approx(1.0)  # one name, six clusters: the under-merge signature
-    assert out[K_VAR] == 0.0 and out[K_COUNT] == 0
-    assert hill_q(out[K_HILL], 0) == pytest.approx(6) and hill_q(out[K_HILL], 2) == pytest.approx(6)
+    assert out[K_VAR] == 0.0
+    assert out[K_COUNT] == 0
+    assert hill_q(out[K_HILL], 0) == pytest.approx(6)
+    assert hill_q(out[K_HILL], 2) == pytest.approx(6)
 
 
 # ══ I. the run report: build_reconciliation_report carries the signals (flag 5, ownership row P16) ═══
@@ -693,12 +716,15 @@ def test_i_report_carries_the_signals_flag_count_and_run_one_unavailable(tmp_pat
     names, clusters, bad, w = planted_run(30)
     state = _state(w["records"], clusters, tmp_path / "q.json")
     q = _report(state)["entities"]["company"][QUALITY_KEY]
-    assert q[K_COUNT] == 1 and set(q[K_FLAGGED]) == bad
-    assert q[K_B3] is None and "not available" in q[K_B3_NOTE].lower()
+    assert q[K_COUNT] == 1
+    assert set(q[K_FLAGGED]) == bad
+    assert q[K_B3] is None
+    assert "not available" in q[K_B3_NOTE].lower()
     json.dumps(_report(state), allow_nan=False)  # the whole report stays serialisable (run 2 below)
     # the same run asked again (gate preview, then the load report) is NOT a second run
     again = _report(state)["entities"]["company"][QUALITY_KEY]
-    assert again[K_B3] is None and "not available" in again[K_B3_NOTE].lower()
+    assert again[K_B3] is None
+    assert "not available" in again[K_B3_NOTE].lower()
     q2 = _report({**state, "run_id": "p16-run2"})["entities"]["company"][QUALITY_KEY]
     assert q2[K_B3] == pytest.approx(1.0)
     assert _report({**state, "run_id": "p16-run2"})["entities"]["company"][QUALITY_KEY][
@@ -717,17 +743,20 @@ def test_i_report_reads_names_the_way_the_engine_does_and_keeps_existing_keys(tm
         recs.append(r)
     rep = _report(_state(recs, clusters, tmp_path / "q.json"))
     ent = rep["entities"]["company"]
-    assert ent[QUALITY_KEY][K_COUNT] == 1 and set(ent[QUALITY_KEY][K_FLAGGED]) == bad
+    assert ent[QUALITY_KEY][K_COUNT] == 1
+    assert set(ent[QUALITY_KEY][K_FLAGGED]) == bad
     for key in ("clusters_formed", "extracted_total", "auto_merged_clusters"):
         assert key in ent
-    assert "data_quality" in rep and "grade" in rep["data_quality"]
+    assert "data_quality" in rep
+    assert "grade" in rep["data_quality"]
 
 
 def test_i_report_without_a_history_path_or_clusters_does_not_crash(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     names, clusters, _, w = planted_run(30)
     q = _report(_state(w["records"], clusters))["entities"]["company"][QUALITY_KEY]
-    assert q[K_B3] is None and "not available" in q[K_B3_NOTE].lower()
+    assert q[K_B3] is None
+    assert "not available" in q[K_B3_NOTE].lower()
     st = _state(
         w["records"], [], tmp_path / "q.json"
     )  # an entity that was extracted but never clustered

@@ -55,7 +55,7 @@ class TestRealTableNameResolution:
     idealized English word."""
 
     @pytest.mark.parametrize(
-        "concept,table_name",
+        ("concept", "table_name"),
         [
             ("finance", "finance"),
             ("finance", "finance_budget"),

@@ -227,13 +227,15 @@ def test_2d_reduction_ratio_extremes_and_empty_input() -> None:
     allp = [(x, y) for i, x in enumerate(ids) for y in ids[i + 1 :]]
     assert fn(EX1, allp)[K_RR] == pytest.approx(0.0)
     none = fn(EX1, [])
-    assert none[K_RR] == pytest.approx(1.0) and none[K_CAND] == 0
+    assert none[K_RR] == pytest.approx(1.0)
+    assert none[K_CAND] == 0
     for recs in (
         [],
         EX1[:1],
     ):  # no comparisons exist: RR undefined -> absent, never a guess; no crash
         rep = fn(recs, [])
-        assert rep[K_TOTAL] == 0 and K_RR not in rep
+        assert rep[K_TOTAL] == 0
+        assert K_RR not in rep
 
 
 def test_2e_no_ground_truth_means_no_pc_pq_and_no_placeholder() -> None:
@@ -282,13 +284,15 @@ def test_2g_engine_stage_counts_reported_and_consistent_with_report() -> None:
         "pairs_pruned_by_purging_ub",
         "pairs_pruned_by_meta_blocking",
     ):
-        assert isinstance(stats.get(key), int) and stats[key] >= 0, (key, stats)
+        assert isinstance(stats.get(key), int), (key, stats)
+        assert stats[key] >= 0, (key, stats)
     assert stats["candidate_pairs"] == len(pairs)
     rep = _report_fn()(recs, pairs)
     assert rep[K_CAND] == stats["candidate_pairs"] == len(pairs)
     n = len(recs)
     assert rep[K_RR] == pytest.approx(1 - len(pairs) / (n * (n - 1) // 2))
-    assert rep[K_k] == pytest.approx(rep[K_SUM] / n) and rep[K_K] == pytest.approx(rep[K_SUM] / 2)
+    assert rep[K_k] == pytest.approx(rep[K_SUM] / n)
+    assert rep[K_K] == pytest.approx(rep[K_SUM] / 2)
     assert not (GT_KEYS & set(rep))
 
 
@@ -306,7 +310,8 @@ def test_3b_truth_order_and_duplicates_do_not_matter() -> None:
     flipped = [(b, a) for a, b in EX1_TRUTH] + [EX1_TRUTH[0]]
     for t in (flipped, set(EX1_TRUTH), tuple(EX1_TRUTH)):
         rep = fn(EX1, EX1_CAND, truth=t)
-        assert rep[K_PC] == pytest.approx(1 / 3) and rep[K_PQ] == pytest.approx(1 / 2)
+        assert rep[K_PC] == pytest.approx(1 / 3)
+        assert rep[K_PQ] == pytest.approx(1 / 2)
 
 
 def test_3c_truth_none_vs_given_only_adds_the_two_keys() -> None:
@@ -318,11 +323,13 @@ def test_3c_truth_none_vs_given_only_adds_the_two_keys() -> None:
 def test_3d_pc_pq_extremes_and_undefined_ratios_are_absent_not_zero() -> None:
     fn = _report_fn()
     full = fn(EX1, EX1_CAND, truth=EX1_CAND)
-    assert full[K_PC] == pytest.approx(1.0) and full[K_PQ] == pytest.approx(1.0)
+    assert full[K_PC] == pytest.approx(1.0)
+    assert full[K_PQ] == pytest.approx(1.0)
     miss = fn(
         EX1, EX1_CAND, truth=[P("d", "e")]
     )  # genuinely retained nothing true: 0.0 is a real value
-    assert miss[K_PC] == pytest.approx(0.0) and miss[K_PQ] == pytest.approx(0.0)
+    assert miss[K_PC] == pytest.approx(0.0)
+    assert miss[K_PQ] == pytest.approx(0.0)
     assert K_PQ not in fn(EX1, [], truth=EX1_TRUTH)  # 0 retained pairs: PQ is 0/0
     assert fn(EX1, [], truth=EX1_TRUTH)[K_PC] == pytest.approx(0.0)  # but PC = 0/3 is real
     assert K_PC not in fn(EX1, EX1_CAND, truth=set())  # 0 true pairs: PC is 0/0, undefined
@@ -419,5 +426,6 @@ def test_5c_report_function_has_no_numeric_literal_beyond_structural() -> None:
 
 def test_5d_checkers_detect_a_violation() -> None:
     assert numeric_literals(ast.parse("def f(x):\n    return x * 0.37 + 200")) == {0.37, 200}
-    assert CORPUS_RE.search("if name.endswith('Berhad'):") and CORPUS_RE.search("table = 'staff'")
+    assert CORPUS_RE.search("if name.endswith('Berhad'):")
+    assert CORPUS_RE.search("table = 'staff'")
     assert not CORPUS_RE.search("def blocking_report(records, candidates, truth=None):")

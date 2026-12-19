@@ -437,7 +437,10 @@ def test_5c2_no_numeric_literals_in_discovery_code():
 
 def test_5c3_no_overlap_threshold_in_build_join_graph():
     src = ast.get_source_segment(JG_SRC.read_text(), _funcs(JG_SRC)["build_join_graph"])
-    assert "_VERIFIED_THRESHOLD" not in src and "_PROBABLE_THRESHOLD" not in src, (
+    assert "_VERIFIED_THRESHOLD" not in src, (
+        "a fixed overlap cut-off decides edge acceptance; the cliff replaces it"
+    )
+    assert "_PROBABLE_THRESHOLD" not in src, (
         "a fixed overlap cut-off decides edge acceptance; the cliff replaces it"
     )
 

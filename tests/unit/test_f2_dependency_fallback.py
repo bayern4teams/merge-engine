@@ -140,7 +140,8 @@ class TestBreakFallbackCycles:
     def test_no_cycle_untouched(self) -> None:
         tree = {"company": [], "person": ["company"]}
         out, removed = _break_fallback_cycles(tree, [])
-        assert out == tree and removed == []
+        assert out == tree
+        assert removed == []
 
     def test_heuristic_pair_cycle_broken_with_report(self) -> None:
         tree = {"company": ["company_industry"], "company_industry": ["company"]}
@@ -148,7 +149,8 @@ class TestBreakFallbackCycles:
         assert not _cyclic(out)
         order = topological_sort(out)  # must not raise
         assert {"company", "company_industry"} == set(order)
-        assert len(removed) == 1 and "company" in removed[0]
+        assert len(removed) == 1
+        assert "company" in removed[0]
 
     def test_declared_edge_never_cut_while_a_heuristic_remains(self) -> None:
         matrix = [
@@ -176,7 +178,8 @@ class TestBreakFallbackCycles:
         ]
         tree = {"a": ["b"], "b": ["a"]}
         out, removed = _break_fallback_cycles(tree, matrix)
-        assert not _cyclic(out) and len(removed) == 1
+        assert not _cyclic(out)
+        assert len(removed) == 1
 
 
 class TestNodeDegradesToGate:

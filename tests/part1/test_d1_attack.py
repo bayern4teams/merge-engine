@@ -135,7 +135,8 @@ def test_a_below_budget_is_todays_value_above_budget_is_exact_overlap(seed):
         new = idf_soft_similarity(t1, t2, df, n, token_sim=cnt)
         old = _reference(t1, t2, df, n)
         if new is None or old is None:
-            assert new is None and old is None
+            assert new is None
+            assert old is None
             continue
         if cnt.calls:  # soft path taken: must be bit-for-bit today's answer
             soft += 1
@@ -144,7 +145,8 @@ def test_a_below_budget_is_todays_value_above_budget_is_exact_overlap(seed):
             exact += 1
             assert abs(new - _exact_overlap(t1, t2, df, n)) < 1e-9
             assert new <= old + 1e-9
-    assert soft >= 100 and exact >= 100, (soft, exact)  # the fuzz really crosses the switch
+    assert soft >= 100, (soft, exact)
+    assert exact >= 100, (soft, exact)  # the fuzz really crosses the switch
 
 
 def test_a_identical_and_subset_pairs_make_no_token_sim_call_when_nothing_unmatched():
@@ -170,7 +172,8 @@ def test_b_calls_never_exceed_advertised_bound_and_scores_are_symmetric():
         s2 = idf_soft_similarity(b, a, df, n, token_sim=c2)
         assert c1.calls == c2.calls  # the budget expression is symmetric
         if s1 is None or s2 is None:
-            assert s1 is None and s2 is None
+            assert s1 is None
+            assert s2 is None
         else:
             assert abs(s1 - s2) < 1e-9
         worst = max(worst, c1.calls / (len(a) + len(b)))

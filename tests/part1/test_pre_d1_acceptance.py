@@ -317,7 +317,8 @@ def test_e_multi_field_entity_scores_are_unchanged():
     ids = [_record_id(r) for r in recs]
     for (kind, i, j), want in GUARD_PAIRS.items():
         got = sc.get(frozenset((ids[i], ids[j])))
-        assert got is not None and abs(got - want) <= 1e-6, (kind, i, j, got, want)
+        assert got is not None, (kind, i, j, got, want)
+        assert abs(got - want) <= 1e-6, (kind, i, j, got, want)
     assert len(sc) == GUARD_COUNT
     assert abs(sum(sc.values()) - GUARD_SUM) <= 1e-6, (sum(sc.values()), GUARD_SUM)
 

@@ -119,7 +119,8 @@ def test_c3_sample_smaller_than_table_sets_complete_false_and_duplicates_inside_
         rows["jx"]["b_ref"][0],
     )
     r = classify(rows, e, sample_size=50)
-    assert r["junction"] and r["junction"][0]["complete"] is False  # suggestive, flagged
+    assert r["junction"]
+    assert r["junction"][0]["complete"] is False
     r = classify(rows, e, sample_size=1000)
     assert "jx" not in names(r, "junction")
 
@@ -327,7 +328,9 @@ def test_a1_case_variant_of_a_primary_column_name_stays_on_primary():
         {"industry": _cols("id", "name", "_loaded_at")},
     )
     m = res["field_mapping"].get("Industry")
-    assert m and m["dest_table"] == "company" and m["dest_column"] == "industry", m
+    assert m, m
+    assert m["dest_table"] == "company", m
+    assert m["dest_column"] == "industry", m
 
 
 def test_a1b_camel_case_variant_of_primary_column_stays_on_primary():
@@ -337,7 +340,8 @@ def test_a1b_camel_case_variant_of_primary_column_stays_on_primary():
         {"product_category": _cols("id", "name", "_loaded_at")},
     )
     m = res["field_mapping"].get("productCategory")
-    assert m and m["dest_table"] == "company", m
+    assert m, m
+    assert m["dest_table"] == "company", m
 
 
 def test_a2_exact_primary_column_still_wins():
@@ -375,7 +379,8 @@ def test_a3b_dimension_label_skips_a_numeric_first_column():
         entity="account",
     )
     m = res["field_mapping"].get("segment")
-    assert m and m["dest_column"] == "name", m
+    assert m, m
+    assert m["dest_column"] == "name", m
 
 
 def test_a4_child_family_table_is_not_a_dimension_target():
@@ -464,13 +469,18 @@ def test_b2_mixed_null_blank_whitespace_no_row_no_link():
     names_ = sorted(r["name"] for r in d.rows["industry"].values())
     assert names_ == ["a"], names_
     links = [d.rows["company"][f"c{i}"].get("industry_id") for i in range(6)]
-    assert links[1] is None and links[2] is None and links[3] is None and links[5] is None
-    assert links[0] == links[4] and links[0] is not None
+    assert links[1] is None
+    assert links[2] is None
+    assert links[3] is None
+    assert links[5] is None
+    assert links[0] == links[4]
+    assert links[0] is not None
 
 
 def test_b2b_all_blank_batch_writes_no_dimension_and_succeeds():
     d, res = load([None, "", "  "])
-    assert res["success"] and not d.rows["industry"]
+    assert res["success"]
+    assert not d.rows["industry"]
 
 
 def test_b2c_text_stored_untrimmed_or_trimmed_is_consistent_with_link():
@@ -506,7 +516,7 @@ def test_b3_dimension_with_required_non_fk_column_fails_loudly_or_skips_cleanly(
     try:
         _, res = load(["a", "b", "c"], dest=d)
     except Exception as exc:  # a raised error is acceptable ONLY if the parent was not written
-        assert not d.rows["company"], f"parent rows written although the dimension failed: {exc}"
+        assert not d.rows["company"], f"parent rows written although the dimension failed: {exc}"  # noqa: PT017  # C5: reason=the exception is optional here and the assert checks the double's rows, not exc; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
         return
     # no exception: either failure is reported, or dimension skipped with dropped_fields reported
     child = res.get("child_tables", {}).get("industry", {})

@@ -8,6 +8,7 @@ measured and REPORTED, never asserted (owner rule: no quality assertion).
 
 from __future__ import annotations
 
+import contextlib
 import threading
 import time
 from typing import Any
@@ -64,7 +65,8 @@ def test_a2_create_then_replay(svc: Any, sql: Any, itest_schema: str) -> None:
     assert sql.fetchone()[0] == 1
 
     r2 = _resolve_one(svc, "a2:1", {"name": "Acme Industries LLC", "country": "US"})
-    assert r2["id"] == rid and r2.get("idempotent_replay") is True
+    assert r2["id"] == rid
+    assert r2.get("idempotent_replay") is True
     assert count(sql, "companies", s) == 1
     assert count(sql, "er_enrichment_record", s) == 1
     assert count(sql, "er_idempotency", s) == 1
@@ -121,7 +123,8 @@ def test_a7_write_during_load_gets_503(svc: Any, dest: Any, itest_schema: str) -
                     ]
                 }
             )
-        assert exc.value.status == 503 and exc.value.code == "LOAD_RUNNING"
+        assert exc.value.status == 503
+        assert exc.value.code == "LOAD_RUNNING"
         # read paths stay up (D-49): search answers during the pause
         status, _ = svc.run_search(
             {
@@ -150,7 +153,8 @@ def test_a5_enrichment_row_persists(svc: Any, sql: Any, itest_schema: str) -> No
     r = _resolve_one(svc, "a5:1", {"name": "Gamma Analytics", "notes": "from enrichment"})
     assert count(sql, "companies", itest_schema, "notes = %s", ("from enrichment",)) == 1
     r2 = _resolve_one(svc, "a5:2", {"name": "Gamma Analytics", "country": "US"})
-    assert r2["decision"] == "MATCHED" and r2["id"] == r["id"]
+    assert r2["decision"] == "MATCHED"
+    assert r2["id"] == r["id"]
 
 
 # item 5 BATCH half + 17 (batch side) — the P21g-1 silent-value-loss failure
@@ -332,7 +336,8 @@ def test_a6_inferred_never_overwrites(svc: Any, sql: Any, itest_schema: str) -> 
         "VALUES ('src-owned-1', 'Delta Mining', 'AU')"
     )
     r = _resolve_one(svc, "a6:1", {"name": "Delta Mining"})
-    assert r["decision"] == "MATCHED" and r["id"] == "src-owned-1"
+    assert r["decision"] == "MATCHED"
+    assert r["id"] == "src-owned-1"
     svc.patch_entity(
         "companies",
         "src-owned-1",
@@ -399,7 +404,8 @@ def test_a10_12_13_band_search_and_choice(svc: Any, sql: Any, itest_schema: str)
     assert a["decision"] == "CREATED"
     b = _resolve_one(svc, "band:b", {"name": "Epsilon Foundry Co"})
     assert b["decision"] == "AMBIGUOUS", b
-    assert b["candidates"] and b["differing_fields"] == ["name"]
+    assert b["candidates"]
+    assert b["differing_fields"] == ["name"]
 
     # item 12: search says the same thing and writes NOTHING
     before = (
@@ -420,7 +426,8 @@ def test_a10_12_13_band_search_and_choice(svc: Any, sql: Any, itest_schema: str)
     )
     assert status == 200
     res = body["results"][0]
-    assert res["would_decide"] == "AMBIGUOUS" and res["candidates"]
+    assert res["would_decide"] == "AMBIGUOUS"
+    assert res["candidates"]
     after = (
         count(sql, "companies", s),
         count(sql, "er_idempotency", s),
@@ -431,17 +438,20 @@ def test_a10_12_13_band_search_and_choice(svc: Any, sql: Any, itest_schema: str)
     # item 13: choice {id} beats the bars, decided_by client
     chosen = b["candidates"][0]["id"]
     r = _resolve_one(svc, "band:c", {"name": "Epsilon Foundry Co"}, choice={"id": chosen})
-    assert r["decision"] == "MATCHED" and r["id"] == chosen
+    assert r["decision"] == "MATCHED"
+    assert r["id"] == chosen
     assert r.get("decided_by") == "client"
     r2 = _resolve_one(
         svc, "band:d", {"name": "Epsilon Foundry Co"}, choice={"id": "er_never_issued"}
     )
-    assert r2["decision"] == "INVALID" and r2["error"] == "UNKNOWN_ID"
+    assert r2["decision"] == "INVALID"
+    assert r2["error"] == "UNKNOWN_ID"
     # choice {new:true} while a candidate crosses auto_match → MATCH_APPEARED
     _plant_band(svc.conn, s, auto=0.5, review=0.10)
     svc.invalidate("companies")
     r3 = _resolve_one(svc, "band:e", {"name": "Epsilon Foundry"}, choice={"new": True})
-    assert r3["decision"] == "MATCHED" and r3.get("reason") == "MATCH_APPEARED"
+    assert r3["decision"] == "MATCHED"
+    assert r3.get("reason") == "MATCH_APPEARED"
     assert count(sql, "companies", s, "name = %s", ("Epsilon Foundry",)) == 1
 
 
@@ -450,7 +460,8 @@ def test_a14_per_attempt_keys(svc: Any, sql: Any, itest_schema: str) -> None:
     r1 = _resolve_one(svc, "run1:x", {"name": "Zeta Logistics"})
     assert r1["decision"] == "CREATED"
     rp = _resolve_one(svc, "run1:x", {"name": "Zeta Logistics"})
-    assert rp.get("idempotent_replay") is True and rp["id"] == r1["id"]
+    assert rp.get("idempotent_replay") is True
+    assert rp["id"] == r1["id"]
     _, body = svc.run_resolve(
         {
             "items": [
@@ -477,7 +488,8 @@ def test_a11_extra_never_a_column(svc: Any, sql: Any, itest_schema: str) -> None
     sql.execute(f'SELECT * FROM "{itest_schema}".companies WHERE id = %s', (r["id"],))
     cols = [d[0] for d in sql.description]
     row = dict(zip(cols, sql.fetchone(), strict=True))
-    assert "weird_key" not in cols and "weird_key" not in row.values()
+    assert "weird_key" not in cols
+    assert "weird_key" not in row.values()
     assert count(sql, "er_enrichment_record", itest_schema) >= 1  # kept in the ledger
 
 
@@ -499,7 +511,8 @@ def test_a20_size_pushback(svc: Any, sql: Any, itest_schema: str) -> None:
     )
     assert status == 200
     r = body["results"][0]
-    assert r["decision"] == "CREATED" and r.get("truncated") is True
+    assert r["decision"] == "CREATED"
+    assert r.get("truncated") is True
     sql.execute(
         f"SELECT length(coalesce(source_text, '')) FROM \"{itest_schema}\"."
         "er_enrichment_record WHERE entity_type = 'companies'"
@@ -524,7 +537,8 @@ def test_a18_history(svc: Any, sql: Any, itest_schema: str) -> None:
         ("companies", "a18-old", rid),
     )
     merged = svc.get_history("companies", "a18-old", None)
-    assert merged["id"] == rid and merged["redirected_from"] == "a18-old"
+    assert merged["id"] == rid
+    assert merged["redirected_from"] == "a18-old"
 
 
 # items 4 + 17 (batch half): the load hooks, driven through the very function
@@ -574,19 +588,22 @@ def test_g3_hooks_redirect_version_history(svc: Any, sql: Any, itest_schema: str
             ]
         },
     )
-    assert stats["redirects"] == 1 and stats["history"] == 1
+    assert stats["redirects"] == 1
+    assert stats["history"] == 1
     sql.execute(f'SELECT new_id FROM "{s}".er_redirect WHERE old_id = %s', ("A-111",))
     assert sql.fetchone()[0] == "B-222"
     sql.execute(f'SELECT version FROM "{s}".er_entity_version WHERE id = %s', ("B-222",))
     assert sql.fetchone()[0] == 1
     ent = svc.get_entity("companies", "A-111")
-    assert ent["id"] == "B-222" and ent["redirected_from"] == "A-111"
+    assert ent["id"] == "B-222"
+    assert ent["redirected_from"] == "A-111"
     sql.execute(
         f'SELECT reason, attempted FROM "{s}".er_field_history '
         "WHERE id = 'B-222' AND field = 'country'"
     )
     reason, attempted = sql.fetchone()
-    assert reason == "HIGHER_PRIORITY_SOURCE" and attempted == "US "
+    assert reason == "HIGHER_PRIORITY_SOURCE"
+    assert attempted == "US "
 
 
 # item 19: a human split records er_split for every part + survivor redirect.
@@ -610,7 +627,8 @@ def test_l_hook_split_rows(svc: Any, sql: Any, itest_schema: str) -> None:
         "WHERE record_id = 'o1:t:10'"
     )
     stats = write_load_side_effects(svc.conn, "r2", snap, {}, {})
-    assert stats["splits"] == 2 and stats["redirects"] == 1
+    assert stats["splits"] == 2
+    assert stats["redirects"] == 1
     sql.execute(f"SELECT count(*) FROM \"{s}\".er_split WHERE id = 'SPLIT-1'")
     assert sql.fetchone()[0] == 2
     sql.execute(f"SELECT new_id FROM \"{s}\".er_redirect WHERE old_id = 'SPLIT-1'")
@@ -618,7 +636,9 @@ def test_l_hook_split_rows(svc: Any, sql: Any, itest_schema: str) -> None:
 
 
 def _register_cert_type(svc: Any) -> None:
-    try:
+    # every exception tolerated, as before: the except it replaces carried an
+    # `assert ... or True` that could never fail (PT017 fix, no behaviour change)
+    with contextlib.suppress(Exception):  # already registered by another test — fine
         svc.register_extension_type(
             "certifications",
             {
@@ -627,8 +647,6 @@ def _register_cert_type(svc: Any) -> None:
                 "required_fields": ["name"],
             },
         )
-    except Exception as exc:  # already registered by another test — fine
-        assert "TYPE_TAKEN" not in str(exc) or True
 
 
 # items 15 + 17: ledger-first writes against mongod, verified in Mongo + SQL.
@@ -677,7 +695,8 @@ def test_j_extension_store_ledger_first(
     # direct Mongo query: the doc exists under _id = the ER id (NOT a Mongo
     # ObjectId), with this run's payload
     docs = list(mongo_db["certifications"].find({"_id": eid}))
-    assert len(docs) == 1 and docs[0]["name"] == "ISO-9001"
+    assert len(docs) == 1
+    assert docs[0]["name"] == "ISO-9001"
     # Postgres side of the ledger agrees (SQL)
     assert count(sql, "er_entity_version", s, "id = %s", (eid,)) == 1
     assert count(sql, "merge_engine_entity_map", s, "cluster_id = %s", (eid,)) == 1
@@ -720,7 +739,8 @@ def test_j_extension_store_ledger_first(
             ]
         }
     )
-    assert status_u == 200 and body_u["results"][0]["decision"] == "CREATED"
+    assert status_u == 200
+    assert body_u["results"][0]["decision"] == "CREATED"
 
 
 # item 16: crash between reserve and upsert → sweep replays, no double issue.
@@ -826,7 +846,8 @@ def test_h_routes_over_http(svc: Any, monkeypatch: pytest.MonkeyPatch) -> None:
                 ]
             },
         )
-        assert r.status_code == 200 and r.json()["results"][0]["decision"] == "CREATED"
+        assert r.status_code == 200
+        assert r.json()["results"][0]["decision"] == "CREATED"
         eid = r.json()["results"][0]["id"]
         assert "_status" not in r.json()["results"][0]
 
@@ -839,16 +860,19 @@ def test_h_routes_over_http(svc: Any, monkeypatch: pytest.MonkeyPatch) -> None:
             headers={**key, "If-Match": etag},
             json={"set": {"country": "NL"}},
         )
-        assert r.status_code == 200 and int(r.headers["etag"].strip('"')) == 2
+        assert r.status_code == 200
+        assert int(r.headers["etag"].strip('"')) == 2
         r = client.patch(
             f"/v1/entities/companies/{eid}",
             headers={**key, "If-Match": '"99"'},
             json={"set": {"country": "XX"}},
         )
-        assert r.status_code == 412 and r.json()["error"] == "VERSION_CONFLICT"
+        assert r.status_code == 412
+        assert r.json()["error"] == "VERSION_CONFLICT"
 
         r = client.get("/v1/entities/companies/never-issued-xyz", headers=key)
-        assert r.status_code == 404 and r.json()["error"] == "NOT_FOUND"
+        assert r.status_code == 404
+        assert r.json()["error"] == "NOT_FOUND"
     finally:
         er_routes.reset_service()
 
@@ -906,4 +930,5 @@ def test_a8_9_measured_performance_and_recall(
     record_property("p21_recall_at_5", f"{recall5:.2f}")
     print(f"\nMEASURED p95={p95:.1f}ms recall@5={recall5:.2f} — reported, not asserted")
     # only the mechanical parts are asserted: the service answers at all
-    assert p95 > 0 and 0.0 <= recall5 <= 1.0
+    assert p95 > 0
+    assert 0.0 <= recall5 <= 1.0

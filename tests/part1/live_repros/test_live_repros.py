@@ -59,7 +59,8 @@ def test_p10_single_entity_giant_cluster_is_refused():
     g = pre_load_gate(state)
     inv = g["invariants"]["largest_cluster_share"]
     assert inv["measured"] > inv["threshold"]  # the defect's precondition holds
-    assert inv["violated"] and g["would_fail"]
+    assert inv["violated"]
+    assert g["would_fail"]
 
 
 def test_api_feedback_forwards_band_decisions():

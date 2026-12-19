@@ -190,7 +190,7 @@ def test_transient_error_then_success_returns_answer_and_keeps_json_mode(name: s
 def test_persistent_error_raises(name: str) -> None:
     """Guard: callers keep the heuristic fallback, so a hard failure must surface."""
     c, stub = _client([TRANSIENT[name]() for _ in range(12)])
-    with pytest.raises(Exception) as ei:
+    with pytest.raises(type(TRANSIENT[name]())) as ei:
         asyncio.run(c.call("sys", "q", json_mode=True))
     assert not isinstance(ei.value, AssertionError), "retried without bound"
     assert stub.calls, "the model was never called"
@@ -199,7 +199,7 @@ def test_persistent_error_raises(name: str) -> None:
 @pytest.mark.parametrize("name", ["event_loop_closed", "httpx_connect_error"])
 def test_persistent_error_does_not_set_json_mode_unsupported(name: str) -> None:
     c, _ = _client([TRANSIENT[name]() for _ in range(12)])
-    with pytest.raises(Exception):
+    with pytest.raises(type(TRANSIENT[name]())):
         asyncio.run(c.call("sys", "q", json_mode=True))
     assert c._json_mode_unsupported is False
 
@@ -233,7 +233,8 @@ def test_quota_error_advances_model_chain(json_mode: bool) -> None:
     """Guard: a quota error on m1 moves to m2 and returns m2's answer (as today)."""
     c, _ = _quota_client(("m2",), {"m1"})
     assert asyncio.run(c.call("sys", "q", json_mode=json_mode)) == OK
-    assert c.model_name == "m2" and c._model_chain_idx == 1
+    assert c.model_name == "m2"
+    assert c._model_chain_idx == 1
 
 
 def test_quota_error_does_not_set_json_mode_unsupported() -> None:
@@ -318,7 +319,8 @@ def test_real_second_event_loop_first_call_keeps_json_mode(monkeypatch: pytest.M
         srv.shutdown()
         srv.server_close()
     fmts = [b.get("response_format") for b in _Handler.bodies]
-    assert flag1 is False and flag2 is False, f"JSON mode disabled by loop reuse ({flag1}, {flag2})"
+    assert flag1 is False, f"JSON mode disabled by loop reuse ({flag1}, {flag2})"
+    assert flag2 is False, f"JSON mode disabled by loop reuse ({flag1}, {flag2})"
     assert fmts == [{"type": "json_object"}] * 2, fmts
 
 

@@ -172,7 +172,8 @@ def test_5_pair_completeness_reported(big) -> None:
     stats = big["stats"]
     assert not [k for k in stats if COMPLETENESS_KEY.search(k)], "engine must not guess PC"
     prune_counts = [v for k, v in stats.items() if PRUNE_FAMILIES["meta_blocking"].search(k)]
-    assert prune_counts and all(isinstance(v, int) and v >= 0 for v in prune_counts)
+    assert prune_counts
+    assert all(isinstance(v, int) and v >= 0 for v in prune_counts)
     pc = len(big["planted"] & big["got"]) / len(big["planted"])
     print(f"[P2] harness PC vs planted truth = {pc:.3f}")
     assert pc == 1.0

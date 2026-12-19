@@ -51,7 +51,7 @@ PLAIN_APPROVE_SENT = {"approved": True, "decision": "approve", "node": GATE}
 def _spool_isolation(tmp_path, monkeypatch):
     monkeypatch.setattr(spool_mod, "SPOOL_DIR", tmp_path / "spool")
     monkeypatch.delenv("MERGE_ENGINE_DECISION_MEMORY", raising=False)
-    yield
+    return
 
 
 # ── A. API contract ──────────────────────────────────────────────────────────────────────────
@@ -79,13 +79,15 @@ THRESH = {"person": {"auto_match": 0.9, "auto_exclude": 0.6}}
 def test_a1_pair_decisions_forwarded_unchanged():
     r, sent, _ = _post_mock({"decision": "approve", "pair_decisions": PAIRS})
     assert r.status_code == 200
-    assert sent is not None and sent.get("pair_decisions") == PAIRS
+    assert sent is not None
+    assert sent.get("pair_decisions") == PAIRS
 
 
 def test_a2_band_thresholds_forwarded_unchanged():
     r, sent, _ = _post_mock({"decision": "approve", "band_thresholds": THRESH})
     assert r.status_code == 200
-    assert sent is not None and sent.get("band_thresholds") == THRESH
+    assert sent is not None
+    assert sent.get("band_thresholds") == THRESH
 
 
 def test_a3_both_together_with_the_ordinary_keys_intact():
@@ -94,7 +96,8 @@ def test_a3_both_together_with_the_ordinary_keys_intact():
     )
     assert r.status_code == 200
     assert sent is not None
-    assert sent["pair_decisions"] == PAIRS and sent["band_thresholds"] == THRESH
+    assert sent["pair_decisions"] == PAIRS
+    assert sent["band_thresholds"] == THRESH
     assert (sent["approved"], sent["decision"], sent["node"]) == (True, "approve", GATE)
 
 
@@ -121,8 +124,10 @@ def test_a6_other_gate_fields_still_forwarded_when_band_fields_present():
     r, sent, _ = _post_mock(
         {"decision": "approve", "reason": "ok", "cluster_decisions": cd, "pair_decisions": PAIRS}
     )
-    assert r.status_code == 200 and sent is not None
-    assert sent["cluster_decisions"] == cd and sent["reason"] == "ok"
+    assert r.status_code == 200
+    assert sent is not None
+    assert sent["cluster_decisions"] == cd
+    assert sent["reason"] == "ok"
     assert sent.get("pair_decisions") == PAIRS
 
 
@@ -180,7 +185,8 @@ def band_run():
     run = run_node(["P", "Q", "M", "X"], "heuristic")
     # precondition (independent of the API): P and Q are band pairs, apart; M is a clear match
     assert {fz(run.ids, "P"), fz(run.ids, "Q")} <= pending_pairs(run.pre)
-    assert fz(run.ids, "P") not in groups(run.pre) and fz(run.ids, "M") in groups(run.pre)
+    assert fz(run.ids, "P") not in groups(run.pre)
+    assert fz(run.ids, "M") in groups(run.pre)
     return run
 
 
@@ -189,7 +195,8 @@ def test_b1_merge_answer_via_api_puts_the_pair_in_one_cluster(band_run):
         band_run.pre,
         {"decision": "approve", "pair_decisions": [_pd(band_run.ids["P"], "merge")]},
     )
-    assert r.status_code == 200 and post is not None
+    assert r.status_code == 200
+    assert post is not None
     assert fz(band_run.ids, "P") in groups(post), "merge answered over REST, pair still apart"
     assert fz(band_run.ids, "M") in groups(post)
     assert fz(band_run.ids, "X") not in groups(post)
@@ -207,7 +214,8 @@ def test_b2_per_pair_answers_via_api_merge_one_keep_the_other(band_run):
             ],
         },
     )
-    assert r.status_code == 200 and post is not None
+    assert r.status_code == 200
+    assert post is not None
     assert fz(band_run.ids, "P") in groups(post)
     assert fz(band_run.ids, "Q") not in groups(post)
     assert not pending_pairs(post), "answered pairs must not be asked again"
@@ -216,7 +224,8 @@ def test_b2_per_pair_answers_via_api_merge_one_keep_the_other(band_run):
 def test_b3_plain_approve_via_api_still_merges_nothing_extra(band_run):
     """GUARD: an approve without band answers leaves the band pairs apart (unintended merges are unrecoverable)."""
     r, post = _api_resume(band_run.pre, {"decision": "approve"})
-    assert r.status_code == 200 and post is not None
+    assert r.status_code == 200
+    assert post is not None
     assert fz(band_run.ids, "P") not in groups(post)
     assert fz(band_run.ids, "Q") not in groups(post)
     assert fz(band_run.ids, "M") in groups(post)
@@ -228,7 +237,8 @@ def test_b4_empty_answers_do_not_merge_anything(band_run):
         band_run.pre,
         {"decision": "approve", "pair_decisions": [], "band_thresholds": {}},
     )
-    assert r.status_code == 200 and post is not None
+    assert r.status_code == 200
+    assert post is not None
     assert fz(band_run.ids, "P") not in groups(post)
     assert fz(band_run.ids, "Q") not in groups(post)
 
@@ -245,7 +255,8 @@ def test_b5_committed_thresholds_via_api_move_the_band(band_run):
             "band_thresholds": {"company": {"auto_match": bar, "auto_exclude": bar / 2}},
         },
     )
-    assert r.status_code == 200 and post is not None
+    assert r.status_code == 200
+    assert post is not None
     assert fz(band_run.ids, "P") in groups(post), (
         "committed bar below the pair's score had no effect"
     )
@@ -282,7 +293,8 @@ def test_b7_decision_memory_written_via_api_and_replayed(band_run, tmp_path, mon
             ],
         },
     )
-    assert r.status_code == 200 and post is not None
+    assert r.status_code == 200
+    assert post is not None
     assert mem.exists(), "no decision-memory file after band answers over REST"
     entries = json.loads(mem.read_text(encoding="utf-8"))
     assert len(entries) == 2
@@ -292,7 +304,8 @@ def test_b7_decision_memory_written_via_api_and_replayed(band_run, tmp_path, mon
     run2 = run_node(["P", "Q", "M", "X"], "heuristic")
     update = node.apply_remembered_decisions(run2.pre)
     post2 = {**run2.pre, **update}
-    assert fz(run2.ids, "P") in groups(post2) and fz(run2.ids, "Q") not in groups(post2)
+    assert fz(run2.ids, "P") in groups(post2)
+    assert fz(run2.ids, "Q") not in groups(post2)
     assert not pending_pairs(post2), (
         "second run asks again although the answers are in the memory file"
     )
@@ -336,7 +349,8 @@ def test_c2_matches_gate_offers_merge_and_keep_per_pair():
     """GREP-LEVEL: MatchBody must render per-pair merge / keep controls and hand the answers to onApprove."""
     body = _match_body(_fe("components/Gates.tsx"))
     assert "pending_merge_candidates" in body, "the gate never lists the band pairs to decide"
-    assert "keep_separate" in body and re.search(r"\bmerge\b", body)
+    assert "keep_separate" in body
+    assert re.search(r"\bmerge\b", body)
     assert "onApprove" in body, "MatchBody cannot send anything: onApprove is not in its props"
 
 

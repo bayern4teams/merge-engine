@@ -84,7 +84,8 @@ class TestValueEvidenceMapping:
             }
         )
         entry = result["field_mapping"].get("post_sted")
-        assert entry is not None and entry["dest_column"] == "city"
+        assert entry is not None
+        assert entry["dest_column"] == "city"
 
     @pytest.mark.asyncio
     async def test_identifier_separator_variants_agree(self) -> None:
@@ -98,7 +99,8 @@ class TestValueEvidenceMapping:
             }
         )
         entry = result["field_mapping"].get("orgnr")
-        assert entry is not None and entry["dest_column"] == "registration_number"
+        assert entry is not None
+        assert entry["dest_column"] == "registration_number"
 
     @pytest.mark.asyncio
     async def test_different_values_do_not_map(self) -> None:

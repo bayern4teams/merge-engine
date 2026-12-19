@@ -122,4 +122,5 @@ class TestProtectiveRankingUntouched:
         assert f({"first_name", "nickname", "username"}) == "first_name"
         assert f({"company_name", "company_id"}) == "company_name"
         assert f({"org_id", "name_id"}) == "name_id"
-        assert f({"id", "val"}) is None and f(set()) is None
+        assert f({"id", "val"}) is None
+        assert f(set()) is None

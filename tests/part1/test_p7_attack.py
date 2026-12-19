@@ -205,7 +205,8 @@ def test_a1_deep_chain_200k_no_recursion_error_and_linear_time():
     assert time.time() - t0 < 20
     assert cycles == []
     ult = [e for e in edges if e["type"] == "ULTIMATE_PARENT"]
-    assert len(ult) == n - 1 and all(e["parent"][1] == "n0" for e in ult)
+    assert len(ult) == n - 1
+    assert all(e["parent"][1] == "n0" for e in ult)
 
 
 def test_a2_many_tails_into_one_ring_report_the_ring_once():
@@ -213,7 +214,8 @@ def test_a2_many_tails_into_one_ring_report_the_ring_once():
     for i in range(50):
         up[f"t{i}"] = "a" if i % 2 else f"t{i - 1}" if i else "c"
     edges, cycles = walk(up)
-    assert len(cycles) == 1 and sorted(cycles[0]["members"]) == ["a", "b", "c"]
+    assert len(cycles) == 1
+    assert sorted(cycles[0]["members"]) == ["a", "b", "c"]
     assert not [e for e in edges if e["type"] == "ULTIMATE_PARENT"]
     assert len([e for e in edges if e["type"] == "DIRECT_PARENT"]) == len(up)
 
@@ -276,7 +278,8 @@ def test_b4_two_self_inds_on_one_table_are_distinguishable(monkeypatch):
     dp = [e for e in out["edges"] if e["type"] == "DIRECT_PARENT"]
     assert len(dp) > n - 1  # both pointers emitted
     blob = json.dumps(dp)
-    assert "above" in blob and "replaced_by" in blob
+    assert "above" in blob
+    assert "replaced_by" in blob
 
 
 def test_b4b_two_self_inds_control_both_walked_without_error(monkeypatch):
@@ -330,7 +333,8 @@ def test_b6_junction_across_two_tables_names_each_end_by_its_own_table(monkeypat
     }
     out = derive(world, monkeypatch)
     rel = [e for e in out["edges"] if e["type"] == "RELATED"]
-    assert rel and all({e["a"][0], e["b"][0]} == {"ta", "tg"} for e in rel)
+    assert rel
+    assert all({e["a"][0], e["b"][0]} == {"ta", "tg"} for e in rel)
 
 
 def test_b7_edges_say_which_origin_they_came_from(monkeypatch):
@@ -342,7 +346,8 @@ def test_b7_edges_say_which_origin_they_came_from(monkeypatch):
     out = derive({"o1": o1, "o2": o2}, monkeypatch)
     assert out["edges"]
     blob = json.dumps(out)
-    assert "o1" in blob and "o2" in blob
+    assert "o1" in blob
+    assert "o2" in blob
 
 
 def test_b7b_two_origins_control_each_origin_walked_with_its_own_rows(monkeypatch):
@@ -372,7 +377,8 @@ def test_c2_empty_page_with_a_cursor_forever_terminates(monkeypatch):
 
 def test_c3_extract_raising_midway_yields_no_partial_edges_and_does_not_raise(monkeypatch):
     out = derive(chain_world(60), monkeypatch, FailingOrigin, build_kw={}, sample_size=25)
-    assert out["edges"] == [] and out["cycles"] == []
+    assert out["edges"] == []
+    assert out["cycles"] == []
 
 
 def test_c3b_a_failed_read_is_reported_above_debug(monkeypatch, caplog):
@@ -390,7 +396,8 @@ def test_c4_small_page_size_gives_the_same_edges_as_one_big_page(monkeypatch):
     big = derive(g, monkeypatch)
     small = derive(g, monkeypatch, sample_size=7)
     key = lambda o: sorted((e["type"], N(e["child"][1]), N(e["parent"][1])) for e in o["edges"])  # noqa: E731
-    assert key(big) == key(small) and big["edges"]
+    assert key(big) == key(small)
+    assert big["edges"]
 
 
 def test_c5_empty_table_and_no_pointer_tables(monkeypatch):

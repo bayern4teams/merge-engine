@@ -255,7 +255,7 @@ class TestProfileStore:
         assert ".." not in safe_name("../../etc/passwd")
 
     def test_a_name_with_no_usable_characters_is_rejected(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="no usable characters"):
             safe_name("///")
 
     def test_names_differing_only_by_punctuation_do_not_collide_silently(
