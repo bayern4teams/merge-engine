@@ -192,12 +192,15 @@ multi-website / 32 multi-foundingdate / union desc 8.7k chars).
     item, add it (prevents silent coverage gaps in this wave).
 
 ## Fixer contract
-- New branch from `feat/part1-fixes` (suggested: `fix/full-wave-2026-12`). Grouped clean commits,
+- New branch from `feat/part1-fixes` AFTER the 4 repo-setup agent prompts (1-4) have merged (owner
+  runs them first); suggested name: `fix/full-wave-2026-12`. Grouped clean commits,
   one per FIX-nn (or tight theme), message prefix `fix(FIX-nn):`.
 - Push only to origin/<branch>. NEVER merge, never touch main/feat/part1-fixes. Wait for owner
   "merge it".
 - Tests: unit per touched rule + replay-harness acceptance (FIX-52) + `make lint` + `pytest`.
-- LIVE verification scope: per owner ruling in FIX_ROUND.md (UI click ownership!).
+- LIVE verification scope (OWNER RULING 2026-12-19, DECISION §27): CLI/API/pytest/replay-harness only.
+  UI verification happens ONLY after implementation completes and owner starts the UI session himself;
+  owner is the sole human clicker. Notify owner when the branch is implementation-complete.
 - Ledger discipline: append DONE/OPEN + file:line to .handoff/FIX_ROUND.md per item (append-only).
 - If an item's evidence seems stale/contradicted by code: STOP that item, ask owner via FIX_ROUND
   question block — do not guess (owner law).

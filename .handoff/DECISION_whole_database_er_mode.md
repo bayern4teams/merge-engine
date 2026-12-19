@@ -344,3 +344,16 @@ diffbot+zoominfo multi-source wave.
   (D-10 shape), arch-lint bans destination names in src. MEASURED on today's spool: 4,737 contact facts
   in 822 multi-contact clusters (max 531), 26 multi-website + 32 multi-foundingdate clusters, description
   unions up to 8.7k chars, fan-out 1.9x. Bonus: new UNIQUE/length/enum introspection closes G-10/G-14.
+
+## 27. Fixer-wave governance (owner ruling 2026-12-19, via decision form)
+- ORDER: the 4 agent-prompts (repo setup batch at /home/bayern/Projects/agent-prompts) run and merge
+  FIRST; the fixer wave starts after them, on a new branch from the then-latest feat/part1-fixes.
+  Fixer final prompt NOT written until owner explicitly asks.
+- FIXER LIVE SCOPE: CLI/API/pytest/replay-harness only. When implementation finishes -> notify owner;
+  owner then directs UI startup and joint verification (owner remains sole human clicker).
+- RE-RUNS (diffbot solo, then diffbot+zoominfo): OWNER drives in UI, assistant supports read-only
+  exactly as in this run.
+- GO granted: pandas into app venv (pyproject+requirements sync, FIX-45) AND
+  MERGE_ENGINE_DECISION_MEMORY enabled for re-runs (FIX-36; persists Techstars-class decisions).
+- Generality re-affirmed by owner verbatim: 'all fixes and solutions should for general not this
+  diffbot specific' (D-6 + FIX-54 arch-lint).
