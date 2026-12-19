@@ -57,6 +57,7 @@ the design, not in an assert statement:
   reason inside the file.
 
 Root-caused INSTEAD of marked (2026-12-20, owner: "root-cause both"):
+
 - `test_p18_acceptance.py::test_cfg_files_discovered_on_disk` now scans
   git-TRACKED config files (its docstring's actual claim) instead of the
   disk, which tripped on runtime-written local profiles.

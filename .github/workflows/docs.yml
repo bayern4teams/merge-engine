@@ -92,4 +92,4 @@ jobs:
         run: |
           npm install -g @mermaid-js/mermaid-cli@12.2.0
           npx puppeteer browsers install chrome-headless-shell
-          python3 scripts/check_mermaid.py $(git ls-files '*.md')
+          git ls-files -z '*.md' | xargs -0 python3 scripts/check_mermaid.py

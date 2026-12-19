@@ -36,6 +36,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history: part1's forensic gates (git show <sha>:file,
+          # git diff <sha> <sha>) measured 22 exit-128 failures on a
+          # shallow clone (CI run 50555771043) — they read history, not
+          # just the tree. Repo clone stays small (~small monorepo).
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
@@ -50,7 +55,12 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,perf,splink,schema_matching,dq,lineage,swarm]"
+          # Real .venv, like every documented local run (AGENTS.md §5):
+          # several part1 gates spawn `.venv/bin/python` by path (CI run
+          # 50555771043: p6_e/p8_g5/p14_6e FileNotFoundError).
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -e ".[dev,perf,splink,schema_matching,dq,lineage,swarm]"
 
       - name: Set up Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -64,4 +74,4 @@ jobs:
         run: npm ci
 
       - name: Run scripts/check.py all
-        run: python scripts/check.py all
+        run: .venv/bin/python scripts/check.py all
