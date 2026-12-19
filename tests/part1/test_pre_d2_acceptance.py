@@ -298,6 +298,7 @@ def test_one_sided_code_is_not_penalised(shop):
     assert shop["dup_mean"]["oneside"] >= today_mean - 0.03, shop["dup_mean"]["oneside"]
 
 
+# C5: L4 exception - informational by design (docstring says 'Not asserted'); records evidence; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 def test_informational_digit_variants(shop):
     """Not asserted (beyond the report's evidence): siblings whose BASE code differs too."""
     w, get, am = shop["world"], shop["get"], shop["am"]

@@ -256,6 +256,7 @@ def test_b_planted_over_merge_with_an_abbreviated_duplicate_is_flagged():
     assert bad <= flags(recs, clusters)
 
 
+# C5: L4 exception - no-raise smoke: the outcome IS the absence of an exception; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 def test_b_planted_without_any_true_cluster_around_is_not_a_crash():
     """Fewer than two named clusters = no reference: nothing is asserted about the flag, only no error."""
     recs, clusters, _ = person_world(SEEDS[0], ["same"], n=0, planted=1)

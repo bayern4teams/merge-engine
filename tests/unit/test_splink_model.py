@@ -48,6 +48,7 @@ class TestSplinkCompat:
     def test_required_major_is_four(self) -> None:
         assert splink_compat.REQUIRED_MAJOR == 4
 
+    # C5: L4 exception - no-raise smoke: the gate's happy path is the call not raising; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
     def test_check_passes_on_major_four(self) -> None:
         # The venv has 4.0.16 installed, so the gate must not raise.
         if splink_compat.splink_available():

@@ -71,6 +71,7 @@ def test_band_fields_nan_score_does_not_crash_or_vanish(log_odds):
     assert sum(s["distribution"]["counts"]) == 3
 
 
+# C5: L4 exception - no-raise smoke: json.dumps succeeding IS the outcome; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 def test_band_fields_json_serialisable():
     import json
 
@@ -316,6 +317,7 @@ def test_predicted_possible_count_equals_pending_when_under_the_display_cap():
     assert pc["possible"] == len(acc.payload(r.pre)["pending_merge_candidates"]) == 4
 
 
+# C5: L4 exception - no-raise smoke: json.dumps succeeding IS the outcome; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 def test_gate_payload_is_json_serialisable():
     import json
 

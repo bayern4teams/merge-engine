@@ -39,6 +39,7 @@ class TestVersionGate:
         assert minor is not None
         assert minor[0] == splink_compat.REQUIRED_MAJOR
 
+    # C5: L4 exception - no-raise smoke: the gate's happy path is the call not raising; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
     def test_check_splink_passes_on_the_installed_major(self) -> None:
         # The installed 4.0.x must not raise — this is the gate's happy path.
         splink_compat.check_splink()

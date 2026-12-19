@@ -186,6 +186,7 @@ def test_3_level_with_zero_sampled_agreement_floors_u():
     _all_finite(model)
 
 
+# C5: L4 exception - no-raise smoke: the outcome IS the absence of an exception; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 def test_3b_degenerate_samples_do_not_crash():
     blocked = fx.blocked_vectors()
     all_null = [{"zip": ("null", None), "name": ("null", None)} for _ in range(50)]
@@ -207,6 +208,7 @@ def test_3c_sampled_field_absent_from_blocked_candidates_does_not_crash():
     _all_finite(model)
 
 
+# C5: L4 exception - no-raise smoke: the outcome IS the absence of an exception; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 def test_3d_sampled_u_computable_with_no_blocked_pairs_does_not_crash():
     fit([], fx.sampled_vectors(n=200))
 

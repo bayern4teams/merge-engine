@@ -198,11 +198,13 @@ def test_1d_static_checkers_detect_a_violation() -> None:
 
 
 # ============================ (2) zero-label quantities from the block collection ===================
+# C5: L4 exception - checks live in the _approx_eq() helper; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 def test_2a_hand_example_zero_label_quantities() -> None:
     rep = _report_fn()(EX1, EX1_CAND)
     _approx_eq(rep, EX1_ZERO)
 
 
+# C5: L4 exception - checks live in the _approx_eq() helper; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 def test_2b_identical_member_set_blocks_count_once() -> None:
     rep = _report_fn()(EX2, EX2_CAND)
     _approx_eq(
@@ -210,6 +212,7 @@ def test_2b_identical_member_set_blocks_count_once() -> None:
     )
 
 
+# C5: L4 exception - checks live in the _approx_eq() helper; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 def test_2c_accepts_engine_four_tuples_and_dedups_order_and_self_pairs() -> None:
     fn = _report_fn()
     four = [(ID("a"), ID("b"), EX1[0], EX1[1]), (ID("c"), ID("a"), EX1[2], EX1[0])]
@@ -290,6 +293,7 @@ def test_2g_engine_stage_counts_reported_and_consistent_with_report() -> None:
 
 
 # ============================ (3) scorer contract: PC / PQ only with ground truth ====================
+# C5: L4 exception - checks live in the _approx_eq() helper; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 def test_3a_pc_pq_hand_example() -> None:
     rep = _report_fn()(EX1, EX1_CAND, truth=EX1_TRUTH)
     _approx_eq(

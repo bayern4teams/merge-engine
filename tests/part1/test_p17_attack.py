@@ -139,6 +139,7 @@ def test_multiple_defective_tables_all_reported_sorted_missing():
     assert next(d for d in out if d["table"] == "p_q")["missing_columns"] == ["a_id", "z_id"]
 
 
+# C5: L4 exception - no-raise smoke: no connector exists, the call completing IS the outcome; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 def test_pure_function_issues_no_connector_calls():
     st = _state(recs=_recs(3, a_id=1), mapping=_m("a_id"))
     nld.destination_schema_defects(st, _sch(widget=["id"]))  # no connector exists to call

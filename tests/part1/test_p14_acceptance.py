@@ -604,6 +604,7 @@ def test_6c_no_new_numeric_constants_a_corpus_count_would_not_produce():
     assert not new, f"new numeric constants in owned code (derive from data or justify): {new}"
 
 
+# C5: L4 exception - informational: prints evidence for the report; asserts nothing by design; approved=owner (prompt-4 batch), 2026-12-20; review=2027-12-20
 def test_6d_report_comment_mentions_nonfatal():
     """Informational: corpus words in comments/docstrings are allowed (an example is not a constant).
     Prints them so the verdict can record them."""
