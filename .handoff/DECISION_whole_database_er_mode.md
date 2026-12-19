@@ -241,3 +241,10 @@ Premature TODAY (this run proves it: mega-clusters, invalid enum mappings, withh
 2. Shrink the human band: decision-memory env ON (seeded by supervised runs — start with these 6), P2.5 (LLM vote restored+displayed), calibration (P13 open item), residual band defaults keep-apart (safe direction).
 3. Post-run REVIEW PACK replaces the reviewer: B-cubed/cluster-quality summary, anomaly lists, withheld list, dq diffs -> auto-delivered; human paged only on RED.
 4. Phase plan: supervised (this pass) -> semi-unattended (pause ONLY on RED conditions) -> unattended with review-pack SLA.
+
+
+## 20. Owner rulings 2026-12-19k (mega-clusters)
+- **D-13 BRAND-LOCATION RULE (owner):** franchise/dealer locations of the same brand ARE the same entity ("DISH Satellite TV, Boynton Beach" == "DISH Satellite TV, Sallisaw" — same national offering; owner verbatim reasoning about identical packages). => the 326/265 DISH clusters are CORRECT merges, keep. Corollary recorded: brand NAME (near-)agreement licenses location-merge; brand name DISAGREEMENT + shared infrastructure (platform domain/boilerplate) = DIFFERENT entities, never merge ('Arkansas Satellite' != 'Dave The Satellite Guy', Roman-numeral siblings different).
+- **Fixer directive issued by owner** ('we should fix it... write in decision and things that should we tell to fixer'): FIXER_patch_megacluster_transitive_merges.md (F1 name-priority guard incl. enumeration-token disagreement; F2 revive cohesion; F3 anomaly RED guard size>=15/avg-linkage<0.5; F4 domain-frequency u-correction later) with replay acceptance pins on today's spool.
+- **Owner standing law recorded:** unmerged >> wrongly merged (wrong merge = data loss; split = recoverable duplicates).
+- Next validation run: **diffbot+zoominfo** (7th chain), with MERGE_ENGINE_DECISION_MEMORY set at that launch (env change requires restart -> done AFTER current run completes) + pandas install (spool speed).

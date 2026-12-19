@@ -751,3 +751,4 @@ No suite re-run (evidence FROZEN per ruling 7). No code change. Doc + ledger onl
 - 2026-12-19h issue #8: ER LLM votes discarded below 0.95 (paid no-ops; :3485), algorithm tiers off-default/unwired/uninstalled, splink config dead-keyed; DECISION 17 + learnings 34-36 + P2.5 added; P6 re-scoped to recall wiring.
 - 2026-12-19i issue #9: ER engine REAL (probes); junk culprit = provenance tokens (87
 - 2026-12-19j gate analysis: franchise mega-clusters (326/265/29) auto-merged via shared domain+boilerplate; gate split capability; G-15/G-16; unattended design DECISION 19; learnings 40-41.
+- 2026-12-19k D-13 brand-location owner rule; FIXER megacluster patch draft (F1 name-guard/F2 cohesion revive/F3 anomaly RED); cluster triage table; next run diffbot+zoominfo with decision-memory env.
