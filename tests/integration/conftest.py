@@ -39,7 +39,6 @@ retry:
 
 extraction:
   default_batch_size: 100
-  max_batch_size: 1000
 """
     config_file = tmp_path / "config.yaml"
     config_file.write_text(config_content)

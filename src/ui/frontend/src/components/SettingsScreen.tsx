@@ -10,7 +10,7 @@ interface FormState {
   destination: { type: string; host: string; port: string; schema: string };
   llm: { base_url: string };
   retry: { max_attempts: string; backoff: string; min_backoff_seconds: string; max_backoff_seconds: string };
-  extraction: { default_batch_size: string; max_batch_size: string };
+  extraction: { default_batch_size: string };
 }
 
 function toForm(effective: Record<string, any>): FormState {
@@ -34,7 +34,6 @@ function toForm(effective: Record<string, any>): FormState {
     },
     extraction: {
       default_batch_size: e.default_batch_size != null ? String(e.default_batch_size) : "",
-      max_batch_size: e.max_batch_size != null ? String(e.max_batch_size) : "",
     },
   };
 }
@@ -117,8 +116,6 @@ export default function SettingsScreen() {
         extraction: {
           default_batch_size:
             extraction.default_batch_size !== undefined ? Number(extraction.default_batch_size) : undefined,
-          max_batch_size:
-            extraction.max_batch_size !== undefined ? Number(extraction.max_batch_size) : undefined,
         },
       });
       setSaved(true);
@@ -290,15 +287,6 @@ export default function SettingsScreen() {
               value={form.extraction.default_batch_size}
               onChange={(e) =>
                 setForm({ ...form, extraction: { ...form.extraction, default_batch_size: e.target.value } })
-              }
-            />
-          </div>
-          <div className="field">
-            <label>Max batch size <Provenance source={src.extraction?.max_batch_size} /></label>
-            <input
-              value={form.extraction.max_batch_size}
-              onChange={(e) =>
-                setForm({ ...form, extraction: { ...form.extraction, max_batch_size: e.target.value } })
               }
             />
           </div>

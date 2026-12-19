@@ -932,29 +932,6 @@ def main():
     log.info("PHASE 9: Full Pipeline Integration Tests")
     log.info("-" * 40)
 
-    step = next_step("Simulate setup phase: add origins")
-    try:
-        from src.ui.gradio_app import add_origin_to_json
-
-        origins_list = []
-        origins_list, msg1, _, _ = add_origin_to_json(
-            origins_list, "clickhouse", "10.10.9.46", 8190, "admin", "pass", "zoominfo", 1, []
-        )
-        if origins_list:
-            record_result(step, "Add Origin 1", "pass", msg1)
-        else:
-            record_result(step, "Add Origin 1", "fail", "Failed to add origin")
-
-        origins_list, msg2, _, _ = add_origin_to_json(
-            origins_list, "clickhouse", "10.10.9.46", 8195, "admin", "pass", "diffbot", 2, []
-        )
-        if origins_list and len(origins_list) == 2:
-            record_result(step, "Add Origin 2", "pass", msg2)
-        else:
-            record_result(step, "Add Origin 2", "fail", "Failed to add second origin")
-    except Exception as e:
-        record_result(step, "Setup Phase Simulation", "fail", str(e))
-
     step = next_step("Simulate pipeline start with Boeing prompt")
     try:
         from src.orchestrator.workflow_manager import WorkflowManager

@@ -55,7 +55,6 @@ def minimal_config_data():
         },
         "extraction": {
             "default_batch_size": 1000,
-            "max_batch_size": 10000,
         },
     }
 

@@ -322,7 +322,6 @@ class PlatformRetryOverride(BaseModel):
 
 class PlatformExtractionOverride(BaseModel):
     default_batch_size: int | None = None
-    max_batch_size: int | None = None
 
 
 class EnvOverridesUpdate(BaseModel):

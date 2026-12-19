@@ -117,7 +117,6 @@ class ExtractionConfig(BaseModel):
     """Extraction defaults."""
 
     default_batch_size: int = 1000
-    max_batch_size: int = 10000
 
 
 class ScopeConfig(BaseModel):

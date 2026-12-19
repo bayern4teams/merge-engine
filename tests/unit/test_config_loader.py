@@ -133,7 +133,6 @@ class TestExtractionConfig:
         """ExtractionConfig should have correct defaults."""
         config = ExtractionConfig()
         assert config.default_batch_size == 1000
-        assert config.max_batch_size == 10000
 
 
 class TestResolveEnvVars:

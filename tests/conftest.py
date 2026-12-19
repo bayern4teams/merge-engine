@@ -290,7 +290,6 @@ def temp_config_file() -> str:
         },
         "extraction": {
             "default_batch_size": 1000,
-            "max_batch_size": 10000,
         },
     }
 
