@@ -182,6 +182,12 @@ def check_deps() -> bool:
     # local and CI run the same version.
     deptry = shutil.which("deptry")
     if deptry is None:
+        # same venv this script runs in (pip installs land next to the
+        # interpreter, PATH need not include it)
+        cand = Path(sys.executable).parent / "deptry"
+        if cand.exists():
+            deptry = str(cand)
+    if deptry is None:
         print("deptry not on PATH — pip install -e '.[dev]' (dev extra pins deptry==0.25.1)")
         return False
     return _run([deptry, "src"], label="deptry src")

@@ -247,6 +247,9 @@ DEP001 = ["scipy"]
 #                      branch (owner decision 2026-11-26: keep)
 #   numpy            - perf extra pin exists to hold the mypy-parseable stub
 #                      series (see comment at its declaration); splink imports it
+#   deptry           - the M4 scanner itself (dev extra, added 2026-12-20): a
+#                      scanner cannot import itself; same CLI-tool category
+#                      as ruff/mypy above
 DEP002 = ["langchain", "asyncpg", "pytest", "pytest_asyncio", "pytest-asyncio",
           "pytest_timeout", "pytest-timeout", "mypy", "ruff", "pre_commit",
-          "pre-commit", "langgraph_swarm", "langgraph-swarm", "numpy"]
+          "pre-commit", "langgraph_swarm", "langgraph-swarm", "numpy", "deptry"]
