@@ -326,3 +326,21 @@ diffbot+zoominfo multi-source wave.
 - Threshold question (owner): NO to lowering auto-match threshold — scores are caps/floors/plateaus,
   not calibrated probabilities; click-reduction comes from deterministic structural rules R1-R4 +
   calibration (P6) first, thresholds only after golden-set benchmark.
+
+## 26. Load-blocked outcome + field-cardinality design ratified-for-draft (2026-12-19 late)
+- Owner approved via CLI (owner-click preserved). Pre-load guardrail FIRED: nothing written, run
+  'failed unrecoverably'. largest_cluster_share 13.5% vs 1.57% cap (= DISH-class monster quantified by
+  the machine itself); flagged_clusters 118 vs 0.5 across 5 entities. VERDICT: safety layer WORKS;
+  gate DESIGN broken (issue #11: approved-anyway + terminal failure, no retry/override path).
+- Consequence: write-layer traps (enum NOT NULL, id->UUID, ghost rows) remain UNPROVEN live; do NOT
+  force-override now (would write the monsters). They get proven on the post-F1-F4 clean re-run.
+- DESIGN_field_cardinality.md (agent-built, owner question 'distinguish single-conflict / multi-valued /
+  aggregation / hierarchy automatically'): 3-phase classifier (structure@map, shape+hierarchy@unify,
+  execution@load); destination constraints (PK/FK/UNIQUE introspection) as primary arbiter, never guess
+  without constraints; single = conservative default, multi/aggregate as metadata additions (idempotent
+  deterministic ids extended by value-hash); hierarchy = overlay behind F1 guard, 'hierarchy collapsed'
+  flag when destination lacks parent home; per-run cardinality report into pre_load_gate (discard counts,
+  fan-out ratio, per-parent cap); migration rides conflict_policy rule names + destination_profiles YAML
+  (D-10 shape), arch-lint bans destination names in src. MEASURED on today's spool: 4,737 contact facts
+  in 822 multi-contact clusters (max 531), 26 multi-website + 32 multi-foundingdate clusters, description
+  unions up to 8.7k chars, fan-out 1.9x. Bonus: new UNIQUE/length/enum introspection closes G-10/G-14.
