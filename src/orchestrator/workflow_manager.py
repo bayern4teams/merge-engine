@@ -889,7 +889,8 @@ class WorkflowManager:
 
     def _get_workflow_summary(self, thread_id: str) -> dict[str, Any]:
         """Get a summary of the completed workflow state."""
-        config = self._active_workflows.get(thread_id, {}).get("config", {})
+        wf_entry = self._active_workflows.get(thread_id, {})
+        config = wf_entry.get("config", {})
         if not config:
             return {}
 
@@ -898,7 +899,7 @@ class WorkflowManager:
             latest = self.graph.get_state(_bare_config(config))
             if latest and latest.values:
                 values = latest.values
-                return {
+                summary: dict[str, Any] = {
                     "target_entities": values.get("target_entities", []),
                     "entity_counts": {
                         k: collection_count(values.get("unified_entities") or {}, k)
@@ -907,6 +908,17 @@ class WorkflowManager:
                     "errors": values.get("errors", []),
                     "reconciliation_report": values.get("reconciliation_report", {}),
                 }
+                # FIX-33 (issue #11): a typed-ack override of a would_fail=True
+                # final gate must be visible in the run's report payload, not
+                # just in the server log. It rides in state["human_feedback"]
+                # (the API route recorded it there); surface it at the top of
+                # the summary the UI's scorecard consumes.
+                override = wf_entry.get("threshold_override") or (
+                    values.get("human_feedback") or {}
+                ).get("threshold_override")
+                if isinstance(override, dict) and override:
+                    summary["operator_override"] = override
+                return summary
         except Exception:
             pass
 
@@ -1293,6 +1305,13 @@ class WorkflowManager:
                 return
             wf["status"] = "running"
             wf["interrupt_data"] = None
+            # FIX-33: a later gate (e.g. the error gate) replaces
+            # state["human_feedback"], which would take the recorded typed-ack
+            # override with it. Keep a copy on the in-memory run entry so the
+            # finished run's summary can still name the override that was made.
+            override = feedback.get("threshold_override")
+            if interrupt_node == "human_final_approval" and isinstance(override, dict) and override:
+                wf["threshold_override"] = override
             if interrupt_node == "handle_error":
                 # Abandoning a run because a step broke is a failure, not a
                 # user's considered rejection of good output — reporting it

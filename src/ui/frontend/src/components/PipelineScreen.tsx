@@ -1,26 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import {
   abortWorkflow,
-  ColumnDependency,
   getStatus,
-  MappingRow,
   OriginConfig,
   DestinationConfig,
   sendFeedback,
-  PairDecision,
   startWorkflow,
   listProfiles,
   ProfileSummary,
   WorkflowStatus,
 } from "../api";
+import type { FeedbackOptions } from "../api";
 import Stepper from "./Stepper";
-import Gate from "./Gates";
+import Gate, { type GateApproval } from "./Gates";
 import EventLog, { LogLine } from "./EventLog";
 import AdvancedPanel, { ADVANCED_DEFAULT, AdvancedState, buildRunOverrides } from "./AdvancedPanel";
+import { saveRunIdToStorage } from "../store";
 
 interface Props {
   origins: OriginConfig[];
   destination: DestinationConfig | null;
+  /** FIX-32 (issue #10): a running/interrupted workflow the server found at
+   * page mount (App.tsx's /api/workflow/active poll) — the screen attaches to
+   * it, so a reload or crashed tab lands back on the live gate instead of a
+   * blank Setup wizard. */
+  reattachRunId?: string | null;
 }
 
 const POLL_MS = 2000;
@@ -42,7 +46,7 @@ const STATUS_MSG: Record<string, { msg: string; level: LogLine["level"] }> = {
   rejected: { msg: "Rejected — nothing was written to the destination.", level: "warn" },
 };
 
-export default function PipelineScreen({ origins, destination }: Props) {
+export default function PipelineScreen({ origins, destination, reattachRunId }: Props) {
   const [request, setRequest] = useState("");
   // Saved run profiles (Phase O). Selecting one replays the decisions an
   // earlier run made — which tables, how to match, how fields map — so the
@@ -142,6 +146,23 @@ export default function PipelineScreen({ origins, destination }: Props) {
     };
   }, [threadId]);
 
+  // ── Re-attach (FIX-32, issue #10) ────────────────────────────────────────
+  // App.tsx polled /api/workflow/active at mount; if it found a live run,
+  // adopt it here. The normal status poll below takes over, so the gate card
+  // re-renders with the SAME payload the page had before the reload.
+  useEffect(() => {
+    if (reattachRunId && reattachRunId !== threadId) {
+      setLog([]);
+      lastStatusKey.current = "";
+      lastGateKey.current = "";
+      addLog("info", `Re-attached to workflow ${reattachRunId} — resuming live status.`);
+      setThreadId(reattachRunId);
+      setStatus({ status: "running" });
+    }
+    // threadId intentionally not in deps: only follow the server's finding.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reattachRunId]);
+
   // ── Actions ────────────────────────────────────────────────────────────
   async function onStart() {
     if (!destination || origins.length === 0) return;
@@ -185,6 +206,9 @@ export default function PipelineScreen({ origins, destination }: Props) {
         );
       }
       addLog("info", `Workflow ${thread_id} started with ${origins.length} origin(s).`);
+      // FIX-32: remember this run so a reload after an app restart (whose
+      // in-memory active list starts empty) can still find its checkpoint.
+      saveRunIdToStorage(thread_id);
       setThreadId(thread_id);
       setStatus({ status: "running" });
     } catch (e) {
@@ -194,26 +218,28 @@ export default function PipelineScreen({ origins, destination }: Props) {
     }
   }
 
-  async function onApprove(
-    mappingEdits?: MappingRow[],
-    columnDependencies?: ColumnDependency[],
-    scopePlan?: Record<string, any>,
-    thresholds?: Record<string, number>,
-    pairDecisions?: PairDecision[]
-  ) {
+  async function onApprove(approval: GateApproval = {}) {
     if (!threadId) return;
     setBusy(true);
     try {
-      const node = status?.interrupt_data?.node;
-      const s = await sendFeedback(
-        threadId,
-        "approve",
-        node === "human_review_mappings" ? mappingEdits : undefined,
-        node === "human_review_deps" ? columnDependencies : undefined,
-        node === "human_review_scope" ? scopePlan : undefined,
-        node === "human_final_approval" ? thresholds : undefined,
-        node === "human_review_matches" ? pairDecisions : undefined,
-      );
+      // Which fields a gate is allowed to send is enforced by its own body —
+      // each GateBody only ever fills in the slot its node consumes (the
+      // backend keys off the paused node too). Enumerated explicitly so the
+      // D2 acceptance guard (test_d2_acceptance C3) keeps proving the
+      // matches gate's pair_decisions actually reach sendFeedback. FIX-33: the
+      // final gate's body additionally carries thresholdOverrideAck when it
+      // overrode a would_fail=True load; a plain approve there is 409-rejected
+      // server-side, so an out-of-date client cannot sneak one through.
+      const opts: FeedbackOptions = {
+        mappingEdits: approval.mappingEdits,
+        columnDependencies: approval.columnDependencies,
+        scopePlan: approval.scopePlan,
+        thresholds: approval.thresholds,
+        pairDecisions: approval.pairDecisions,
+        clusterDecisions: approval.clusterDecisions,
+        thresholdOverrideAck: approval.thresholdOverrideAck,
+      };
+      const s = await sendFeedback(threadId, "approve", opts);
       addLog("success", "Approved.");
       setStatus(s);
       lastStatusKey.current = ""; // allow the next status line through
@@ -362,6 +388,32 @@ export default function PipelineScreen({ origins, destination }: Props) {
             {!destination ? "a destination" : ""} in the Setup tab first.
           </div>
         )}
+        {/* FIX-31 (issue #1): the button was disabled with no stated reason,
+            which read as a bug ("merge request is null"). Name the missing
+            input, and point at the recipe a blank box is NOT: whole-database
+            merges go through Advanced with an explicit text, exactly like the
+            bench-proven request semantics. */}
+        {origins.length > 0 &&
+          !!destination &&
+          !(advancedOpen ? request.trim() : companyName.trim()) && (
+            <div className="banner banner-info">
+              {advancedOpen ? (
+                <>
+                  Start is disabled until the request text is not blank — the server rejects an
+                  empty request. For a whole-database merge, describe the scope explicitly, e.g.{" "}
+                  <em>“merge all companies and people from the exports into the destination”</em>.
+                </>
+              ) : (
+                <>
+                  Start is disabled until you type a company name. Want the whole database instead
+                  of one company? Open <strong>Advanced — custom request</strong> below and describe
+                  it explicitly (e.g.{" "}
+                  <em>“merge all companies and people from the exports into the destination”</em>) —
+                  a blank box is never a whole-database merge.
+                </>
+              )}
+            </div>
+          )}
       </div>
 
       {wfStatus !== "idle" && (
@@ -369,6 +421,41 @@ export default function PipelineScreen({ origins, destination }: Props) {
           <StatusLine status={wfStatus} interrupt={interrupt} />
           <Stepper activeGate={activeGate} skippedGates={skipped} />
         </>
+      )}
+
+      {/* FIX-33 (issue #11): a failed run used to say "see log below" with no
+          reason. Name the failure and the honest repair path — the pre-load
+          guardrail runs BEFORE any INSERT, so nothing was written and every
+          checkpoint survived. */}
+      {wfStatus === "failed" && status?.error && (
+        <div className="banner banner-error">
+          ✗ {String(status.error)}
+          {String(status.error).includes("Pre-load invariants violated") && (
+            <div style={{ marginTop: 6, fontWeight: 400 }}>
+              Nothing was written and nothing was lost — the guardrail refused the load before any
+              INSERT. Repair: start the same merge again (extraction and checkpoints are intact —
+              a retry costs the load step, not the run), or at the final gate fix the flagged
+              clusters/thresholds, or override explicitly with the typed acknowledgement.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* FIX-33: an override that loaded despite would_fail=True is stated on
+          the finished run, not just in the server log. */}
+      {status?.summary?.operator_override && (
+        <div className="banner banner-warn">
+          ⚠ Operator threshold override recorded: this run was loaded despite its own pre-load
+          gate reporting would_fail=True (
+          {(status.summary.operator_override.violated_invariants || []).join(", ") ||
+            "invariants not itemised"}
+          ; acknowledged{" "}
+          {String(status.summary.operator_override.recorded_at || "").slice(0, 19).replace(
+            "T",
+            " ",
+          )}
+          ).
+        </div>
       )}
 
       {(wfStatus === "completed" || wfStatus === "failed") && (

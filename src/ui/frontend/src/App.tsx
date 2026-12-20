@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { OriginConfig, DestinationConfig } from "./api";
+import { OriginConfig, DestinationConfig, getActive, getStatus } from "./api";
 import SetupScreen from "./components/SetupScreen";
 import PipelineScreen from "./components/PipelineScreen";
 import SettingsScreen from "./components/SettingsScreen";
@@ -13,6 +13,7 @@ import {
   saveDestinationToStorage,
   loadActiveTabFromStorage,
   saveActiveTabToStorage,
+  loadRunIdFromStorage,
 } from "./store";
 
 type Tab = "setup" | "pipeline" | "settings" | "investigate" | "graph" | "splink";
@@ -27,11 +28,55 @@ export default function App() {
   const [theme, setTheme] = useState<Theme>(
     () => (localStorage.getItem("me-theme") as Theme) || "light",
   );
+  // FIX-32 (issue #10): a workflow the server reports as running/interrupted
+  // when this page mounts — re-attach the Pipeline screen to it so a reload
+  // or a crashed tab no longer loses sight of a paused run.
+  const [reattachRunId, setReattachRunId] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("me-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function findActiveRun() {
+      // The server's own list is the source of truth (an interrupted run lives
+      // there, not in this browser's memory). Fall back to the last run id this
+      // browser started, for the case where the app restarted and the
+      // in-memory list is empty but the checkpoint (and its gate) survived.
+      let pick: string | null = null;
+      try {
+        const { active } = await getActive();
+        const byStatus = (wanted: string) =>
+          active.find((w) => w.status === wanted)?.thread_id || null;
+        pick = byStatus("interrupted") || byStatus("running");
+      } catch {
+        /* backend unreachable — nothing to re-attach to */
+      }
+      if (!pick) {
+        const saved = loadRunIdFromStorage();
+        if (saved) {
+          try {
+            const s = await getStatus(saved);
+            if (["running", "interrupted"].includes(s.status)) pick = saved;
+          } catch {
+            /* stale id — the run is gone */
+          }
+        }
+      }
+      if (!cancelled && pick) {
+        setReattachRunId(pick);
+        setTab("pipeline"); // the gate card lives here; orient the operator to it
+      }
+    }
+    findActiveRun();
+    return () => {
+      cancelled = true;
+    };
+    // Mount only — later state changes must not yank the operator off a tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function setTab(t: Tab) {
     setTabState(t);
@@ -120,7 +165,7 @@ export default function App() {
         />
       </div>
       <div style={{ display: tab === "pipeline" ? "block" : "none" }}>
-        <PipelineScreen origins={origins} destination={destination} />
+        <PipelineScreen origins={origins} destination={destination} reattachRunId={reattachRunId} />
       </div>
       <div style={{ display: tab === "settings" ? "block" : "none" }}>
         <SettingsScreen />

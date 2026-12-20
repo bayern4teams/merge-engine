@@ -87,6 +87,10 @@ export interface WorkflowStatus {
   current_interrupt_node?: string | null;
   skipped_gates?: Record<string, string>;
   summary?: Record<string, any>;
+  // Set by the manager when the run failed / completed-with-skips
+  // (workflow_manager.get_workflow_status); a failed run's reason text.
+  error?: string;
+  warning?: string;
 }
 
 async function post<T>(url: string, body: unknown): Promise<T> {
@@ -390,22 +394,48 @@ export interface PairDecision {
   action: "merge" | "keep_separate";
 }
 
+// FIX-35 (matches-gate SPLIT control): the shape apply_cluster_decisions
+// (src/orchestrator/utils/cluster_edits.py) consumes, carried as
+// `cluster_decisions` on the approve feedback. "split" with `groups`
+// partitions the cluster exactly as given (a member in no group becomes its
+// own cluster); "split" without groups breaks it into one cluster per record.
+// "keep" records the review as an explicit confirmation.
+export interface ClusterDecision {
+  cluster_id: string;
+  entity_type: string;
+  action: "keep" | "split";
+  groups?: Array<Array<string | number>>;
+}
+
+// FIX-33 (issue #11): the exact phrase the final-approval gate shows and the
+// backend accepts to override a would_fail=True load. Keep in sync with
+// _PRELOAD_OVERRIDE_ACK in src/api/main.py.
+export const PRELOAD_OVERRIDE_ACK = "I ACKNOWLEDGE THE RISK AND LOAD ANYWAY";
+
+export interface FeedbackOptions {
+  mappingEdits?: MappingRow[];
+  columnDependencies?: ColumnDependency[];
+  scopePlan?: Record<string, any>;
+  thresholds?: Record<string, number>;
+  pairDecisions?: PairDecision[];
+  clusterDecisions?: ClusterDecision[];
+  thresholdOverrideAck?: string;
+}
+
 export function sendFeedback(
   threadId: string,
   decision: "approve" | "reject",
-  mappingEdits?: MappingRow[],
-  columnDependencies?: ColumnDependency[],
-  scopePlan?: Record<string, any>,
-  thresholds?: Record<string, number>,
-  pairDecisions?: PairDecision[]
+  opts: FeedbackOptions = {}
 ): Promise<WorkflowStatus> {
   return post(`/api/workflow/${threadId}/feedback`, {
     decision,
-    mapping_edits: mappingEdits ?? null,
-    column_dependencies: columnDependencies ?? null,
-    scope_plan: scopePlan ?? null,
-    thresholds: thresholds ?? null,
-    pair_decisions: pairDecisions ?? null,
+    mapping_edits: opts.mappingEdits ?? null,
+    column_dependencies: opts.columnDependencies ?? null,
+    scope_plan: opts.scopePlan ?? null,
+    thresholds: opts.thresholds ?? null,
+    pair_decisions: opts.pairDecisions ?? null,
+    cluster_decisions: opts.clusterDecisions ?? null,
+    threshold_override_ack: opts.thresholdOverrideAck ?? null,
   });
 }
 
@@ -413,7 +443,18 @@ export function abortWorkflow(threadId: string): Promise<{ ok: boolean }> {
   return post(`/api/workflow/${threadId}/abort`, {});
 }
 
-export function getActive(): Promise<{ active: Array<{ thread_id: string; status: string }> }> {
+// FIX-32 (issue #10): the mount-time re-attach poll. The UI reload used to
+// always land on the Setup wizard even though a run was paused at a gate —
+// this endpoint tells the app which workflow to re-open; App.tsx calls it on
+// mount and hands the id to PipelineScreen, whose normal 2s status poll then
+// re-renders the gate card with the live payload.
+export interface ActiveWorkflow {
+  thread_id: string;
+  status: string;
+  current_interrupt_node?: string | null;
+}
+
+export function getActive(): Promise<{ active: ActiveWorkflow[] }> {
   return get("/api/workflow/active");
 }
 

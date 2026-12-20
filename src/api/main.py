@@ -20,6 +20,7 @@ import sys
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -294,10 +295,21 @@ class Feedback(BaseModel):
     # action: "merge" | "keep_separate"}] and the band the operator committed
     # {entity: {auto_match, auto_exclude}}; consumed by apply_band_decisions.
     pair_decisions: list[dict[str, Any]] | None = None
+    # FIX-33 (issue #11): at the final gate, a load whose own pre_load_gate
+    # payload says would_fail=True may only be approved with this exact
+    # phrase (case/whitespace normalised) in this field — a typed
+    # acknowledgement that the operator overrode the machine's refusal.
+    threshold_override_ack: str | None = None
     band_thresholds: dict[str, Any] | None = None
 
 
 _DECISIONS = {"approve", "edit", "retry", "reject", "abort", "skip"}
+
+# FIX-33 (issue #11): the final gate refused approve + the guardrail then
+# killed the run "unrecoverably" — the operator must be able to override, but
+# only loudly. The words below are what the UI shows and what the backend
+# accepts; keep in sync with PRELOAD_OVERRIDE_ACK in src/ui/frontend/src/api.ts.
+_PRELOAD_OVERRIDE_ACK = "I ACKNOWLEDGE THE RISK AND LOAD ANYWAY"
 
 
 class PlatformDestinationOverride(BaseModel):
@@ -811,6 +823,56 @@ def create_api(config_path: str = "config/config.yaml") -> FastAPI:
             feedback["pair_decisions"] = body.pair_decisions
         if body.band_thresholds is not None:
             feedback["band_thresholds"] = body.band_thresholds
+
+        # FIX-33 (issue #11): this run's own pre_load_gate said would_fail=True
+        # and the gate still accepted a plain approve — the guardrail then
+        # killed the run "unrecoverably" five seconds later. A run the machine
+        # already knows will be refused cannot be waved through by the same
+        # click that trips the guardrail; the only way past is a typed
+        # acknowledgement, and that ack is recorded into the run's feedback
+        # (and thus the run report) so the override is auditable.
+        # The refusal is keyed on the payload the operator was SHOWN, so a
+        # mid-air gate payload can never silently approve a doomed load.
+        if node == "human_final_approval" and decision in ("approve", "edit"):
+            gate = ((live.get("interrupt_data") or {}).get("data") or {}).get("pre_load_gate") or {}
+            if gate.get("would_fail"):
+                violated_names = [
+                    name
+                    for name, entities in (gate.get("entities_violating") or {}).items()
+                    if entities
+                ] + list(gate.get("unusable_edits") or [])
+                violated_detail = [
+                    f"{name} (violating: {', '.join((gate.get('entities_violating') or {}).get(name) or []) or '-'})"
+                    for name in (gate.get("entities_violating") or {})
+                    if (gate.get("entities_violating") or {}).get(name)
+                ] + [
+                    f"{name}: confirmed threshold is not a number"
+                    for name in gate.get("unusable_edits") or []
+                ]
+                ack = " ".join((body.threshold_override_ack or "").split()).upper()
+                if ack != _PRELOAD_OVERRIDE_ACK:
+                    raise HTTPException(
+                        409,
+                        "Refused: this run's own pre-load gate says the load "
+                        "would be rejected "
+                        + (f"({'; '.join(violated_detail)})" if violated_detail else "")
+                        + ". Approve is disabled until the invariants pass or "
+                        "you acknowledge the override by sending, in "
+                        "'threshold_override_ack', exactly: \"" + _PRELOAD_OVERRIDE_ACK + '"',
+                    )
+                feedback["threshold_override"] = {
+                    "ack": _PRELOAD_OVERRIDE_ACK,
+                    "recorded_at": datetime.now(UTC).isoformat(),
+                    "violated_invariants": violated_names,
+                    "violated_detail": violated_detail,
+                    "confirmed_thresholds": body.thresholds,
+                }
+                logger.warning(
+                    "Workflow %s: operator typed-ack override at the final gate "
+                    "despite would_fail=True: %s",
+                    thread_id,
+                    "; ".join(violated_detail) or "unspecified invariants",
+                )
 
         manager.resume_workflow(thread_id, feedback)
         # Return the status right after resuming so the client can react
