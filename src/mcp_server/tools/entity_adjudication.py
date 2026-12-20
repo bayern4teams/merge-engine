@@ -152,7 +152,7 @@ def _load_abbreviations() -> dict[str, str]:
     empty map — that means no abbreviation folding, i.e. stricter separation."""
     path = _vocab_path()
     try:
-        import yaml  # type: ignore[import-untyped]  # PyYAML ships no type stubs
+        import yaml  # mypy attributes the missing-stubs error to the FIRST import in this module; a second ignore here would be dead
 
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         abbr = raw.get("abbreviations") or {}
@@ -228,7 +228,7 @@ def _load_vocab_lists() -> dict[str, list[str]]:
     section through its loud fallback."""
     path = _vocab_path()
     try:
-        import yaml  # type: ignore[import-untyped]  # PyYAML ships no type stubs
+        import yaml  # mypy attributes the missing-stubs error to the FIRST import in this module; a second ignore here would be dead
 
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except Exception:

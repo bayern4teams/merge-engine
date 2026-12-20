@@ -22,6 +22,7 @@ import json
 import logging
 import math
 import re
+from collections.abc import Callable
 from functools import lru_cache
 from typing import Any
 
@@ -114,7 +115,7 @@ def _id_tail_tokens(tokens: list[str]) -> list[str] | None:
 _CONCEPT_MATCHER: Any = None
 
 
-def configure_concept_matcher(matcher) -> None:
+def configure_concept_matcher(matcher: Callable[[str, str], bool] | None) -> None:
     """Inject ``concept_matches(concept_a, concept_b) -> bool`` (FIX-21)."""
     global _CONCEPT_MATCHER
     _CONCEPT_MATCHER = matcher
@@ -1103,10 +1104,9 @@ def _apply_llm_decision(
 
     def _ghost(cand_key: tuple[str, str]) -> bool:
         # FIX-24 ghost guard (see map_fields_impl's _is_ghost_copy).
+        names = primary_col_names
         return (
-            bool(primary_col_names)
-            and cand_key[0] != primary_table
-            and str(cand_key[1]).lower() in primary_col_names
+            names is not None and cand_key[0] != primary_table and str(cand_key[1]).lower() in names
         )
 
     if action == "map":
