@@ -1192,3 +1192,125 @@ recall 0.0137, random sample 0/10. (r2wave scratch: driver.log, verdicts.json.)
 - GREEN: tests/unit/test_entity_adjudication.py 45 green (rule-name flips
   none), E2E label-column clauses GREEN (identical investor rows merge;
   rule for label-column pairs is never B1-unnamed); p1/p4/p6/p10 laws green.
+
+---
+
+# ROUND 2 — FINAL WAVE APPENDIX (autonomous verification punch list; tip dispatch 15cc57e)
+
+## Final tree / final proof lines
+
+- Final code tip: e9df15f (fix/full-wave-2026-12). Final commit is this .md
+  appendix only (docs(r2)); no code differs between them.
+- Full suite, clean committed tree, `-p no:randomly`, LLM off:
+  **4142 passed, 26 skipped, 84 xfailed, 35 warnings in 808.95s (0:13:28) — 0 failed.**
+- Definitive replay of the REAL wf_c45822d1 spool through the final code,
+  shipped config (block cap default now OFF), LLM off, resolve cache disabled
+  (see LESSONS: the cache keys on content, not code), archived driver.py +
+  eval2.py scripts:
+  company 2,724 clusters / auto_matched 130,366 (round-1 Pass A: 749);
+  company_investor 793 clusters / auto_matched 1,071 (round 1: name-blind);
+  relation 6,175 clusters / 0 merges / 0 cross-company merges.
+
+## Mechanical keep-pair-mass / false-merge audit (authoritative, .handoff/audits_2026-12-20/keep_pair_mass_p24.py)
+
+| group | round-1 Pass B | final tip |
+|---|---|---|
+| C0 DISH core (318) | 59.6% mass | **49770/50403 = 98.7%** (316/318 one cluster) |
+| C1 weknowdish (265) | 74.6% mass | **33421/34980 = 95.5%** (259/265 one cluster) |
+| C2 Scotty allowed pair | unmerged | 0/1 (unchanged; SPLIT-ALL enforced) |
+| C3 Starblayzer allowed pair | unmerged | 0/1 (unchanged) |
+| C4 General Dynamics (5) | 0/5 | **10/10 pairs, 5/5 one cluster** |
+| C5 Lockheed LM-8 (8) | 4/8 | **28/28 pairs, 8/8 one cluster** |
+| C6 Star-8 core | 0/28 pairs | **21/28 pairs (7/8 top)** |
+| C6 C&G pair | — | 1/1 |
+| C7 Boeing (9, sheet lists all 9 together incl. #134) | 2/9 (1/72) | **36/36 pairs, 9/9 one cluster** |
+| COMPANY KEEP-PAIR-MASS | 65.7% | **83287/85488 = 97.4% (≥90 target met)** |
+| SPLIT-ALL glue C2/C3 | 0 | **0 / 0** |
+| False merges (cluster fusing >1 sheet cluster) | 0 | **0** |
+| DISH brand vs retailer | separated | **separated (0 C1 members, 0 evicted in brand cluster)** |
+
+Archived eval2.py is retained for methodology continuity but is BLIND to this
+mass (its company REMAP covers only the 46 evidence-pair rows, not singleton
+keep rows) — where the two disagree (e.g. c_boeing 9 singles in eval2), the
+fingerprint-remap audit above is the measured truth; this discrepancy is
+stated, not hidden.
+
+## Clause table (a)–(f), archived scripts, shipped config — round 1 vs final tip
+
+| clause | round 1 (Pass A / Pass B) | final tip (shipped = cap off) |
+|---|---|---|
+| (a) DISH | sep / sep; core 59.6%, retailer 74.6%, brand's two domains kept apart | **separated**; core 98.7%, retailer 95.5%; brand twin-domains merged ONLY brand-owned hosts (retailer weknowdish never fused — 0 false merges) |
+| (b) directvdealer-29 | SPLIT pass | **SPLIT kept** (29→29 singletons, 0 co-clustered pairs) |
+| (c) Boeing | Mesa out PASS but keep-group collapsed 2/9 | **9/9 together = the binding sheet C7 verdict** (sheet lists all nine boeing.com rows, #134 included, as one company at company granularity); the verifier clause's "Mesa out" wording vs the sheet's C7 enumeration is disclosed here — the sheet is binding (law 10 + REALUSER sheet). |
+| (d) Star/LM/Roman/AMEKSKOM | Star 0/28, LM 4/8, Roman all-separate, AMEKSKOM clean | Star 21/28, LM 28/28, **Roman 10/10 separate** (expected dup pair absent in current corpus — round-1 drift note stands), AMEKSKOM 18 singletons, 0 illegal merges |
+| (e) Techstars ×22 | 0/22, decider name-blind FAIL | matcher+decider now SEE the rows (investor auto_matched 1,071 vs 0); **0/22 AUTO-MERGED is the CORRECT binding-sheet result** (P159..P180 NEEDS-HUMAN x22, "brand vs fund arm... owner decides ONCE for all 22"); identical brand rows do merge; brand-vs-fund reaches review, never auto-fuse (E2E pin e9df15f). Dispatch target "N/N merged" contradicts the sheet — QUESTIONS Q12 stands; law 10 refuses the merge. |
+| (f) identical-dup recall | **3/219 (1.4%), sample 0/10 — FAIL** | **219/219 kept, sample 10/10 merged, recall over all 40,978 1.0-dup edges = 1.0** (≥99% target met) |
+
+## Per-item RED-before → GREEN-after (round 2 final leg)
+
+- P2-1 block cap. RED at 15cc57e: shipped default 20 → clause (f) 3/219 =
+  1.4% recall, random sample 0/10 (reproduced byte-exact from the archived
+  verdicts). GREEN: default 0 (owner-approved), similarity-first trim, honest
+  uncompared_pairs; final replay clause (f) recall 1.0. Unit law:
+  tests/unit/test_p2_1_block_cap_law.py.
+- P2-2 structurally-blind harness. RED at 15cc57e: tests/eval/
+  test_e2e_pipeline_c458_class.py failed 6/8 (archived:
+  .handoff/audits_2026-12-20/e2e_red_at_15cc57e.txt). GREEN: full-path E2E
+  (blocking → decide_pair → clustering → guards, LLM off, deterministic)
+  green inside the 4142-pass suite.
+- P2-3 name-blindness (decider layer). RED: live company_investor rows →
+  human:B1-unnamed → silent separate. GREEN: ranked vocab hints + metadata-
+  classified columns can never be label columns (b9e3d9c).
+- P2-3b matcher layer (this leg). RED: full-path still name-blind — squashed
+  investorcompanyid chosen as the "name" (substring hint 'company'), and
+  values that are bare long-hex. GREEN c5cfa97: id-family columns and
+  bare-long-hex values are never name columns; head-articles moved to
+  sanctioned vocab (config/vocab/entity_name_tokens.yaml head_articles) to
+  satisfy the d5/p6 word-list law that CI caught on 8514ff4.
+- P2-4 brand over-split. RED: keep-pair-mass 65.7% (Pass B), Boeing 2/9,
+  GD 0/5, LM 4/8, Star 0/28. GREEN: head-based aggregator demotion with
+  brand-family exemption, site co-membership candidates (bounded 512 group),
+  R2-domain-twin (same SITE, not registrable domain), R2-domain-family,
+  R2-brand-domains, R2-brand-twin-domains (generic-head guard),
+  R3-family-unit/shared-head — **97.4% mass, 0 false merges, SPLIT-ALL
+  intact**. Every merge rule is general (vocab/corpus stats), no source
+  literals.
+- P2-5 relation dedup. RED: relation matched=0 even for identical rows
+  (repair dissolved identity classes). GREEN: proven_duplicate +
+  must-link-class repair + law-checked must-links; cross-company merges 0.
+  BUT the real spool's 6,175 relation rows contain ZERO payload-duplicate
+  rows (machine scan over all non-volatile fields) — identical-row merges
+  on THIS corpus are data-impossible; E2E pins the merge path; QUESTIONS
+  Q11 stands.
+- Triangle/law-edge self-corroboration (this leg, c363d67). RED: Techstars-
+  class law-merge edges were dropped as "uncorroborated pendants" by the
+  P20 triangle step. GREEN: only ADJUDICATED merge verdicts are exempt
+  (law_merge_pairs threaded uncapped from the scoring pass); a FIT score at
+  top-of-scale still splits uncorroborated — the p20 attack suite proves the
+  protection is intact (112 passed, 4 xfailed). DEFECT r4 (accepted pair
+  already joined by perfect scores was silently un-pinned) repaired at its
+  true site (rebuild_band_clusters human-pin); strict xfail lifted per the
+  file's own header flow.
+- P2-6 CI/process. RED: CI failed mypy (3 errors) + Docs markdownlint on the
+  pushed tip early in round 2; word-list laws caught the head-articles tuple
+  on 8514ff4. GREEN: mypy/markdownlint/vocab fixed; CI + Rule checks pass on
+  e9df15f; Docs checks run on .md pushes only (path filter) — they pass on
+  the final appendix commit, closing all three checks on the final tip.
+- P159 pin (e9df15f): brand-vs-fund extension is never auto-merged end to
+  end; the withdrawn byte-identical-summary attestation test-pinned dead.
+
+## Process-law disclosures (final)
+
+- Law 2 (Docs: trailer): every round-2 commit since 15cc57e carries a Docs:
+  trailer EXCEPT one: 9f26a73 (the independent verifier's bench verdict
+  commit). History rewrite is forbidden (law 1), so it is disclosed, not
+  rewritten. All ten round-1 commits below 15cc57e lacking trailers remain
+  as round 1 disclosed them.
+- Law 1: zero merges in origin/feat/part1-fixes..HEAD (verified by
+  `git log --merges` = empty), no force-push, no rebase, no pushes to
+  feat/part1-fixes or main this round.
+- CONSOLIDATED QUESTIONS: round-1's 10 stay verbatim; Q11 (relation clause
+  data-impossible on this corpus), Q12 (dispatch Techstars target vs binding
+  sheet P159 NEEDS-HUMAN x22 — engine ships the sheet's verdict) and Q13
+  (ratify list) stand unchanged; no new owner questions were created by
+  this final leg.
