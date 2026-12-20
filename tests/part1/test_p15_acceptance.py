@@ -896,6 +896,9 @@ BASELINE = {
                 "_DETERMINISTIC_ID_HINTS",
                 "_DOMAIN_FIELD_HINTS",
                 "_FUZZY_NAME_CAP",
+                "_IDENTITY_WEIGHT",  # 1.0 — top of the confidence scale: the law's
+                # affirmative merge verdict IS identity (round 2, disclosed; it is
+                # the unit of certainty, not a tuned threshold)
                 "_LARGE_COMPONENT_THRESHOLD",
                 "_LLM_CHUNK_SIZE",
                 "_LLM_CONCURRENCY",

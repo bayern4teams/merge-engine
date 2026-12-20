@@ -93,12 +93,22 @@ def run(as_json: bool = False) -> int:
         a, b = dict(case["a"]), dict(case["b"])
         etype = case["case"].split("/")[0]
         d = decide(etype, a, b)
-        ok = d.decision == "separate"  # every forensics-proven deployed merge was WRONG
+        # Round 1 pinned EVERY forensics-flagged deployed merge as WRONG. Two
+        # of those pairs are sheet KEEP-members (C0 core on both DISH domains;
+        # C7 all-9 at company granularity) — the forensics objected to the
+        # deployed PROMOTION PATH, not the sheet's own verdict. Those cases
+        # carry an explicit sheet_expect + sheet_cite in the fixture; the
+        # rest keep the round-1 separate pin unchanged.
+        expect = case.get("sheet_expect", "separate")
+        if expect == "merge":
+            ok = d.decision in ("merge", "merge_proposal")
+        else:
+            ok = d.decision == "separate"
         by_class[f"mechanism:{'ok' if ok else 'FAIL'}"] += 1
         mech_ok += ok
         if not ok:
             fails.append(
-                f"mechanism {case['case']}: deployed wrong-merge still {d.decision} (rule={d.rule})"
+                f"mechanism {case['case']}: expect={expect} got {d.decision} (rule={d.rule})"
             )
 
     if as_json:

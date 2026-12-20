@@ -200,13 +200,39 @@ def test_r2_equal_name_same_domain_is_a_proposal_never_silent_merge():
 
 def test_r2_no_website_either_side_is_human_not_merge():
     # The Main Street pair: '&' vs 'And' normalizes to equality, but with no
-    # org proof on either side the decider refuses to decide.
+    # org proof on either side the decider refuses to decide. ROUND 2 tried
+    # auto-merging this shape for the sheet's GD keep-group and the binding
+    # P13 NEEDS-HUMAN verdict (same shape, two towns) vetoed it: empty-vs-
+    # empty stays HUMAN; empty-vs-own-domain pairs keep R2-name-in-domain.
     d = decide_pair(
         "company",
         {"name": "Main Street Cable And Satellite", "website": ""},
         {"name": "Main Street Cable & Satellite", "website": ""},
     )
     assert d.decision == "human"
+
+
+def test_r3_org_unit_suffix_separates_boeing_mesa():
+    # boeing_mesa mechanism pin — SUPERSEDED by sheet C7 (binding): at
+    # company granularity the owner keeps ALL nine boeing.com rows together,
+    # divisions and facility included; only a NUMBERED (roman) branch
+    # separates, and a PERSON's org-unit tail keeps the old separation.
+    d = decide_pair(
+        "company",
+        {
+            "name": "Boeing Mesa Fire Department",
+            "website": "boeing.com/features/2014/12/bca-fire-dept-12-01-14.page",
+        },
+        {"name": "The Boeing Company", "website": "boeing.com"},
+    )
+    assert d.decision == "merge"
+    assert d.rule == "R3-family-unit"
+    d2 = decide_pair(
+        "company",
+        {"name": "Boeing Division II", "website": "boeing.com/a"},
+        {"name": "Boeing Division I", "website": "boeing.com/b"},
+    )
+    assert d2.decision == "separate"
 
 
 def test_r2_same_name_conflicting_payloads_separate():
@@ -252,21 +278,6 @@ def test_r3_roman_numeral_suffix_separates():
         "company",
         {"name": "Concord Technologies I", "website": ""},
         {"name": "Concord Technologies V", "website": ""},
-    )
-    assert d.decision == "separate"
-    assert d.rule.startswith("R3-sibling")
-
-
-def test_r3_org_unit_suffix_separates_boeing_mesa():
-    # boeing_mesa mechanism pin: the added suffix names an ORG UNIT — that is
-    # a branch, not an alias, and it separates even on one shared domain.
-    d = decide_pair(
-        "company",
-        {
-            "name": "Boeing Mesa Fire Department",
-            "website": "boeing.com/features/2014/12/bca-fire-dept-12-01-14.page",
-        },
-        {"name": "The Boeing Company", "website": "boeing.com"},
     )
     assert d.decision == "separate"
     assert d.rule.startswith("R3-sibling")

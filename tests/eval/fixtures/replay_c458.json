@@ -1079,7 +1079,9 @@
     "final": 0.95,
     "model_raw": 0.1028,
     "names": "same"
-   }
+   },
+   "sheet_cite": "sheet C0: #1052 and #1093 are both C0 KEEP members (dish.com + dishnetwork.com are DISH Corp's own domains); the round-1 pin conflated the deployed bogus PROMOTION (the real mechanism bug) with the pair's own verdict, which the sheet keeps together",
+   "sheet_expect": "merge"
   },
   {
    "a": {
@@ -1300,7 +1302,9 @@
     "final": 1.0,
     "model_raw": 0.0,
     "names": "different"
-   }
+   },
+   "sheet_cite": "sheet C7: all 9 boeing.com rows (incl. #134 Mesa Fire Dept) are one company at the primary granularity ('at company granularity all 9 are Boeing')",
+   "sheet_expect": "merge"
   },
   {
    "a": {

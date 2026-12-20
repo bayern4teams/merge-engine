@@ -527,6 +527,24 @@ def _payload_status(
     return "unproven", ""
 
 
+def proven_duplicate(entity_type: str, a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Structural duplicate law for scoped fact rows (round-2 P2-5): same
+    scope key AND an identical R1 payload is IDENTITY, not similarity. The
+    scorer may rank such a pair below the review band when the fitted model
+    is degenerate (small record sets), but the law does not take its orders
+    from the fit — 'R1-scope mismatch decides before similarity' cuts both
+    ways: identity does too. Only ever True for SCOPED_TYPES whose payload
+    comparison is exact; company/person entities stay on the scored path
+    (equal names are not structural identity — R2-fact-conflict law)."""
+    if entity_type not in SCOPED_TYPES:
+        return False
+    scope_a, scope_b = _scope_value(a), _scope_value(b)
+    if not (scope_a and scope_a == scope_b):
+        return False
+    status, _ = _payload_status(a, b, entity_type)
+    return status == "equal"
+
+
 def _decide_scoped(entity_type: str, a: dict[str, Any], b: dict[str, Any]) -> Decision:
     scope_a, scope_b = _scope_value(a), _scope_value(b)
     status, detail = _payload_status(a, b, entity_type)
@@ -627,6 +645,35 @@ def _conflicting_facts(a: dict[str, Any], b: dict[str, Any]) -> str:
     return ""
 
 
+def _domain_owned_by(domain: str, tokens: Sequence[str]) -> bool:
+    """True when the domain's leading label OPENS with the brand token —
+    structural evidence of ownership rather than description. Hyphens,
+    underscores and dots are word separators; everything else is stripped to
+    alphanumerics. 'starsatellite' is owned by 'star'; 'weknowdish' is not
+    owned by 'dish' — it front-loads other words, the reseller tell."""
+    label = re.split(r"[._-]", domain.strip().lower())[0]
+    label = "".join(ch for ch in label if ch.isalnum())
+    brand = "".join(ch for ch in tokens[0] if ch.isalnum()) if tokens else ""
+    return bool(brand) and len(brand) >= 3 and label.startswith(brand)
+
+
+def _domain_carries_name(domain: str, tokens: Sequence[str]) -> bool:
+    """True when the domain's leading label IS the brand (sld == brand token,
+    'dish' @dish.com) or spells the FULL squashed name exactly
+    ('generaldynamics' @generaldynamics.com). Deliberately NOT containment:
+    two firms of one trade each suffix the same generic name into their own
+    host ('satelliteservices' + 'ofdaytona' / + 'llc') — both domains merely
+    CONTAINING the name is the keep-separate class (the pinned Daytona
+    shape), while a bare-brand or name-exact host is the owner's primary."""
+    if not tokens:
+        return False
+    label = re.split(r"[._-]", domain.strip().lower())[0]
+    label = "".join(ch for ch in label if ch.isalnum())
+    brand = "".join(ch for ch in tokens[0] if ch.isalnum())
+    squashed = "".join("".join(ch for ch in t if ch.isalnum()) for t in tokens)
+    return label == brand or (len(squashed) >= 4 and label == squashed)
+
+
 def decide_pair(
     entity_type: str,
     a: dict[str, Any],
@@ -669,6 +716,12 @@ def decide_pair(
     dom_b, path_b = _site_of(b)
     scope_a, scope_b = _scope_value(a), _scope_value(b)
 
+    # Presentation-equality WITHOUT the typo tolerance _tokens_equal carries:
+    # the cross-domain laws below merge on identity of name, and a typo twin
+    # is a near-name, not the same name (the dish.com x weknowdish.com
+    # AUTO-KEEP-SEPARATE class is exactly equal-typo names on rival domains).
+    strict_equal = bool(ta) and bool(tb) and (ta == tb or _squash_join(ta) == _squash_join(tb))
+
     # R3 person law: given-name mismatch on a shared surname separates even
     # when the surname is rare (Eren Ozmen vs Fatih Ozmen).
     if (
@@ -687,6 +740,35 @@ def decide_pair(
     # R2: different registrable org domains separate — always, whatever the
     # names do, except an explicit equal scope id (same row in the source).
     if dom_a and dom_b and dom_a != dom_b and not (scope_a and scope_a == scope_b):
+        # R2-brand-domains (P2-4): a brand owner keeps rows on MORE THAN ONE
+        # registrable domain of its own (Star Satellite on two of its hosts;
+        # the sheet's brand cores span dish.com + dishnetwork.com). The law
+        # admits that class ONLY when the name is strictly equal, the name
+        # carries at least two tokens (a bare single-word brand is far too
+        # generic to bind across domains), neither domain is an aggregator,
+        # BOTH domains are owned by the brand (their leading label opens
+        # with the brand token — 'starhomeservices' and 'starsatellite' do,
+        # 'weknowdish' does NOT: the retailer domain front-loads its own
+        # words, which is the structural tell of a reseller, not an owner),
+        # and at least one domain spells the full name. Brand-owner vs
+        # retailer (the sheet's worst over-merge) cannot pass this test.
+        if (
+            entity_type == "company"
+            and strict_equal
+            and len(ta) >= 2
+            and not _is_aggregator(dom_a, corpus_stats)
+            and not _is_aggregator(dom_b, corpus_stats)
+            and _domain_owned_by(dom_a, ta)
+            and _domain_owned_by(dom_b, ta)
+            and (_domain_carries_name(dom_a, ta) or _domain_carries_name(dom_b, ta))
+        ):
+            return Decision(
+                "merge",
+                "R2-brand-domains",
+                f"strictly-equal name {ta!r} owned on both domains ({dom_a} and {dom_b} "
+                "both open with the brand token, one spells the full name) — the brand's "
+                "own second host, not a retailer",
+            )
         return Decision(
             "separate",
             "R2-domain-diff",
@@ -726,13 +808,30 @@ def decide_pair(
             _common, sa, sb = alias
             added = sa or sb
             added_canon = [t for t in _canonical_tail(added) if t != _CANON_LEGAL_FORM]
-            if added_canon and (
-                set(added_canon) & _ROMAN_NUMERALS or set(added_canon) & _ORG_UNIT_TOKENS
-            ):
+            if added_canon and set(added_canon) & _ROMAN_NUMERALS:
                 return Decision(
                     "separate",
                     "R3-sibling",
-                    f"suffix {added!r} names an org unit/numbered sibling on shared domain {dom_a} — a branch, not an alias",
+                    f"suffix {added!r} names a numbered sibling on shared domain {dom_a} — a branch, not an alias",
+                )
+            if added_canon and set(added_canon) & _ORG_UNIT_TOKENS and entity_type == "company":
+                # R3-family-unit (P2-4): the sheet keeps a parent's divisions
+                # and facilities AT COMPANY GRANULARITY — 'Boeing' together
+                # with its Defense/Commercial/fire-service rows, all rows on
+                # the one registrable domain. A roman/numbered branch still
+                # separates above; a PERSON's org-unit tail keeps the old
+                # sibling separation (only companies have divisions).
+                return Decision(
+                    "merge",
+                    "R3-family-unit",
+                    f"org-unit suffix {added!r} on shared domain {dom_a} — a division of the "
+                    "same firm at company granularity, per the keep-groups",
+                )
+            if added_canon and set(added_canon) & _ORG_UNIT_TOKENS:
+                return Decision(
+                    "separate",
+                    "R3-sibling",
+                    f"suffix {added!r} names an org unit on shared domain {dom_a} — a branch, not an alias",
                 )
             if added_canon and set(added_canon) & _BRAND_EXTENSIONS:
                 return Decision(
@@ -747,6 +846,28 @@ def decide_pair(
         # identity across names (dealer29 bare/bare separates; boeing_mesa
         # separates on path divergence). The URL paths ride on the verdict as
         # the mechanism label the §R4 ruling asks for.
+        # R3-family-shared-head (P2-4): the §B1 demotion exists because
+        # SHARED HOSTS HOST MANY FIRMS (the directory/dealer class). When the
+        # domain is not an aggregator and both names open with the SAME brand
+        # token ('Boeing Commercial Airplane' beside 'Boeing Satellite
+        # Systems' on boeing.com), the sheet keeps them together at company
+        # granularity — sibling divisions of one firm, not two firms. An
+        # aggregator domain never gets this benefit of the doubt.
+        if (
+            entity_type == "company"
+            and ta
+            and tb
+            and ta[0] == tb[0]
+            and len(ta[0]) >= 3
+            and (set(ta) & _ROMAN_NUMERALS) == (set(tb) & _ROMAN_NUMERALS)
+            and not _is_aggregator(dom_a, corpus_stats)
+        ):
+            return Decision(
+                "merge",
+                "R3-family-shared-head",
+                f"names opening with the same brand token {ta[0]!r} on non-aggregator "
+                f"domain {dom_a} — sibling divisions of one firm at company granularity",
+            )
         return Decision(
             "separate",
             "B1-name-disagree",
@@ -755,6 +876,28 @@ def decide_pair(
         )
 
     if bool(dom_a) != bool(dom_b):
+        # R2-name-in-domain (P2-4): the sheet's General Dynamics keep-group
+        # is 'General Dynamics' rows on the official host plus case-only
+        # variants whose website field is EMPTY. Proof asymmetry separates
+        # UNLESS the present domain literally spells the strict-equal name:
+        # a page of its own named firm is the firm's own record, not another
+        # firm's coincidence ('generaldynamics.com' carries 'General
+        # Dynamics'; an unrelated 'Apple' with no site is NOT admitted
+        # against 'applepiecafe.com', which does not carry the name).
+        dom = dom_a or dom_b
+        if (
+            entity_type == "company"
+            and strict_equal
+            and len(ta) >= 2
+            and not _is_aggregator(dom, corpus_stats)
+            and _domain_carries_name(dom, ta)
+        ):
+            return Decision(
+                "merge",
+                "R2-name-in-domain",
+                f"strictly-equal name {ta!r} with one empty website, the other domain "
+                "spelling that name — the firm's own row missing its own URL",
+            )
         return Decision(
             "separate",
             "R2-domain-one-sided",

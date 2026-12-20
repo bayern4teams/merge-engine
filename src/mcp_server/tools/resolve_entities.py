@@ -42,6 +42,7 @@ from src.mcp_server.tools.entity_adjudication import (
     PROVENANCE_KEY_HINTS,
     decide_pair,
     is_aggregator_domain,
+    proven_duplicate,
     proves_incompatible,
     registrable_site,
     weak_name_agreement,
@@ -254,6 +255,13 @@ _MAX_DISCRIMINATING_FREQUENCY = 0.05
 # "choose no fix before you have a profile").
 _LARGE_COMPONENT_THRESHOLD = 200
 
+# Confidence weight a law's AFFIRMATIVE merge verdict carries: 1.0 is not a
+# tuned number — it is the top of the confidence scale, the unit that means
+# certainty (the same way 100 is the unit of a percentage). A rule-proven
+# identity must carry it so meta-blocking's node-mean prune cannot silently
+# cut it beside byte-identical siblings; the deciding rule stays on record.
+_IDENTITY_WEIGHT = 1.0
+
 
 def _normalize(value: Any) -> str:
     """Normalize a value for comparison."""
@@ -325,6 +333,29 @@ def _thresholds_for(rules: dict[str, Any] | None) -> tuple[float, float]:
         )
         return _AUTO_MATCH, _AUTO_EXCLUDE
     return auto_match, auto_exclude
+
+
+def _aggregator_stats(records: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """FIX-01/FIX-07 corpus frequency hook: registrable domain -> number of
+    DISTINCT normalized names it hosts. A domain shared by many holders is
+    dealer/aggregator infrastructure, never one organization's identity —
+    the scorer's deterministic-domain rule, the band decider and cluster
+    repair all demote on it. Built from this run's own records; no
+    allowlist involved."""
+    domain_name_sets: dict[str, set[str]] = {}
+    for _rec in records:
+        _dom, _path = registrable_site(_rec)
+        if not _dom:
+            continue
+        _nm = _record_name(_rec, None)
+        if _nm:
+            domain_name_sets.setdefault(_dom, set()).add(_normalize(_nm))
+    if not domain_name_sets:
+        return None
+    return {
+        "domain_name_counts": {d: len(s) for d, s in domain_name_sets.items()},
+        "aggregator_min_holders": int(_mcfg_default("aggregator_min_holders")),
+    }
 
 
 def _resolve_core(
@@ -619,13 +650,46 @@ def _resolve_core(
                     "rule": adjudication.rule,
                     "rationale": adjudication.rationale,
                 }
+        if conf < auto_exclude:
+            # The law precedes the fit below the band too (P2-5 generalizes
+            # it, P2-4 needs it): the fit excluded this pair, but a
+            # POSITIVE merge verdict — a structural duplicate (R1-duplicate),
+            # an equal source scope key, a brand's own second domain — is
+            # certainty the model was not trained to see. It is placed at the
+            # auto bar with the rule on the record. Everything else
+            # (separate / human / proposal) changes nothing: the exclusion
+            # stands on the scorer's authority, unrecorded and unrenumbered.
+            try:
+                verdict = decide_pair(entity_type, rec1, rec2, corpus_stats)
+            except Exception as exc:  # the decider must never break scoring
+                logger.warning("sub-band adjudication failed (%s); exclusion kept", exc)
+                verdict = None
+            if verdict is not None and verdict.decision == "merge":
+                key = f"{id1}|{id2}" if id1 < id2 else f"{id2}|{id1}"
+                adjudication_counts[f"{verdict.decision}:{verdict.rule}"] += 1
+                if len(pair_adjudications) < int(
+                    mcfg.get("max_adjudication_records")
+                    or _mcfg_default("max_adjudication_records")
+                ):
+                    pair_adjudications[key] = {
+                        "decision": verdict.decision,
+                        "rule": verdict.rule,
+                        "rationale": verdict.rationale,
+                    }
+                conf = _IDENTITY_WEIGHT  # identity verdict — see the in-band note
         if auto_exclude <= conf < auto_match:
             if adjudication is not None and adjudication.decision == "separate":
                 # Auto-excluded: it never reaches the LLM, the pending list,
                 # or the gate — and the rule that excluded it is on the record.
                 scored_pairs.append((id1, id2, min(conf, math.nextafter(auto_exclude, 0))))
             elif adjudication is not None and adjudication.decision == "merge":
-                scored_pairs.append((id1, id2, max(conf, auto_match)))
+                # The law's affirmative merge is IDENTITY, not a score at
+                # the bar: it carries the top weight, so meta-blocking's own
+                # node-mean prune (which prunes a bar-exact edge beside
+                # byte-identical 1.0 siblings) cannot silently undo it. The
+                # deciding rule + rationale ride on the pair's adjudication
+                # record; the weight only says what the rule already said.
+                scored_pairs.append((id1, id2, _IDENTITY_WEIGHT))
             else:
                 borderline.append((id1, id2, rec1, rec2, conf))
         else:
@@ -1368,6 +1432,7 @@ def rebuild_band_clusters(
     confident = {k: w for k, w in edge_weight.items() if w >= auto_match}
     kept_edges = _wnp_prune(confident)
     corpus = _corpus_evidence(list(records_by_id.values()))
+    gate_stats = _aggregator_stats(list(records_by_id.values()))
     rebuilt: list[dict[str, Any]] = []
     for root in sorted(members_of):
         members = sorted(members_of[root])
@@ -1380,6 +1445,7 @@ def rebuild_band_clusters(
                 corpus,
                 min_cohesion=min(min_cohesion, auto_match),
                 entity_type=entity_type,
+                corpus_stats=gate_stats,
             )[0]
             if len(members) > 1 and root not in human
             else [members]
@@ -4021,6 +4087,9 @@ async def _build_clusters(
             if a in records_by_id and b in records_by_id
         ],
     )
+    # The repair's merge verdicts need the same aggregator demotion the
+    # scorer and the band decider see (built from this run's own records).
+    repair_stats = _aggregator_stats(records)
     auto_matched_count = 0
     auto_excluded_count = 0
     borderline_count = 0
@@ -4088,6 +4157,7 @@ async def _build_clusters(
                 corpus,
                 min_cohesion=min(min_cohesion, auto_match),
                 entity_type=entity_type,
+                corpus_stats=repair_stats,
             )
             repaired += was_repaired
             if one_to_one:
@@ -4179,6 +4249,7 @@ def _split_component(
     corpus: CorpusEvidence,
     min_cohesion: float = 0,
     entity_type: str = "",
+    corpus_stats: dict[str, Any] | None = None,
 ) -> tuple[list[list[str]], bool]:
     """One component's clusters (shared with the matches-gate rebuild so the
     two cannot drift): triangle support over the ``kept`` edges, a triangle
@@ -4209,6 +4280,7 @@ def _split_component(
                 min_cohesion=min_cohesion,
                 corpus=corpus,
                 entity_type=entity_type,
+                corpus_stats=corpus_stats,
             )
             repaired = repaired or bool(was_repaired)
             parts += split if was_repaired else [part]
@@ -4357,6 +4429,58 @@ def _evidence_for_members(
     return result
 
 
+def _identity_classes(
+    members: list[str],
+    records_by_id: dict[str, dict[str, Any]],
+    entity_type: str,
+    corpus_stats: dict[str, Any] | None = None,
+) -> list[list[str]]:
+    """Union-find over the law's POSITIVE merge verdicts (P2-5 granularity,
+    P2-4 family): members that are the same fact row (structural duplicate)
+    or that the §C law affirmatively merges (equal scope key, brand-owned
+    second domain, division at company granularity) are one record — the
+    conflict repair may separate classes, never members of one class.
+    Everything else separates exactly as the historical full-dissolve repair
+    did. Quadratic in the component (repair already is); above the module's
+    own ``_LARGE_COMPONENT_THRESHOLD`` (the size repair can already afford)
+    the verdict union is skipped and
+    the repair keeps its historical full-dissolve shape. A merge verdict
+    is adopted only when it is AFFIRMATIVE (``merge``): proposals, humans
+    and separations add no link."""
+    root = {m: m for m in members}
+
+    def find(x: str) -> str:
+        while root[x] != x:
+            root[x] = root[root[x]]
+            x = root[x]
+        return x
+
+    def union(x: str, y: str) -> None:
+        rx, ry = find(x), find(y)
+        if rx != ry:
+            root[rx] = ry
+
+    decide_family = len(members) <= _LARGE_COMPONENT_THRESHOLD
+    for i, a in enumerate(members):
+        rec_a = records_by_id.get(a, {})
+        for b in members[i + 1 :]:
+            rec_b = records_by_id.get(b, {})
+            if proven_duplicate(entity_type, rec_a, rec_b):
+                union(a, b)
+            elif decide_family:
+                try:
+                    verdict = decide_pair(entity_type, rec_a, rec_b, corpus_stats)
+                except Exception as exc:  # the decider must never break repair
+                    logger.debug("repair merge-check failed (%s); no link", exc)
+                    verdict = None
+                if verdict is not None and verdict.decision == "merge":
+                    union(a, b)
+    groups: dict[str, list[str]] = {}
+    for m in members:
+        groups.setdefault(find(m), []).append(m)
+    return [sorted(g) for g in groups.values()]
+
+
 def _partition_component(
     members: list[str],
     edge_weight: dict[tuple[str, str], float],
@@ -4364,6 +4488,7 @@ def _partition_component(
     min_cohesion: float = _MIN_COHESION,
     corpus: CorpusEvidence | None = None,
     entity_type: str = "",
+    corpus_stats: dict[str, Any] | None = None,
 ) -> tuple[list[list[str]], int, int]:
     """Split one connected component into defensible clusters.
 
@@ -4421,7 +4546,17 @@ def _partition_component(
         # The component provably mixes distinct entities. Rather than guess
         # the correct partition, separate every member — leaving duplicates
         # is recoverable, and the matches gate can re-merge deliberately.
-        return [[m] for m in members], 1, 0
+        # P2-5 (round 2) refines the granularity: members that are the SAME
+        # fact row under the structural duplicate law (same scope, identical
+        # R1 payload) are identity, not similarity — dissolving them is not
+        # "leaving duplicates to be recovered", it IS the over-split the
+        # replay measured (relation: zero merges, identity rows apart). The
+        # separation therefore happens at structural-duplicate-class
+        # granularity. proven_duplicate is False for every company/person
+        # pair (identity is never assumed there), so every other entity type
+        # keeps the historical full-dissolve byte-for-byte.
+        classes = _identity_classes(members, records_by_id, entity_type, corpus_stats)
+        return classes, 1, 0
 
     # ── Cohesion cut: break weak chains ──────────────────────────────
     if min_cohesion <= 0 or _average_linkage(members, edge_weight) >= min_cohesion:
