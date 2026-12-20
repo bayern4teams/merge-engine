@@ -201,3 +201,33 @@ abbreviations:
   trading: tradg
 entity_type_labels:
 - company_industry
+
+# Label-column resolution (round-2 P2-3): where an origin may keep the
+# entity's name, in rank order (a squashed whole-word key match outranks a
+# substring hit). The decider and the matcher share this ONE classification
+# so no layer is ever name-blind on a column the other layer can read.
+# Metadata-classified columns are excluded regardless of their name.
+name_field_hints:
+- personname
+- fullname
+- legalname
+- entityname
+- organizationname
+- organisationname
+- companyname
+- orgname
+- displayname
+- caption
+- surfaceform
+- name
+- label
+- title
+# Where a website may live, rank order (round-2 audit: same class of gap as
+# the name keys — website_url and home_page must resolve too).
+site_field_hints:
+- website
+- homepage
+- webpage
+- domain
+- url
+- site

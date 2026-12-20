@@ -49,6 +49,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from src.mcp_server.tools.metadata_classification import detect_column
+
 DECISIONS = frozenset({"merge", "merge_proposal", "separate", "human"})
 
 
@@ -193,8 +195,50 @@ _MULTI_LABEL_TLDS = frozenset(
 _WWW_RE = re.compile(r"^www\d*\.")
 _NONWORD_RE = re.compile(r"[^a-z0-9 ]+")
 _WS_RE = re.compile(r"\s+")
-_NAME_KEYS = ("personname", "name", "fullname", "legal_name", "label", "title")
-_SITE_KEYS = ("website", "domain", "url", "homepage", "site")
+# ── label-column resolution (round-2 P2-3) ───────────────────────────────
+# The old _NAME_KEYS tuple was name-blind on origins that keep the entity's
+# name in a differently-labelled column (live investor rows carry it in
+# `surfaceform`), and the silence cascaded into B1-unnamed separations. The
+# law now reads a declarative, ranked hint list (config/vocab), matches on
+# SQUASHED keys (home_page -> homepage, website_url -> site), and refuses any
+# column the repo's own ETL-metadata classifier rejects. Absent vocab falls
+# back to the historical tuple behaviour, never to "no names".
+_NAME_HINT_FALLBACK = ("personname", "fullname", "legalname", "name", "label", "title")
+_SITE_HINT_FALLBACK = ("website", "homepage", "domain", "url", "site")
+_KEY_SQUASH_RE = re.compile(r"[^a-z0-9]+")
+
+
+def _load_key_hints(section: str, fallback: tuple[str, ...]) -> tuple[str, ...]:
+    """Ordered hint list from the shared vocab file; [] entries dropped,
+    missing section falls back LOUDLY (the fallback is the pre-P2-3 law, so
+    a missing section degrades exactly, never silently to namelessness)."""
+    section_value = _VOCAB_LISTS.get(section) or ()
+    if not section_value:
+        logger.warning(
+            "vocab section %r missing/empty; falling back to the historical hint tuple",
+            section,
+        )
+        return fallback
+    return tuple(str(h).casefold() for h in section_value if str(h).strip())
+
+
+def _load_vocab_lists() -> dict[str, list[str]]:
+    """Ordered list sections of the vocab (rank matters for hint lists);
+    degrades to {} exactly like _load_vocab, which then routes every hint
+    section through its loud fallback."""
+    path = _vocab_path()
+    try:
+        import yaml  # type: ignore[import-untyped]  # PyYAML ships no type stubs
+
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except Exception:
+        return {}
+    return {str(k): [str(t) for t in (v or [])] for k, v in raw.items() if isinstance(v, list)}
+
+
+_VOCAB_LISTS = _load_vocab_lists()
+_NAME_FIELD_RANK = _load_key_hints("name_field_hints", _NAME_HINT_FALLBACK)
+_SITE_FIELD_RANK = _load_key_hints("site_field_hints", _SITE_HINT_FALLBACK)
 
 
 @dataclass(frozen=True)
@@ -311,30 +355,41 @@ def _registrable_domain(value: str) -> tuple[str, str]:
     return host, path.strip("/")
 
 
+def _best_hinted_field(rec: dict[str, Any], rank: tuple[str, ...]) -> str:
+    """The record's value under the best-ranked hinted column. Keys are
+    SQUASHED (casefold, separators gone) so home_page/website_url resolve;
+    engine-provenance (``_``-prefixed) and ETL-metadata columns are never
+    candidates whatever their name says (metadata_classification owns that);
+    whole-word key equality outranks a substring hit, hint rank outranks
+    both, key order breaks ties. '' when nothing carries a value."""
+    best: tuple[int, int, str, str] | None = None
+    for raw_key, val in rec.items():
+        key = str(raw_key)
+        if key.startswith("_") or not isinstance(val, str) or not val.strip():
+            continue
+        if detect_column(key):
+            continue
+        squashed = _KEY_SQUASH_RE.sub("", key.casefold())
+        if not squashed:
+            continue
+        hit = next((i for i, h in enumerate(rank) if squashed == h), None)
+        if hit is None:
+            hit = next((len(rank) + i for i, h in enumerate(rank) if h in squashed), None)
+        if hit is None:
+            continue
+        cand = (hit, 0 if squashed in rank else 1, key.casefold(), val.strip())
+        if best is None or cand < best:
+            best = cand
+    return best[3] if best else ""
+
+
 def _name_of(rec: dict[str, Any]) -> str:
-    low = {str(k).casefold(): v for k, v in rec.items()}
-    for key in _NAME_KEYS:
-        val = low.get(key)
-        if isinstance(val, str) and val.strip():
-            return val.strip()
-    for key in sorted(low):  # origin-column robustness: company_name, org_name…
-        if "name" in key and isinstance(low[key], str) and low[key].strip():
-            return str(low[key].strip())
-    return ""
+    return _best_hinted_field(rec, _NAME_FIELD_RANK)
 
 
 def _site_of(rec: dict[str, Any]) -> tuple[str, str]:
-    low = {str(k).casefold(): v for k, v in rec.items()}
-    for key in _SITE_KEYS:
-        val = low.get(key)
-        if isinstance(val, str) and val.strip():
-            return _registrable_domain(val)
-    for hint in _SITE_KEYS:  # origin-column robustness: website_url, home_page…
-        for key in sorted(low):
-            val = low[key]
-            if hint in key and isinstance(val, str) and val.strip():
-                return _registrable_domain(val)
-    return "", ""
+    value = _best_hinted_field(rec, _SITE_FIELD_RANK)
+    return _registrable_domain(value) if value else ("", "")
 
 
 def _lower_keys(rec: dict[str, Any]) -> dict[str, Any]:

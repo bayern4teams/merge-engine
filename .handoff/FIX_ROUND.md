@@ -1154,3 +1154,20 @@ recall 0.0137, random sample 0/10. (r2wave scratch: driver.log, verdicts.json.)
   pair loss at cap 0/2/5 on a 54-row block, honest-count pin); E2E
   identical-dups + planted-dupes clauses GREEN; targeted 216-green batch
   (p2/p5/phase_l/performance/replay harness 339 GREEN, replay_c458 50s pass).
+
+### P2-3 name-blindness on live label columns — RED->GREEN
+- RED: Techstars-class decide_pair answered human:B1-unnamed on live-shaped
+  rows (name in `surfaceform`); E2E decider-rule clause RED at tip.
+- Fix: general label-column resolution in entity_adjudication
+  (_best_hinted_field): RANKED declarative hint lists in
+  config/vocab/entity_name_tokens.yaml (name_field_hints / site_field_hints
+  — not per-source lists; missing section falls back LOUDLY to the
+  pre-P2-3 tuple), SQUASHED key matching (home_page/website_url resolve —
+  the SITE_KEYS audit from the punch list), and metadata-classified columns
+  can never be label columns whatever their name. The matcher's
+  _NAME_FIELD_HINTS gained the same 'surfaceform' token so no layer is ever
+  name-blind where the other can read. B1-unnamed remains: silence when
+  BOTH sides are nameless, separate when one side is.
+- GREEN: tests/unit/test_entity_adjudication.py 45 green (rule-name flips
+  none), E2E label-column clauses GREEN (identical investor rows merge;
+  rule for label-column pairs is never B1-unnamed); p1/p4/p6/p10 laws green.
