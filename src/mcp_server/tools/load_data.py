@@ -190,6 +190,46 @@ def _write_entity_attributes_as_facts(
     return written
 
 
+def _missing_required_columns(
+    connector: Any,
+    dest_table: str,
+    transformed_records: list[dict[str, Any]],
+    upsert_key: str,
+) -> list[str]:
+    """Columns the destination requires (NOT NULL, no default) that no
+    transformed record carries a non-null value for. Empty when the
+    connector cannot introspect (graceful degradation like every other
+    introspection here) or when everything required is supplied."""
+    get_schema = getattr(connector, "get_table_schema", None)
+    if get_schema is None:
+        return []
+    try:
+        schema = get_schema(dest_table) or {}
+        cols = list(schema.get("columns") or [])
+    except Exception:
+        logger.debug("FIX-22: schema read failed for '%s'", dest_table, exc_info=True)
+        return []
+    if not cols:
+        return []
+    missing: list[str] = []
+    try:
+        for col in cols:
+            if col.get("nullable", True) or col.get("default") is not None:
+                continue
+            name = str(col.get("name", ""))
+            if not name or name == upsert_key or name in ("_source_ids",):
+                # identity + provenance are loader-owned and always supplied
+                # (``_align_identity_column`` / ``_transform_records``).
+                continue
+            if any(rec.get(name) is not None for rec in transformed_records):
+                continue
+            missing.append(name)
+    except Exception:
+        logger.debug("FIX-22: column inspection failed for '%s'", dest_table, exc_info=True)
+        return []
+    return sorted(missing)
+
+
 def _translate_foreign_keys(
     records: list[dict[str, Any]],
     foreign_keys: dict[str, str],
@@ -383,6 +423,29 @@ async def load_data_impl(
         upsert_key = _resolve_upsert_key(connector, dest_table)
         _align_identity_column(transformed_records, upsert_key)
 
+        # FIX-22 (G-14): NOT NULL coverage pre-check. A required enum/domain
+        # column nobody mapped (location_type, alias_type, association_type,
+        # participant_role...) does not "load without it" — the FIRST row
+        # aborts the whole atomic batch with a bare not-null violation,
+        # burying the real problem. Detect it BEFORE touching the DB and
+        # name every offending column. The fix is profile-declared
+        # constants (never invented columns); until the destination-profile
+        # schema carries them, a missing required column is a LOUD refusal,
+        # never an invented default value.
+        missing_required = _missing_required_columns(
+            connector, dest_table, transformed_records, upsert_key
+        )
+        if missing_required:
+            msg = (
+                f"Load of entity '{entity_type}' refused: destination table "
+                f"'{dest_table}' has NOT NULL column(s) with no mapped value "
+                f"and no default: {', '.join(missing_required)}. Declare a "
+                f"profile default/backfill for them (profile-declared "
+                f"constants only) or map a source field."
+            )
+            logger.error(msg)
+            raise PermanentError(msg)
+
         # This project's real destination is an entity/knowledge-graph
         # schema, not a flat table per entity: a "company" row can't exist
         # until its supertype "entity" (and "organization") rows do, and
@@ -458,6 +521,7 @@ async def load_data_impl(
                 other_primary_tables=other_primary_tables,
                 fan_out_cap=fan_out_cap,
                 column_policies=column_overwrite_policies,
+                cluster_lookup_for_table=cluster_lookup_by_table,
             )
 
         hierarchy_summary = _write_hierarchy_branches(
@@ -627,6 +691,7 @@ def _write_child_rows(
     other_primary_tables: set[str] | None = None,
     fan_out_cap: int | None = None,
     column_policies: dict[str, str] | None = None,
+    cluster_lookup_for_table: dict[str, dict[str, str]] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Write one child row per parent record into each cross-mapped sibling table.
 
@@ -732,6 +797,31 @@ def _write_child_rows(
             for field, info in field_mapping.items()
             if info and info.get("dest_column") in fk_target_cols
         }
+        # FIX-20: "extend the intra-entity FK overwrite to cross-table/
+        # cross-family links" — the raw origin id on such a column is not
+        # automatically lost: when the child table's cluster lookup covers
+        # the referenced table, the SAME rewrite _translate_foreign_keys
+        # performs for parent-table FKs resolves it to the destination id.
+        # Only values NO lookup can resolve stay dropped.
+        managed_fk_cols: dict[str, str] = {}
+        if cluster_lookup_for_table:
+            managed_fk_cols = {
+                str(info.get("dest_column")): str(fks[str(info.get("dest_column"))])
+                for field, info in suspect.items()
+                if fks.get(str(info.get("dest_column"))) in cluster_lookup_for_table
+            }
+        if managed_fk_cols:
+            logger.info(
+                "FIX-20: %d cross-table FK value(s) into '%s' will be resolved "
+                "through the entity map (loader-managed link), not written as "
+                "raw origin ids: %s",
+                len(managed_fk_cols),
+                child_table,
+                ", ".join(sorted(managed_fk_cols)),
+            )
+        suspect = {
+            f: i for f, i in suspect.items() if str(i.get("dest_column")) not in managed_fk_cols
+        }
         dropped_fk_fields: list[str] = []
         if suspect:
             dropped_fk_fields = sorted(suspect)
@@ -751,6 +841,54 @@ def _write_child_rows(
                     "inserted": 0,
                     "updated": 0,
                     "dropped_fields": dropped_fk_fields,
+                }
+                continue
+
+        # FIX-24 (issue #7 class A, load-side backstop for mappings approved
+        # by a human at the gate, so the map-side rule can never be the only
+        # line): a child-table column that carries the PARENT TABLE'S OWN
+        # column name is a copy of the parent's payload, not the child's
+        # data — company.summary -> experience.summary materialised one fake
+        # job-history row per company ("23 nameless ghosts" all over again,
+        # this time in experience). The proof a cross-entity dest_table
+        # assignment needs is the child's OWN shape; a same-named payload
+        # column is exactly the name-coincidence the loader must refuse.
+        try:
+            _primary_cols = {
+                str(c.get("name", "")).lower()
+                for c in connector.get_table_schema(primary_table).get("columns", []) or []
+            }
+        except Exception as exc:
+            logger.debug("ghost guard: cannot read '%s' schema: %s", primary_table, exc)
+            _primary_cols = set()
+        ghost_fields = {
+            field: info
+            for field, info in field_mapping.items()
+            if info
+            and str(info.get("dest_column", "")).lower() in _primary_cols
+            and str(info.get("dest_column")) != fk_column
+        }
+        ghost_dropped: list[str] = []
+        if ghost_fields:
+            ghost_dropped = sorted(ghost_fields)
+            logger.warning(
+                "FIX-24 ghost-row guard: %d field(s) mapped into '%s' target "
+                "column name(s) the parent table '%s' itself owns (%s) — "
+                "writing them would emit ghost '%s' rows carrying copies of "
+                "the parent's payload; skipping those field(s): %s",
+                len(ghost_dropped),
+                child_table,
+                primary_table,
+                ", ".join(sorted({str(i.get("dest_column")) for i in ghost_fields.values()})),
+                child_table,
+                ", ".join(ghost_dropped),
+            )
+            field_mapping = {k: v for k, v in field_mapping.items() if k not in ghost_fields}
+            if not field_mapping:
+                results[child_table] = {
+                    "inserted": 0,
+                    "updated": 0,
+                    "dropped_fields": sorted(set(ghost_dropped) | set(dropped_fk_fields)),
                 }
                 continue
 
@@ -883,6 +1021,24 @@ def _write_child_rows(
                     row[fk_column] = parent_id
                     child_records.append(row)
 
+        # FIX-20 cross-table/cross-family FK overwrite: rewrite the raw
+        # origin ids on the managed columns through the entity map (same
+        # rule as the parent-table path), nulling unresolvable links rather
+        # than letting a dangling origin id abort the FK check.
+        if managed_fk_cols and cluster_lookup_for_table:
+            resolved = _translate_foreign_keys(
+                child_records,
+                dict(managed_fk_cols),
+                cluster_lookup_for_table,
+            )
+            if resolved:
+                logger.info(
+                    "FIX-20: rewrote %d cross-table FK value(s) in '%s' to "
+                    "their destination ids via the entity map.",
+                    resolved,
+                    child_table,
+                )
+
         if not child_records:
             if dropped_fk_fields:
                 results[child_table] = {
@@ -915,8 +1071,10 @@ def _write_child_rows(
         if withheld_report:
             results[child_table]["withheld_by_cap"] = withheld_report
             results[child_table]["cap_tripped"] = True
-        if dropped_fk_fields:
-            results[child_table]["dropped_fields"] = dropped_fk_fields
+        if dropped_fk_fields or ghost_dropped:
+            results[child_table]["dropped_fields"] = sorted(
+                set(dropped_fk_fields) | set(ghost_dropped)
+            )
         logger.info(
             "Loaded %d child row(s) into '%s' via foreign key '%s' (cross-table mapping from '%s')",
             len(child_records),

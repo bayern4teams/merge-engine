@@ -41,6 +41,86 @@ _HEURISTIC_ACCEPT = 0.85
 # corrupting the upsert key. Found live while verifying Bug A/B.
 _RESERVED_DEST_COLUMNS = {"id", "_source_ids"}
 
+# FIX-20 (D-9, issue #7 class 2): id-space separation. Origin ids and
+# destination ids live in DIFFERENT spaces — an origin's 16-hex companyID
+# mapped onto a foreign table's UUID endpoint either aborts the FK cast or,
+# on the rare collision, silently links the wrong row. So a destination
+# column that LOOKS like an id/UUID endpoint and is NOT an introspected
+# foreign key can never be an LLM/heuristic mapping target: the loader's
+# FK machinery (_translate_foreign_keys / child-row fk_column) is the only
+# writer allowed to put ids into id-shaped columns, and every FK column it
+# manages is ANNOTATED (pipeline_managed_link) instead of left to look like
+# an ordinary value column. A polymorphic endpoint (relation_ship
+# .source_entity_id — id-named, no FK constraint to translate it) is
+# exactly what this excludes; a real FK (finance.company_id -> company.id)
+# stays mappable BECAUSE the loader can and will rewrite its value.
+_ID_LAST_TOKENS = {"id", "uuid", "guid"}
+
+
+def _snake_tokens(name: str) -> list[str]:
+    import re as _re
+
+    snake = _re.sub(r"(?<!^)(?=[A-Z])", "_", str(name)).lower()
+    return [t for t in snake.replace("-", "_").split("_") if t]
+
+
+def _id_tail_tokens(tokens: list[str]) -> list[str] | None:
+    """The identifier suffix within ``tokens``, or None. Camel-splitting
+    turns ``companyID``/``parentGuid`` into single-letter fragments
+    (``company_i_d``), so the check runs over the LAST 1-4 tokens joined —
+    joined text, not substrings: ``paid``/``uuidish`` never join to an id
+    token, ``i_d`` does."""
+    for k in (4, 3, 2, 1):
+        if len(tokens) >= k and "".join(tokens[-k:]) in _ID_LAST_TOKENS:
+            return tokens[-k:]
+    return None
+
+
+# Concept equivalence (companies == company) lives one layer UP, in
+# src.orchestrator.utils.entity_aliases -- this module must not reach up
+# there (arch gate: no reverse layer import). The node injects the matcher
+# once (FIX-21); without injection the origin-id check degrades gracefully
+# to exact token equality, still catching the common exact-name case.
+_CONCEPT_MATCHER: Any = None
+
+
+def configure_concept_matcher(matcher) -> None:
+    """Inject ``concept_matches(concept_a, concept_b) -> bool`` (FIX-21)."""
+    global _CONCEPT_MATCHER
+    _CONCEPT_MATCHER = matcher
+
+
+def _is_id_family_column(name: str) -> bool:
+    """True for ``id``, ``uuid``, ``*_id``, camel ``companyID``, ``parentGuid``
+    — names whose tail names an identifier."""
+    return _id_tail_tokens(_snake_tokens(name)) is not None
+
+
+def _origin_own_id_field(field: str, primary_table: str) -> bool:
+    """A source field that is the entity's OWN origin id (companyID/company_id
+    on the company entity). The loader generates the destination identity
+    from cluster membership; the origin's own id is provenance (ledger-only,
+    ``_source_ids``), never a destination value. Cross-reference ids
+    (industry_id on a company) are NOT caught here — they name a DIFFERENT
+    concept and are legitimate FK-column feeders rewritten at load."""
+    tokens = _snake_tokens(field)
+    tail = _id_tail_tokens(tokens)
+    if tail is None or len(tokens) <= len(tail):
+        return False
+    concept = "_".join(tokens[: -len(tail)])
+    if _CONCEPT_MATCHER is not None:
+        return bool(_CONCEPT_MATCHER(primary_table, concept))
+    return concept == "_".join(_snake_tokens(primary_table))
+
+
+def _enum_labels(col_info: dict[str, Any] | None) -> list[str]:
+    return list((col_info or {}).get("enum_values") or [])
+
+
+def _is_enum_type(col_info: dict[str, Any] | None) -> bool:
+    t = str((col_info or {}).get("type", "")).upper()
+    return "USER-DEFINED" in t or "ENUM" in t
+
 
 async def map_fields_impl(
     entity_type: str,
@@ -136,21 +216,65 @@ async def map_fields_impl(
     _pk_names = (
         {_pk} if isinstance(_pk, str) else set(_pk or []) if isinstance(_pk, list) else set()
     )
+
+    def _fk_map_of(schema: dict[str, Any]) -> dict[str, str]:
+        fks = schema.get("foreign_keys")
+        return dict(fks) if isinstance(fks, dict) else {}
+
+    # FIX-20: FK columns are pipeline-managed links (annotated below);
+    # id-named NON-FK columns are excluded from the candidate space entirely.
+    primary_fks = _fk_map_of(destination_schema)
+    excluded_id_endpoints: list[str] = []
     dest_candidates: dict[tuple[str, str], Any] = {}
     for col in destination_schema.get("columns", []):
         name = col.get("name")
         if not name or name in _RESERVED_DEST_COLUMNS or name in _pk_names:
             continue
-        dest_candidates.setdefault((primary_table, name), col)
+        col_info = col
+        if name in primary_fks:
+            col_info = {**col, "pipeline_managed_link": primary_fks[name]}
+        elif _is_id_family_column(name):
+            excluded_id_endpoints.append(f"{primary_table}.{name}")
+            continue
+        dest_candidates.setdefault((primary_table, name), col_info)
     for fam in family_schemas or []:
         fam_table = fam.get("table")
         if not fam_table or fam_table == primary_table:
             continue
+        fam_fks = _fk_map_of(fam)
         for col in fam.get("columns", []) or []:
             name = col.get("name")
             if not name or name in _RESERVED_DEST_COLUMNS:
                 continue
-            dest_candidates.setdefault((fam_table, name), col)
+            if name in fam_fks:
+                col_info = {**col, "pipeline_managed_link": fam_fks[name]}
+            elif _is_id_family_column(name):
+                excluded_id_endpoints.append(f"{fam_table}.{name}")
+                continue
+            else:
+                col_info = col
+            dest_candidates.setdefault((fam_table, name), col_info)
+    if excluded_id_endpoints:
+        logger.info(
+            "FIX-20 id-space separation: excluded %d id-named destination "
+            "endpoint(s) with no FK constraint (no loader can rewrite their "
+            "value, so a raw origin id would land in them): %s",
+            len(excluded_id_endpoints),
+            ", ".join(sorted(excluded_id_endpoints)[:12]),
+        )
+
+    # FIX-24 (map-side ghost guard): a column name the family table shares
+    # with the PRIMARY table is the parent's own payload shape — a value
+    # cross-mapped there copies the parent into a ghost child row
+    # (company.summary -> experience.summary materialised a company tagline
+    # as a fake job-history row, issue #7 class A). A field belongs on its
+    # parent's own column or a family column that is NOT a copy of one.
+    primary_col_names = {
+        str(c.get("name", "")).lower() for c in destination_schema.get("columns", []) or []
+    }
+
+    def _is_ghost_copy(cand_key: tuple[str, str]) -> bool:
+        return cand_key[0] != primary_table and str(cand_key[1]).lower() in primary_col_names
 
     # Name -> first (primary-preferred) candidate key, for the O(1) exact
     # match phase below.
@@ -168,6 +292,24 @@ async def map_fields_impl(
     field_mapping: dict[str, dict[str, Any]] = {}
     unmapped_fields: list[dict[str, Any]] = []
     schema_changes: list[dict[str, str]] = []
+
+    # FIX-20 source side: the entity's OWN origin id never enters the
+    # candidate space (neither heuristics nor LLM ever see it) — origin ids
+    # stay in the ledger (_source_ids provenance), never destination values.
+    own_id_fields = {f for f in source_fields if _origin_own_id_field(f, primary_table)}
+    for field in sorted(own_id_fields):
+        unmapped_fields.append(
+            {
+                "field": field,
+                "confidence": 0.0,
+                "suggested_column": None,
+                "reason": (
+                    f"'{field}' is this entity's own origin id — origin ids are "
+                    f"provenance (kept in the load ledger), never destination values."
+                ),
+            }
+        )
+    eligible_fields = [f for f in source_fields if f not in own_id_fields]
 
     # ── Phase 0: Valentine (ADR 0005), behind the existing safety gates ──
     # B.3.1 / audit §14.2: a working, tested schema matcher that was never
@@ -194,6 +336,20 @@ async def map_fields_impl(
         for field, (v_key, score) in valentine_matches.items():
             if score < _HEURISTIC_ACCEPT or v_key in valentine_taken:
                 continue
+            if field in own_id_fields:
+                continue  # FIX-20: own origin id decided already (unmapped)
+            if _is_ghost_copy(v_key):
+                logger.info(
+                    "FIX-24 ghost guard: refusing Valentine's cross-table "
+                    "pick %s.%s for '%s' — the primary table '%s' has a "
+                    "column of that name; copying the parent's own payload "
+                    "into a sibling row would fabricate a ghost row.",
+                    v_key[0],
+                    v_key[1],
+                    field,
+                    primary_table,
+                )
+                continue
             incompatible, reason = _incompatible_with_column(
                 field, dest_candidates.get(v_key), unified_schema
             )
@@ -208,12 +364,14 @@ async def map_fields_impl(
                     reason,
                 )
                 continue
-            field_mapping[field] = {
+            entry: dict[str, Any] = {
                 "dest_column": v_key[1],
                 "dest_table": v_key[0],
                 "confidence": score,
                 "mapped_by": "valentine",
             }
+            _annotate_pipeline_managed(entry, dest_candidates.get(v_key))
+            field_mapping[field] = entry
             valentine_taken.add(v_key)
         if valentine_taken:
             logger.info(
@@ -225,23 +383,23 @@ async def map_fields_impl(
     # ── Phase 1: Exact name matching ─────────────────────────────────
     logger.debug("Phase 1: Exact name matching")
     exact_matches = 0
-    for field in source_fields:
+    for field in eligible_fields:
         if field in field_mapping:
             # Already decided by Phase 0 — never overwritten.
             continue
         key = by_name.get(field)
         if key is not None:
+            if _is_ghost_copy(key):
+                continue  # FIX-24 ghost guard
             incompatible, reason = _incompatible_with_column(
                 field, dest_candidates[key], unified_schema
             )
             if incompatible:
                 _refuse_incompatible(field, reason, unmapped_fields)
                 continue
-            field_mapping[field] = {
-                "dest_column": key[1],
-                "dest_table": key[0],
-                "confidence": 1.0,
-            }
+            entry = {"dest_column": key[1], "dest_table": key[0], "confidence": 1.0}
+            _annotate_pipeline_managed(entry, dest_candidates[key])
+            field_mapping[field] = entry
             exact_matches += 1
     logger.debug("Phase 1 complete: %d exact matches", exact_matches)
 
@@ -257,7 +415,7 @@ async def map_fields_impl(
     # label is not its first usable column, still reaches the tiers below and the
     # mapping gate; without FK information (direct callers) the reference is read
     # off column names (report P4 Ceiling).
-    for field in source_fields:
+    for field in eligible_fields:
         if field in field_mapping or any(
             _heuristic_match(field, k[1]) >= _HEURISTIC_ACCEPT
             for k in dest_candidates
@@ -282,7 +440,7 @@ async def map_fields_impl(
             }
 
     # ── Phase 2: Confident heuristic matching (>= _HEURISTIC_ACCEPT) ──
-    remaining_fields = [f for f in source_fields if f not in field_mapping]
+    remaining_fields = [f for f in eligible_fields if f not in field_mapping]
     taken: set[tuple[str, str]] = {
         (m["dest_table"], m["dest_column"]) for m in field_mapping.values()
     }
@@ -300,6 +458,8 @@ async def map_fields_impl(
         best_key_any: tuple[str, str] | None = None
         best_score_any = 0.0
         for key in dest_candidates:
+            if _is_ghost_copy(key):
+                continue  # FIX-24 ghost guard
             score = _heuristic_match(field, key[1], vocabulary)
             if score > best_score_any:
                 best_score_any = score
@@ -318,11 +478,13 @@ async def map_fields_impl(
             if incompatible:
                 _refuse_incompatible(field, reason, unmapped_fields)
                 continue
-            field_mapping[field] = {
+            entry = {
                 "dest_column": best_key[1],
                 "dest_table": best_key[0],
                 "confidence": best_score,
             }
+            _annotate_pipeline_managed(entry, dest_candidates[best_key])
+            field_mapping[field] = entry
             taken.add(best_key)
             heuristic_matches += 1
     logger.debug("Phase 2 complete: %d confident heuristic matches", heuristic_matches)
@@ -390,6 +552,8 @@ async def map_fields_impl(
                 unified_schema,
                 field_mapping,
                 unmapped_fields,
+                primary_table=primary_table,
+                primary_col_names=primary_col_names,
             )
             if applied:
                 llm_mapped += 1
@@ -762,6 +926,51 @@ async def _build_valentine_frames(
     return source_df, target_df, column_to_key
 
 
+def _annotate_pipeline_managed(entry: dict[str, Any], col_info: dict[str, Any] | None) -> None:
+    """FIX-20: a mapping whose target column is an introspected foreign key
+    is a PIPELINE-MANAGED link — the loader rewrites its value to the
+    referenced row's destination id at load (_translate_foreign_keys), so
+    the gate and the run report must see it AS one, not as a plain value
+    column the operator believes they are mapping raw data into."""
+    if isinstance(col_info, dict) and col_info.get("pipeline_managed_link"):
+        entry["pipeline_managed_link"] = col_info["pipeline_managed_link"]
+
+
+def _enum_domain_check(samples: list[Any], col_info: dict[str, Any] | None) -> tuple[bool, str]:
+    """FIX-21 (G-10, issue #7 class 3): an enum/domain column accepts ONLY
+    values inside its declared domain, and a boolean is never inside one
+    (ispublic->ownership_type was accepted by a gate that had refused
+    isnonprofit on exactly those enum grounds — a self-contradiction).
+
+    Returns (incompatible, reason). When the column is enum-typed but the
+    domain could not be introspected (non-Postgres connector, label lookup
+    failed), the boolean case is still decidable and refused; the rest
+    degrades to the existing type check rather than refusing everything —
+    the guard never guesses a domain, and never invents a permissive one.
+    """
+    if not col_info:
+        return False, ""
+    labels = _enum_labels(col_info)
+    is_enum = _is_enum_type(col_info)
+    if not is_enum and not labels:
+        return False, ""
+    for v in samples:
+        if isinstance(v, bool):
+            return True, (
+                f"{v!r} is a boolean; an enum/domain column has no boolean "
+                f"equivalent (its labels are {labels or 'unknown — not introspected'})"
+            )
+    if labels:
+        domain = {str(lbl).casefold() for lbl in labels}
+        for v in samples:
+            if str(v).casefold() not in domain:
+                return True, (
+                    f"{v!r} is outside the enum domain {sorted(labels)} — "
+                    f"only domain-confirmed values may map onto this column"
+                )
+    return False, ""
+
+
 def _incompatible_with_column(
     field: str,
     col_info: dict[str, Any] | None,
@@ -777,13 +986,20 @@ def _incompatible_with_column(
     from src.utils.value_coercion import is_compatible
 
     col_type = str((col_info or {}).get("type", ""))
-    if not col_type:
-        return False, ""
     info = unified_schema.get(field, {})
     samples = info.get("sample_values") or []
-    if not samples:
-        sv = info.get("sample_value")
-        samples = [sv] if sv is not None else []
+    if not samples and "sample_value" in info:
+        samples = [info["sample_value"]]
+    samples = [v for v in samples if v is not None]
+    # FIX-21 (G-10): enum/domain awareness — checked FIRST, because a
+    # USER-DEFINED column type is invisible to the generic coercion check
+    # (it passes everything through to "the DB decides") and issue #7
+    # class 3 is exactly what the DB then does NOT accept mid-batch.
+    enum_bad, enum_reason = _enum_domain_check(samples, col_info)
+    if enum_bad:
+        return True, enum_reason
+    if not col_type:
+        return False, ""
     ok, reason = is_compatible(samples, col_type)
     return (not ok), reason
 
@@ -848,9 +1064,20 @@ def _apply_llm_decision(
     unified_schema: dict[str, Any],
     field_mapping: dict[str, dict[str, Any]],
     unmapped_fields: list[dict[str, Any]],
+    *,
+    primary_table: str = "",
+    primary_col_names: set[str] | None = None,
 ) -> bool:
     """Apply one validated LLM decision. Returns False if invalid."""
     action = decision.get("action")
+
+    def _ghost(cand_key: tuple[str, str]) -> bool:
+        # FIX-24 ghost guard (see map_fields_impl's _is_ghost_copy).
+        return (
+            bool(primary_col_names)
+            and cand_key[0] != primary_table
+            and str(cand_key[1]).lower() in primary_col_names
+        )
 
     if action == "map":
         raw = decision.get("dest_column")
@@ -860,6 +1087,17 @@ def _apply_llm_decision(
                 "LLM mapped '%s' to nonexistent column '%s'; ignoring",
                 field,
                 raw,
+            )
+            return False
+        if _ghost(key):
+            logger.warning(
+                "LLM mapped '%s' -> '%s.%s' but that column name is the "
+                "primary table's own column — a cross-table copy of the "
+                "parent's payload fabricates ghost child rows (FIX-24); "
+                "ignoring the decision.",
+                field,
+                key[0],
+                key[1],
             )
             return False
         incompatible, reason = _incompatible_with_column(
@@ -876,12 +1114,14 @@ def _apply_llm_decision(
             )
             _refuse_incompatible(field, reason, unmapped_fields)
             return True
-        field_mapping[field] = {
+        entry = {
             "dest_column": key[1],
             "dest_table": key[0],
             "confidence": 0.9,
             "mapped_by": "llm",
         }
+        _annotate_pipeline_managed(entry, dest_candidates[key])
+        field_mapping[field] = entry
         taken.add(key)
         logger.info("LLM mapped field '%s' -> %s.%s", field, key[0], key[1])
         return True
@@ -937,11 +1177,9 @@ def _apply_heuristic_tier(
         if incompatible:
             _refuse_incompatible(field, reason, unmapped_fields)
             return
-        field_mapping[field] = {
-            "dest_column": best_key[1],
-            "dest_table": best_key[0],
-            "confidence": best_score,
-        }
+        entry = {"dest_column": best_key[1], "dest_table": best_key[0], "confidence": best_score}
+        _annotate_pipeline_managed(entry, dest_candidates.get(best_key))
+        field_mapping[field] = entry
         taken.add(best_key)
         return
 
@@ -967,12 +1205,14 @@ def _apply_heuristic_tier(
             field, dest_candidates.get(any_key), unified_schema
         )
         if not incompatible:
-            field_mapping[field] = {
+            entry = {
                 "dest_column": any_key[1],
                 "dest_table": any_key[0],
                 "confidence": any_score,
                 "mapped_by": "coalesce",
             }
+            _annotate_pipeline_managed(entry, dest_candidates.get(any_key))
+            field_mapping[field] = entry
             return
 
     if best_score >= 0.3:
@@ -1049,9 +1289,30 @@ async def _decide_fields_with_llm(
             logger.warning("field_mapping prompts missing; using heuristic tiers")
             return None
 
+        def _col_suffix(col: dict[str, Any] | None) -> str:
+            # FIX-21: the LLM must SEE the enum domain (labels) to respect
+            # it — a column listed as bare USER-DEFINED invited exactly the
+            # ispublic->ownership_type guess the guard now refuses.
+            col = col or {}
+            suffix = ""
+            labels = col.get("enum_values")
+            if labels:
+                shown = "|".join(str(lbl) for lbl in labels[:20])
+                suffix += (
+                    f"; allowed values: {shown} (enum domain — values outside it will be refused)"
+                )
+            if col.get("pipeline_managed_link"):
+                suffix += (
+                    f"; pipeline-managed link to {col['pipeline_managed_link']} — "
+                    "the loader rewrites its value to the linked row's "
+                    "destination id, map the ORIGIN id of the linked entity "
+                    "here only if that is genuinely the field's meaning"
+                )
+            return suffix
+
         dest_table = primary_table
         primary_lines = [
-            f"- {name} ({(col or {}).get('type', 'unknown')})"
+            f"- {name} ({(col or {}).get('type', 'unknown')}){_col_suffix(col)}"
             for (table, name), col in dest_candidates.items()
             if table == primary_table
         ]
@@ -1060,7 +1321,7 @@ async def _decide_fields_with_llm(
             if table == primary_table:
                 continue
             family_by_table.setdefault(table, []).append(
-                f"- {table}.{name} ({(col or {}).get('type', 'unknown')})"
+                f"- {table}.{name} ({(col or {}).get('type', 'unknown')}){_col_suffix(col)}"
             )
 
         dest_cols_str = "\n".join(primary_lines)

@@ -1016,3 +1016,59 @@ failures again (xfail as the ledger pins them); no ledger flip needed.
   discarded before being used — see docs/LESSONS.md).
 * p16 plan-2.4 test gained a named `UNIT_SCALES = {100, 100.0}` exception for
   the percent unit, with rationale in-file (disclosed, test-law edit).
+
+## Mapping slice (FIX-19..29, FIX-51/53) landed 2026-12-20 (deleg_efe8b1a7)
+* DONE: FIX-19 (construction-based subject-prefix strip in
+  src/orchestrator/utils/entity_aliases.py + destination resolution),
+  FIX-20 (D-9 id-space separation; FK values translated through the entity
+  map at load), FIX-21 (enum-domain awareness incl. bool-into-enum refusal),
+  FIX-23 (BASE-TABLE-only destination reads), FIX-24 (ghost-row guard at map
+  validation AND load backstop), FIX-28 (supertype/history/fact tables
+  excluded via three generic structural laws), FIX-51 (same strip applied in
+  ER _table_for_type + workflow_manager destination choice).
+* PARTIAL: FIX-22 (loader refuses with NAMED missing NOT NULL columns; the
+  profile-declared backfill defaults are an owner decision -> QUESTIONS),
+  FIX-26 (fail-loud verified at earlier sites; preflight named-contract-table
+  existence check + all-zero-mapping red typed-ack trigger remain ->
+  QUESTIONS).
+* OPEN: FIX-27 rename provenance UI (needs owner go on structured `renames`
+  field; API/UI files were owned by the C slice, now free).
+* BLOCKED-needs-owner: FIX-25 (pattern-pack category->home content),
+  FIX-29 (merge_engine_* ledger schema migration decision), FIX-53
+  (unattended-readiness tier values) -> QUESTIONS.
+* Agent-disclosed baseline failure VERIFIED and FIXED by orchestrator:
+  D-slice's cardinality reporter crashed on the legacy string-form
+  `_conflicts` (src/orchestrator/nodes/load_data.py) — real bug ALREADY
+  COMMITTED in b067806, pinned failing test
+  test_human_final_approval_conflicts_as_string; the reporter now applies the
+  same `isinstance dict` guard as the reconciliation counters. 66 tests green
+  (human_nodes + mapping acceptance + gates).
+* Evidence: tests/unit/test_fix_mapping_slice_2026_12.py 31 tests; 506-test
+  targeted sweep; ruff repo-wide clean; arch 0 new.
+
+## CONSOLIDATED QUESTIONS (owner decisions pending at wave end — append-only)
+1. FIX-25: approve destination-profile key + content for the D-10 category->
+   home pattern pack (e.g. investor -> relation_ship default; association_
+   type value per concept), per destination. Mobin stays example-only.
+2. FIX-22: profile-declared default/backfill constants for required enum
+   columns (location_type, alias_type, association_type, participant_role)?
+   Loader refuses loudly with named columns until then.
+3. FIX-26: confirm residual halves — (a) preflight named-contract-table
+   existence probe, (b) all-zero mapping verdict => red typed-ack trigger.
+4. FIX-29: target schema for merge_engine_{entity_map,merge_audit,
+   extraction_state} (reuse 'merge_engine' or distinct e.g. merge_engine_
+   ledger?) + automatic SET SCHEMA migration vs operator-run script only.
+5. FIX-53: unattended-readiness policy file location + initial tier values
+   (coverage floor %, RED-guard pause conditions, review-pack SLA).
+6. FIX-27: add structured `renames` field to parse_request payload for
+   API/UI rename provenance? (source-side half is small; awaiting go-ahead.)
+7. FIX-43: COALESCE-preserving upsert is now the DEFAULT (owner law
+   'unmerged better than merged'); confirm per-column overwrite opt-ins via
+   destination profile only.
+8. FIX-17: retry: config section — wire or delete (protected knob; config.
+   yaml note mis-assigns it to FIX-18; corrected here).
+9. p15 BASELINE mod-ledger gained the four owner-sanctioned matcher constants
+   (FIX-03/05/06/13 config defaults) — ratify.
+10. Live wf_c45822d1 spool absent; replay acceptance runs on the committed
+    339-pair adjudication fixture (tests/eval/fixtures/replay_c458.json).
+    Supply the spool later if literal end-to-end replay is desired.

@@ -477,10 +477,20 @@ def _table_for_type(connector: Any, entity_type: str) -> str:
     """ER's key for a batch entity type: the destination table name (what
     er_service's catalog is keyed by), falling back to the concept name."""
     try:
-        from src.orchestrator.utils.entity_aliases import resolve_dest_table
+        from src.orchestrator.utils.entity_aliases import (
+            dest_resolution_variants_auto,
+            resolve_dest_table_seq,
+        )
 
         tables = connector.list_tables() if hasattr(connector, "list_tables") else []
-        resolved = resolve_dest_table(entity_type, tables) if tables else None
+        # FIX-51: same subject-prefix strip the mapper and parse_request
+        # use (reusable entity_aliases functions), so the ER/dependency
+        # prompts key on the same destination table the load writes.
+        resolved = (
+            resolve_dest_table_seq(dest_resolution_variants_auto(entity_type), tables)
+            if tables
+            else None
+        )
         return resolved or entity_type
     except Exception:
         return entity_type

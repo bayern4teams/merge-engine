@@ -20,7 +20,16 @@ from src.orchestrator.utils.retry_hints import with_retry_hint
 
 logger = logging.getLogger("merge-engine.orchestrator.map_fields")
 
-from src.orchestrator.utils.entity_aliases import resolve_dest_table  # noqa: E402
+from src.mcp_server.tools.map_fields import configure_concept_matcher  # noqa: E402
+from src.orchestrator.utils.entity_aliases import (  # noqa: E402
+    concept_matches,
+    dest_resolution_variants,
+    resolve_dest_table_seq,
+)
+
+# FIX-21 seam: the shared concept matcher lives here (orchestrator layer);
+# inject it into the tool layer instead of letting the tool import upward.
+configure_concept_matcher(concept_matches)
 
 # How many records to scan for field discovery/samples. 5 was too narrow: a
 # field only present on a minority of records (Boeing origin2's
@@ -199,6 +208,17 @@ async def map_fields(state: dict[str, Any]) -> dict[str, Any]:
             destination if isinstance(destination, dict) else None
         )
         available_dest_tables = dest_connector.list_tables()
+        # FIX-28 (owner Q-A): DB-provisioned tables (entity-supertype
+        # ancestors, item-keyed facts, *_history mirrors) are never mapping
+        # candidates — their rows are written by the destination's own
+        # triggers/writers, and an "attribute" mapped onto e.g.
+        # entity.created_at was landing there purely on column-name
+        # coincidence (live-caught Boeing, see dest_family.build_family_map).
+        from src.mcp_server.tools.dest_family import provisioned_tables
+
+        provisioned = provisioned_tables(dest_connector, available_dest_tables)
+        if provisioned:
+            available_dest_tables = [t for t in available_dest_tables if str(t) not in provisioned]
         logger.debug(
             "Discovered %d destination tables: %s",
             len(available_dest_tables),
@@ -253,6 +273,13 @@ async def map_fields(state: dict[str, Any]) -> dict[str, Any]:
         return info
 
     llm_tasks: list[tuple[str, dict[str, Any], dict[str, Any], list[dict[str, Any]]]] = []
+    # FIX-19: the run's owning subject word (scope_type names the subject's
+    # entity, e.g. "company") — the construction token for
+    # `<subject>_<category>` compound concept names. Stripping is only ever
+    # attempted against THIS word (entity_aliases.subject_prefix_strip), so
+    # the org_founders token-split leak guard stays intact.
+    _scope = state.get("merge_scope") or {}
+    subject_word = str(_scope.get("scope_type") or "") if isinstance(_scope, dict) else ""
     for entity_type in target_entities:
         records = unified_for(state, entity_type)
         logger.debug("Processing entity '%s': %d unified records", entity_type, len(records))
@@ -263,15 +290,23 @@ async def map_fields(state: dict[str, Any]) -> dict[str, Any]:
             if isinstance(dest_tables, dict)
             else entity_type
         )
+        # FIX-19: try the compound concept first, then the subject-stripped
+        # raw category — recovers company_experience -> experience and
+        # company_industry -> company_classification (~5.5k withheld rows).
+        resolution_failed = False
         if available_dest_tables:
-            resolved = resolve_dest_table(entity_type, available_dest_tables)
+            resolved = resolve_dest_table_seq(
+                dest_resolution_variants(entity_type, subject_word), available_dest_tables
+            )
             if resolved:
                 dest_table = resolved
+            else:
+                resolution_failed = True
         logger.debug("Destination table: %s", dest_table)
 
         # Build destination schema info from the real table when possible
         dest_columns: list[dict[str, Any]] = _schema_for_table(dest_table)
-        if not dest_columns:
+        if not dest_columns and not resolution_failed:
             dest_columns = [
                 {"name": "id", "type": "STRING"},
                 {"name": "_source_ids", "type": "STRING"},
@@ -325,6 +360,36 @@ async def map_fields(state: dict[str, Any]) -> dict[str, Any]:
                 "No fields discovered for entity '%s', skipping field mapping.", entity_type
             )
             field_mappings[entity_type] = {}
+            continue
+
+        # FIX-19 acceptance pin 4 (fail-loud, G-5 family): when the
+        # destination contract is readable but NOTHING resolves this concept
+        # (neither the compound nor the subject-stripped form), sending the
+        # 2-column id/_source_ids stub to the LLM was how a whole category
+        # silently mapped 0 fields while the table sat right there. Refuse
+        # loudly and surface every field at the review gate instead.
+        if resolution_failed:
+            logger.warning(
+                "No destination table for concept '%s' in this destination's "
+                "contract (tried %r) — %d source field(s) withheld from "
+                "mapping rather than sent against an empty stub.",
+                entity_type,
+                dest_resolution_variants(entity_type, subject_word),
+                len(unified_schema),
+            )
+            field_mappings[entity_type] = {}
+            unmapped_fields[entity_type] = [
+                {
+                    "field": fname,
+                    "confidence": 0.0,
+                    "suggested_column": None,
+                    "reason": (
+                        f"No destination table resolves concept '{entity_type}' "
+                        f"in this destination's contract (out of contract)."
+                    ),
+                }
+                for fname in unified_schema
+            ]
             continue
 
         logger.debug("Unified/source schema fields: %d", len(unified_schema))

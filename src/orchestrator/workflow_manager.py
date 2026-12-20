@@ -1000,7 +1000,10 @@ class WorkflowManager:
         (True, state_update) on success; (False, error_message) if any
         edit is invalid — the gate should stay interrupted.
         """
-        from src.orchestrator.utils.entity_aliases import resolve_dest_table
+        from src.orchestrator.utils.entity_aliases import (
+            dest_resolution_variants_auto,
+            resolve_dest_table_seq,
+        )
 
         values = self._safe_state_values(config)
         destination = values.get("destination")
@@ -1040,7 +1043,9 @@ class WorkflowManager:
         for entity_type in entity_types:
             dest_table = entity_type
             if available_tables:
-                resolved = resolve_dest_table(entity_type, available_tables)
+                resolved = resolve_dest_table_seq(
+                    dest_resolution_variants_auto(entity_type), available_tables
+                )
                 if resolved:
                     dest_table = resolved
             dest_table_by_entity[entity_type] = dest_table

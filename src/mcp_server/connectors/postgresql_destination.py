@@ -245,20 +245,27 @@ class PostgreSQLDestinationConnector:
             }
         """
         conn = self._ensure_connection()
-
-        # Check if table exists
         cursor = conn.cursor()
         try:
+            # Check if table exists. BASE TABLE only (FIX-23, G-13):
+            # information_schema.tables lists views too, and treating a
+            # VIEW as a schema-readable table is what made views like
+            # person_current_employer writable mapping candidates. The
+            # destination connector writes; a view is not writable —
+            # reading one as "columns exist" fed the mapper real column
+            # lists for tables nothing can be inserted into.
             cursor.execute(
                 """
                 SELECT EXISTS (
                     SELECT FROM information_schema.tables
                     WHERE table_schema = %s AND table_name = %s
+                      AND table_type = 'BASE TABLE'
                 );
             """,
                 (self._schema, table_name),
             )
-            exists = cursor.fetchone()[0]
+            exists_row = cursor.fetchone()
+            exists = bool(exists_row and exists_row[0])
 
             if not exists:
                 return {"columns": [], "primary_key": None}
@@ -266,7 +273,8 @@ class PostgreSQLDestinationConnector:
             # Get column info
             cursor.execute(
                 """
-                SELECT column_name, data_type, is_nullable, character_maximum_length
+                SELECT column_name, data_type, is_nullable, character_maximum_length,
+                       udt_name, column_default
                 FROM information_schema.columns
                 WHERE table_schema = %s AND table_name = %s
                 ORDER BY ordinal_position;
@@ -283,9 +291,36 @@ class PostgreSQLDestinationConnector:
                     # behave like real psycopg2). One extra SELECT column,
                     # old shape otherwise unchanged.
                     "length": int(row[3]) if len(row) > 3 and row[3] is not None else None,
+                    # FIX-21 (G-10): the underlying type name. For
+                    # USER-DEFINED columns (enums/domains) this is the
+                    # pg type to ask for labels of; plain columns keep it
+                    # for symmetry. Default too (FIX-22): a NOT NULL column
+                    # WITHOUT one must be mapped or profile-filled or the
+                    # insert violates it.
+                    "udt_name": row[4] if len(row) > 4 else None,
+                    "default": row[5] if len(row) > 5 else None,
                 }
                 for row in cursor.fetchall()
             ]
+            # FIX-21: attach the enum DOMAIN (pg_enum labels, declaration
+            # order) to USER-DEFINED columns so the mapper/guard can be
+            # enum-aware — the mapping guard allows a column only for
+            # values inside its domain, and a boolean is never inside an
+            # enum domain (ispublic->ownership_type, live issue #7 class
+            # 3). Best-effort: a failed label lookup leaves the column
+            # un-annotated (the guard then only rejects the boolean case
+            # it can decide without labels), never an aborted read.
+            for col in columns:
+                if str(col.get("type", "")).upper().startswith("USER-DEFINED") and col.get(
+                    "udt_name"
+                ):
+                    try:
+                        labels = self.get_enum_values(str(col["udt_name"]))
+                    except Exception as exc:
+                        logger.debug("enum labels for %s unavailable: %s", col["udt_name"], exc)
+                        labels = []
+                    if labels:
+                        col["enum_values"] = labels
 
             # Get primary key
             cursor.execute(

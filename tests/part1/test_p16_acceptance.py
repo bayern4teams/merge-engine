@@ -98,7 +98,7 @@ ALLOWED_NUMS = {0, 1, 2}  # indices, q in {0,1,2}, the unit interval; anything e
 # convention (like a minute's 60), it carries no fitted magnitude. Plan 2.4
 # targets multipliers drawn from a corpus (3 sigma, 1.5 IQR, 0.85 caps);
 # none of those hide in here. (fix wave 2026-12-20, disclosed flip.)
-UNIT_SCALES = {100, 100.0}
+UNIT_SCALES = {100.0}  # int 100 matches by hash-equality too
 CORPUS = {
     "france", "us", "sas", "berhad", "global", "group", "holdings", "companyname", "main_entity_id",
     "company_relation", "staff", "org_title", "testdiffbot", "companyexperience", "ltd", "inc", "gmbh",

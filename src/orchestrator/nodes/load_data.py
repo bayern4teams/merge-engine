@@ -697,6 +697,10 @@ def _cardinality_report(state: dict[str, Any]) -> dict[str, Any]:
         fan_values = 0
         for rec in records:
             for c in rec.get("_conflicts") or []:
+                if not isinstance(c, dict):
+                    # Legacy string-form conflicts carry no per-field value
+                    # counts; the same guard as the reconciliation counters.
+                    continue
                 f = str(c.get("field"))
                 dropped = max(len(c.get("values") or []) - 1, 0)
                 fields.setdefault(f, {"values_dropped_single": 0})

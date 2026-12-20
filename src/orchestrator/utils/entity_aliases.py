@@ -141,6 +141,19 @@ ALIAS_GROUPS: list[set[str]] = [
         "sectors",
         "industry_classification",
         "industryclassification",
+        # FIX-19 (mobin v8): the industry home in this warehouse family is
+        # the taxonomy-backed ``company_classification``. The SUBJECT-PREFIXED
+        # spellings only -- deliberately NOT the bare ``classification``:
+        # entity_grouping._strip_owning_prefix gates owning-prefix stripping
+        # on ``_group_of(remainder)``, and a bare ``classification`` alias
+        # would make IndustryClassification's remainder a "recognised
+        # concept", silently merging the taxonomy/lookup table into the
+        # company-industry group -- exactly the over-merge _table_key's
+        # docstring guards against. With only the prefixed spellings here,
+        # concept_matches("industry", "company_classification") matches via
+        # _group_of(table) while grouping behaviour is unchanged.
+        "company_classification",
+        "companyclassification",
     },
     {
         "company_relation",
@@ -222,4 +235,107 @@ def resolve_dest_table(concept: str, tables: list[str]) -> str | None:
     for t in tables:
         if concept_matches(concept, t):
             return t
+    return None
+
+
+def subject_prefixed(concept: str, subject: str) -> str:
+    """The ``<subject>_<category>`` compound parse_request's generated
+    vocabulary produces (FIX-19 root): subject and category joined by one
+    underscore, both normalised. Kept as a function (not an f-string at the
+    call sites) so the CONSTRUCTION is defined exactly once and the strip
+    below can invert it instead of token-splitting blindly."""
+    return f"{_norm(subject)}_{_norm(concept)}"
+
+
+def subject_prefix_strip(concept: str, subject: str | None) -> str | None:
+    """FIX-19: the raw category behind a ``<subject>_<category>`` compound.
+
+    Returns ``concept`` minus the leading ``<subject>_`` ONLY when the
+    concept was built by :func:`subject_prefixed` — strip-by-known-
+    construction, never a blind token-split. That is what keeps the
+    ``concept_matches`` compound-token guard (the ``gn is None`` gate that
+    stops ``org_founders`` leaking into ``company``) load-bearing: nothing
+    here ever splits a name whose owning subject is not the run's own
+    subject. Returns None when there is no subject, no underscore, or the
+    prefix is not the subject — the caller then has nothing extra to try.
+    """
+    if not subject:
+        return None
+    s = _norm(subject)
+    c = _norm(concept)
+    if not s or not c.startswith(s + "_"):
+        return None
+    remainder = c[len(s) + 1 :]
+    return remainder or None
+
+
+def resolve_dest_table_seq(concepts: list[str], tables: list[str]) -> str | None:
+    """First destination table resolving for ANY candidate concept, in order.
+
+    The FIX-19 pattern: try the compound form the generated vocabulary
+    produces, then the subject-stripped raw category —
+    ``resolve_dest_table_seq([compound, *subject_prefix_variants(...)],
+    tables)``. Order matters (the compound wins when both resolve, so
+    behaviour is a strict superset of ``resolve_dest_table``), and a
+    resolution the compound already found is never re-decided.
+    """
+    for concept in concepts:
+        resolved = resolve_dest_table(concept, tables)
+        if resolved is not None:
+            return resolved
+    return None
+
+
+def dest_resolution_variants(concept: str, subject: str | None) -> list[str]:
+    """Ordered candidate concepts for destination resolution of ``concept``:
+    itself first, then the subject-stripped raw category when the concept is
+    a ``<subject>_<category>`` compound (FIX-19/FIX-51)."""
+    variants = [concept]
+    stripped = subject_prefix_strip(concept, subject)
+    if stripped and stripped not in variants:
+        variants.append(stripped)
+    return variants
+
+
+#: Subject words allowed by :func:`dest_resolution_variants_auto`: the two
+#: entity concepts whose records ever get the ``<subject>_<category>``
+#: treatment in practice. Keeping this a closed set of ALIAS-GROUP lookups
+#: (not a corpus list) is what makes it a general construction law.
+_SUBJECT_GROUP_CANONICALS = ("company", "person")
+
+
+def dest_resolution_variants_auto(concept: str) -> list[str]:
+    """FIX-51: :func:`dest_resolution_variants` for call sites that know
+    only the concept name (ER/dependency prompt naming), never the run's
+    scope. Still strip-by-known-construction, with two extra locks:
+
+    * the WHOLE concept must not already be a recognised concept — an
+      ``org_founders``-style compound that already names its own concept
+      keeps its exact meaning (the leak precedent stays honoured);
+    * the stripped-off prefix must be a member of a subject group
+      (company-/person-family) — not an arbitrary token — so the only
+      shapes ever re-analysed are ``<subject-word>_<rest>``.
+    """
+    variants = [concept]
+    c = _norm(concept)
+    if "_" not in c or _group_of(c) is not None:
+        return variants
+    prefix, _, remainder = c.partition("_")
+    if not remainder:
+        return variants
+    group = _group_of(prefix)
+    if group is None:
+        return variants
+    if not (group & {w for w in group if _matches_subject_canonical(w)}):
+        return variants
+    if remainder not in variants:
+        variants.append(remainder)
+    return variants
+
+
+def _matches_subject_canonical(word: str) -> str | None:
+    """``word`` itself when it is (or pluralises to) a subject canonical."""
+    for canon in _SUBJECT_GROUP_CANONICALS:
+        if word == canon or word in (canon + "s", canon + "es"):
+            return canon
     return None

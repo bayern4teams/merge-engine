@@ -24,7 +24,10 @@ from typing import Any
 from src.llm import PROMPT_TEMPLATES, LLMClient
 from src.orchestrator.fingerprint import origins_fingerprint, stage_fingerprint
 from src.orchestrator.profiles import stage_cache_get
-from src.orchestrator.utils.entity_aliases import resolve_dest_table
+from src.orchestrator.utils.entity_aliases import (
+    dest_resolution_variants,
+    resolve_dest_table_seq,
+)
 from src.orchestrator.utils.entity_grouping import group_tables_into_entities
 from src.orchestrator.utils.retry import classify_exception
 
@@ -71,10 +74,18 @@ def _destination_contract_tables(state: dict[str, Any]) -> list[str] | None:
         connector = load_data_module._get_destination_connector(
             destination if isinstance(destination, dict) else None
         )
+        from src.mcp_server.tools.dest_family import provisioned_tables
+
+        listed = [str(t) for t in connector.list_tables()]
+        # FIX-28 (owner Q-A): DB-provisioned tables are not part of the
+        # contract an entity name may be renamed ONTO either — reconciling
+        # against them would "win" the rename onto entity/entity_history*/
+        # fact tables the mapping must never target.
+        provisioned = provisioned_tables(connector, listed)
         return [
-            str(t)
-            for t in connector.list_tables()
-            if not str(t).startswith(_APP_BOOKKEEPING_PREFIXES)
+            t
+            for t in listed
+            if not t.startswith(_APP_BOOKKEEPING_PREFIXES) and t not in provisioned
         ]
     except Exception as exc:
         logger.warning(
@@ -333,9 +344,19 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
         # longer disagree at the guardrail: after reconciliation both
         # carry the same deterministic names.
         if contract_tables:
+            # FIX-19/FIX-51: reconciliation also tries the subject-stripped
+            # raw category (`company_experience` -> `experience`) via the
+            # same reusable strip the mapper uses — strip-by-known-
+            # construction against the run's own subject word, never a
+            # blind token-split, so the org_founders leak guard holds.
+            subject_word = (
+                str(merge_scope.get("scope_type") or "") if isinstance(merge_scope, dict) else ""
+            )
             renames: dict[str, str] = {}
             for name in target_entities:
-                resolved = resolve_dest_table(name, contract_tables)
+                resolved = resolve_dest_table_seq(
+                    dest_resolution_variants(name, subject_word), contract_tables
+                )
                 if resolved is not None:
                     renames[name] = resolved
                 elif len(contract_tables) == 1:

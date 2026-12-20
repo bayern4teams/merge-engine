@@ -140,3 +140,88 @@ def build_family_map(dest_connector: Any) -> dict[str, set[str]]:
         sum(len(v) for v in family.values()) // 2,
     )
     return family
+
+
+def provisioned_tables(dest_connector: Any, tables: list[str] | None = None) -> set[str]:
+    """FIX-28: destination tables a mapping must never target because the
+    DATABASE provisions their rows, not the pipeline's column mapping
+    (owner Q-A: ``entity`` / ``entity_history*`` are DB-provisioned).
+
+    Three generic, structural laws — no destination names, no guessing:
+
+    1. **Entity-supertype ancestors** — every table appearing in another
+       table's ``get_entity_supertype_chain`` (``entity`` for ``company``)
+       is written by ``ensure_entity_chain`` when a leaf row lands; the
+       same exclusion ``build_family_map`` applies to the family graph.
+    2. **Item-based fact/relationship tables** — a table whose own primary
+       key is itself a foreign key (to ``knowledge_item`` or anything
+       else: the row's identity belongs to a fact written elsewhere) —
+       same shape ``build_family_map`` refuses to fan out into.
+    3. **History mirrors** — a table named ``<X>_history`` for a base
+       table ``X`` present in the same schema is a DB-maintained audit
+       mirror of ``X`` (generic naming law, not a destination literal),
+       so mapping columns onto it writes rows the trigger already writes.
+
+    Everything is best-effort: a connector without the introspection hooks
+    returns the empty set, which keeps today's candidate list unchanged
+    (graceful degradation, like every other introspection call site here).
+    """
+    provisioned: set[str] = set()
+    if tables is None:
+        list_tables = getattr(dest_connector, "list_tables", None)
+        if list_tables is None:
+            return provisioned
+        try:
+            listed: list[str] = list(list_tables())
+        except Exception as exc:
+            logger.warning("Could not list destination tables for provisioning filter: %s", exc)
+            return provisioned
+        tables = listed
+    table_set = {str(t) for t in tables}
+
+    get_chain = getattr(dest_connector, "get_entity_supertype_chain", None)
+    if callable(get_chain):
+        for table in table_set:
+            try:
+                chain = get_chain(table)
+            except Exception as exc:
+                logger.debug("Could not resolve entity-supertype chain for '%s': %s", table, exc)
+                continue
+            if chain is not None and not isinstance(chain, (list, tuple, set)):
+                continue  # unexpected shape (mock/broken hook) — trust nothing
+            for ancestor in chain or ():
+                if ancestor in table_set and ancestor != table:
+                    provisioned.add(ancestor)
+
+    get_fks = getattr(dest_connector, "get_foreign_keys", None)
+    get_schema = getattr(dest_connector, "get_table_schema", None)
+    if callable(get_fks) and callable(get_schema):
+        for table in table_set:
+            try:
+                schema = get_schema(table)
+                fks = get_fks(table)
+                if not isinstance(schema, dict) or not isinstance(fks, dict):
+                    continue  # unexpected shape (mock/broken hook) — trust nothing
+                pk = schema.get("primary_key")
+                if pk and fks.get(pk):
+                    # The row's own identity is a foreign key into another
+                    # table: its rows are created by that table's writer.
+                    provisioned.add(table)
+            except Exception as exc:
+                logger.debug("Could not check '%s' for an FK-backed primary key: %s", table, exc)
+
+    for table in table_set:
+        lowered = str(table).lower()
+        if lowered.endswith("_history") and lowered[: -len("_history")] in {
+            t.lower() for t in table_set
+        }:
+            provisioned.add(table)
+
+    if provisioned:
+        logger.info(
+            "Excluding %d DB-provisioned table(s) from mapping candidates "
+            "(supertype ancestors / item-keyed facts / history mirrors): %s",
+            len(provisioned),
+            sorted(provisioned),
+        )
+    return provisioned
