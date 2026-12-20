@@ -216,4 +216,4 @@ multi-website / 32 multi-foundingdate / union desc 8.7k chars).
   question block — do not guess (owner law).
 
 ### FIX-57 — Three scope modes: named-company closure / whole-database / chosen-tables
-**Status:** DESIGN DONE 2026-12-20 → `.handoff/DESIGN_scope_modes_FIX57.md` (research: `.handoff/fix57_research/`). Owner rulings O-1..O-4 inside. OPEN: §5 cut-point ratification (load-time filter as ruled vs hardened extraction-time closure + consistency fixes). Fixer round-3 item; supersedes DECISION_whole_database_er_mode blank⇒full prohibition (amendment block needed with owner GO).
+**Status:** DESIGN RATIFIED 2026-12-20 (O-1..O-5; O-5 = Option Y closure cut supersedes O-1) → `.handoff/DESIGN_scope_modes_FIX57.md` (research: `.handoff/fix57_research/`). Fixer round-3 item; supersedes DECISION_whole_database_er_mode blank⇒full prohibition (amendment block needed with owner GO).

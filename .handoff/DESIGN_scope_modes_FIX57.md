@@ -1,6 +1,6 @@
 # DESIGN — FIX-57: Three Scope Modes (named-company closure / whole-database / chosen tables)
 
-STATUS: DESIGN (awaiting owner ratification of §5) — implementation = fixer round 3.
+STATUS: DESIGN RATIFIED 2026-12-20 (owner rulings O-1..O-5; O-5 supersedes O-1) — implementation = fixer round 3.
 Owner law: UI, REST API and MCP must offer **identical** options. General, origin-agnostic (D-6).
 Evidence: `.handoff/fix57_research/{scope_plumbing,closure_capability,surface_symmetry}.md` (three independent read-only audits at `03d25b7`, all file:line).
 Predecessor: `.handoff/DECISION_whole_database_er_mode.md` (this document supersedes its blank⇒full prohibition, §8 fact 1 + FIX-31 banner, per owner instruction 2026-12-20).
@@ -44,7 +44,9 @@ Today's shipped scoped-merge (plan_scope per-table match/link_path + fixpoint IN
 ## 4. Shared-record consistency (the reason the cut-point matters)
 closure_capability.md §4 (structural, confirmed): ER runs per-entity across ALL spooled rows; cluster ids are membership-hash; two scoped runs containing the same contact fork different cluster ids; entity_map only rescues exact re-see; destination dedup is subject-entity-only; resolve_cache is scope-subject-keyed. Whatever §5 decides, these must be fixed: cross-subject destination dedup (all entities, not subject-only) + resolve_cache key includes scope or is disabled for scoped runs (loud).
 
-## 5. OPEN CONFLICT — cut point for named mode (owner Q1 answer vs engineering finding)
+## 5. RESOLVED — cut point for named mode (owner ruling O-5, 2026-12-20)
+Owner ratifies **Option Y**: extraction-time closure (read only the closure; size discovered per-company via the value-verified join graph walked to fixpoint; scope gate shows per-table planned row counts, incl. newly-counted alternate-route rows and cross-origin flags) + ALL §4 consistency fixes shipped together: all-entity (cross-subject) destination dedup, scope-aware resolve_cache key, decision-memory replay. Option X (full-read + load-prune) rejected. O-1 superseded by O-5.
+Original conflict record (for the archive): Owner ruling O-1 had said ER globally, filter at LOAD; the closure audit (closure_capability.md §4) showed load-time-only filtering never avoids the reads and fights FK translation, while the consistency worry behind O-1 is independently fixable — owner accepted Option Y after a worked DISH/John-Smith example.
 Owner ruling O-1: ER globally, filter at LOAD to the closure.
 Engineering finding (closure lane, §4/recommendation): load-time-only filtering NEVER avoids the reads (extraction already pulled everything) and fights the FK-translation/contract machinery; whereas the shipped extraction-time closure already avoids the reads and the consistency risk it creates (§4) is fixable independently.
 - Option X (O-1 as given): full read + full ER every named run (cost = whole-DB run), then closure filter at load. Simplest correctness story, highest cost, needs NEW load-time closure code + the §4 fixes anyway.
