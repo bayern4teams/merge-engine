@@ -247,4 +247,9 @@ def _giant_distinct_seconds(n):
 )
 def test_r2_giant_cluster_cost_is_near_linear_past_ten_thousand_names():
     small, big = _giant_distinct_seconds(5000), _giant_distinct_seconds(40000)  # 8x the names
-    assert big < 16 * small + 0.5, (small, big)  # linear ~8x, quadratic ~64x
+    # C5: reason=threshold rewritten machine-invariant per owner (2026-12-20): the old
+    # `big < 16*small + 0.5s` slack was tuned to local speed and on fast CI runners the
+    # absolute 0.5s swallows the whole quadratic runtime (strict marker flips to a loud
+    # unexpected-pass every run); pure ratio keeps the same claim on any hardware.
+    # approved=owner (chore/tests-and-housekeeping Q&A), 2026-12-20; review=2027-12-20
+    assert big < 20 * small, (small, big)  # linear ~8x, quadratic ~64x — scale-free
