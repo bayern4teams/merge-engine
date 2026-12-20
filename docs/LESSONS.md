@@ -545,3 +545,27 @@ as the file whose line numbers it tracks, and stage exactly the self-consistent
 set; (2) when updating pins, re-grep the CURRENT line, do not trust the agent's
 number — it drifts within a single ruff-format run. Longer-term: key baseline
 entries by content hash or violation text instead of line number.
+
+## Decider separate-rules must measure evidence strength, not text difference (2026-12-20 fix wave)
+The §C rules extracted from the wf_c45822d1 incident, implemented verbatim,
+destroyed true duplicates in OTHER domains: `_conflicting_facts` treated
+word-list INEQUALITY of summary/description as a fact conflict (any two
+differently-FORMATTED copies of one payload became "proven distinct"), and
+R3-sibling read a divergent suffix token where the identifier was merely
+re-rendered with different separators ("23WXNE" vs "23WX NE" — the split
+duplicate class). The 339-pair c458 replay stayed GREEN through both defects:
+that corpus contains no formatting-variant true duplicates. The pre-D2
+contract suite caught it (family/split dup reach collapsed 26→14 of 55).
+Laws: a PROVEN-separate gate fires on CONFLICT (majority-disjoint token sets;
+genuinely different identifiers after separator-squashing), never on mere
+difference; and every decider change is validated against ALL pinned ER
+contract suites (pre_d2, p6, p20, p21), not only the harness of the incident
+that motivated it — one incident's corpus pins one incident's lesson.
+
+## Never run repo-wide formatters over evidence directories (2026-12-20 fix wave)
+`ruff format .handoff` reformatted python code blocks inside owner-authored
+evidence markdown (REALUSER adjudication sheet). Evidence files are
+byte-verbatim append-only artifacts; restored by checkout. Rule: formatters
+run on `src tests scripts` paths only — never `.` when `.handoff`/evidence
+dirs live in the repo. The damage is cosmetic until someone diffs evidence
+against the owner's original — then it is trust damage.

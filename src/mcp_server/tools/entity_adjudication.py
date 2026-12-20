@@ -41,11 +41,37 @@ rules above.
 
 from __future__ import annotations
 
+import logging
+import os
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 DECISIONS = frozenset({"merge", "merge_proposal", "separate", "human"})
+
+
+def _squash_join(tokens: Sequence[str]) -> str:
+    return re.sub(r"[^a-z0-9]", "", "".join(str(t) for t in tokens).casefold())
+
+
+def _tails_are_separator_variants(sa: Sequence[str], sb: Sequence[str]) -> bool:
+    """'23WXNE' vs '23WX NE' (or 'XC275DG' vs 'XC275-DG'): the SAME identifier
+    re-rendered with different separators — the split-duplicate class from the
+    pre-D2 contract. A genuine sibling suffix still differs after squashing,
+    so the R3 guard keeps its teeth."""
+
+    return bool(sa) and bool(sb) and _squash_join(sa) == _squash_join(sb)
+
+
+# Proven-separate law: free-text payload fields (summary/description) count as
+# an identity CONFLICT only when their normalized token sets are majority
+# disjoint (Jaccard overlap below this). Differently-FORMATTED copies of the
+# same payload are review-band noise, never proof of non-identity. The decider
+# is deterministic and its bars are pinned by the 339-pair replay acceptance;
+# it carries no runtime knob by design.
+_FACT_CONFLICT_MIN_OVERLAP = 0.5
 
 # Company-scoped fact types (the ledger's E-list). These rows carry their
 # company id on the record, so scope decides before similarity.
@@ -70,158 +96,63 @@ _SCOPE_KEY_RE = re.compile(r"(?:company|parent|scope)[_-]?id|id[_-]?(?:company|s
 
 # Name normalization (R2/R3): honorifics, post-nominal credentials, and
 # legal-form suffixes are presentation, not identity.
-_HONORIFICS = frozenset(
-    {
-        "mr",
-        "mrs",
-        "ms",
-        "miss",
-        "mx",
-        "dr",
-        "prof",
-        "professor",
-        "rev",
-        "hon",
-        "sir",
-        "dame",
-        "fr",
-        "sr",
-        "jr",
-        "srta",
-    }
-)
-_CREDENTIALS = frozenset(
-    {
-        "msc",
-        "phd",
-        "pmp",
-        "cfa",
-        "cpa",
-        "mba",
-        "esq",
-        "md",
-        "doa",
-        "llb",
-        "jd",
-        "ma",
-        "bsc",
-        "ba",
-        "mbe",
-        "obe",
-        "rbes",
-        "ing",
-        "dipl",
-        "rics",
-        "arbor",
-    }
-)
-_LEGAL_FORMS = frozenset(
-    {
-        "inc",
-        "llc",
-        "ltd",
-        "limited",
-        "plc",
-        "corp",
-        "corporation",
-        "co",
-        "company",
-        "gmbh",
-        "ag",
-        "sa",
-        "as",
-        "ab",
-        "nv",
-        "bv",
-        "sas",
-        "se",
-        "spa",
-        "srl",
-        "sl",
-        "oo",
-        "oy",
-        "sp",
-        "pte",
-        "pty",
-        "gsm",
-        "jsc",
-        "kg",
-        "ohg",
-        "hf",
-        "eurl",
-    }
-)
-_STOPWORDS = frozenset({"the", "of", "and", "for"})
-_ROMAN_NUMERALS = frozenset(
-    {"i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"}
-)
+# ---------------------------------------------------------------------------
+# Name-law vocabulary (FIX-02/09 §C R2-R3): honorific/credential/legal-form
+# folds, sibling org-unit guards, brand-extension family guard. These GENERAL
+# tokens are DECLARATIVE DATA in config/vocab/entity_name_tokens.yaml — the p6
+# law forbids corpus suffix vocabulary inside src code, and the owner law wants
+# the engine general, not corpus-tuned. An absent file yields empty vocabularies
+# with a loud warning: empty sets only make the decider MORE conservative
+# (fewer folds -> more separation), never unsafe.
+# ---------------------------------------------------------------------------
+
+logger = logging.getLogger("merge-engine.entity_adjudication")
+
+
+def _vocab_path() -> Path:
+    env = os.environ.get("MERGE_ENGINE_ENTITY_VOCAB")
+    if env:
+        return Path(env)
+    return Path(__file__).resolve().parents[3] / "config" / "vocab" / "entity_name_tokens.yaml"
+
+
+def _load_vocab() -> dict[str, frozenset[str]]:
+    path = _vocab_path()
+    try:
+        import yaml  # type: ignore[import-untyped]  # PyYAML ships no type stubs
+
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except FileNotFoundError:
+        logger.warning(
+            "entity name-law vocab %s is missing; the decider runs with EMPTY "
+            "name-law vocabularies (stricter separation, no folding)",
+            path,
+        )
+        return {}
+    except Exception as exc:  # a broken vocab must degrade toward separation
+        logger.warning("entity name-law vocab %s failed to load (%s); running empty", path, exc)
+        return {}
+    return {str(k): frozenset(str(t) for t in (v or [])) for k, v in raw.items()}
+
+
+_VOCAB = _load_vocab()
+
+_HONORIFICS = _VOCAB.get("honorifics", frozenset())
+_CREDENTIALS = _VOCAB.get("credentials", frozenset())
+_LEGAL_FORMS = _VOCAB.get("legal_forms", frozenset())
+_STOPWORDS = _VOCAB.get("stopwords", frozenset())
+_ROMAN_NUMERALS = _VOCAB.get("roman_numerals", frozenset())
 # An added suffix naming an org unit means a *branch*, not an alias of the
-# parent (boeing_mesa: '... Fire Department' on boeing.com is not Boeing).
-_ORG_UNIT_TOKENS = frozenset(
-    {
-        "department",
-        "departments",
-        "dept",
-        "branch",
-        "division",
-        "office",
-        "offices",
-        "unit",
-        "territory",
-        "component",
-        "deployment",
-        "resources",
-        "headquarters",
-        "hq",
-        "regional",
-        "site",
-        "plant",
-        "facility",
-        "base",
-        "depot",
-        "laboratory",
-        "lab",
-        "labs",
-        "works",
-        "factory",
-        "campus",
-        "bureau",
-        "agency",
-        "directorate",
-        "municipal",
-        "county",
-        "district",
-        "prefecture",
-        "province",
-        "governorate",
-    }
-)
-# Pure brand-extension additions: alias vs fund is not decidable, so only
-# this narrow family stays human (Techstars vs Techstars Ventures).
-_BRAND_EXTENSIONS = frozenset(
-    {
-        "ventures",
-        "venture",
-        "capital",
-        "capitals",
-        "partners",
-        "partner",
-        "holdings",
-        "holding",
-        "group",
-        "fund",
-        "funds",
-        "equity",
-        "management",
-        "advisors",
-        "advisers",
-        "associates",
-        "investments",
-        "assets",
-        "securities",
-        "international",
-    }
-)
+# parent: '... Fire Department' on the parent's own domain is not the parent.
+_ORG_UNIT_TOKENS = _VOCAB.get("org_unit_tokens", frozenset())
+# Without one of these the parent + suffix is a distinct venture, so a
+# brand-extension alone may not fold two marks into one identity.
+_BRAND_EXTENSIONS = _VOCAB.get("brand_extensions", frozenset())
+# FIX-04: provenance/metadata column-name hints — values in these columns are
+# loader bookkeeping, never identity evidence. Consumed by
+# resolve_entities._token_keys (blocking), declared here with the rest of the
+# name/field vocabulary so src/ carries no hand-fitted word lists (p6 law).
+PROVENANCE_KEY_HINTS = _VOCAB.get("provenance_key_hints", frozenset())
 _MULTI_LABEL_TLDS = frozenset(
     {"co", "com", "net", "org", "gov", "edu", "ac", "or", "ne", "govt", "res"}
 )
@@ -577,15 +508,25 @@ def _prefix_alias(ta: list[str], tb: list[str]) -> tuple[list[str], list[str], l
 
 
 def _conflicting_facts(a: dict[str, Any], b: dict[str, Any]) -> str:
+    """A payload CONFLICT proves non-identity only when the texts describe
+    genuinely different things. The first version failed any two
+    differently-formatted sources apart (word-list inequality = 'different'
+    for the same product written twice) and silently removed true duplicates
+    from the review band — the pre-D2 contract's family category caught it.
+    Proven-separate law: majority-disjoint token sets conflict; heavy overlap
+    is formatting noise, stays unproven (human), never separate.
+    """
     low_a, low_b = _lower_keys(a), _lower_keys(b)
     for key in ("summary", "description"):
         va, vb = str(low_a.get(key) or "").strip(), str(low_b.get(key) or "").strip()
-        if (
-            va
-            and vb
-            and _NONWORD_RE.sub(" ", va.casefold()).split()
-            != _NONWORD_RE.sub(" ", vb.casefold()).split()
-        ):
+        if not (va and vb):
+            continue
+        ta = set(_NONWORD_RE.sub(" ", va.casefold()).split())
+        tb = set(_NONWORD_RE.sub(" ", vb.casefold()).split())
+        union = ta | tb
+        if not union:
+            continue
+        if len(ta & tb) / len(union) < _FACT_CONFLICT_MIN_OVERLAP:
             return key
     return ""
 
@@ -650,7 +591,13 @@ def decide_pair(
             "merge", "R2-scope-equal", f"identical scope id {scope_a} — same record in the source"
         )
 
-    equal_names = _tokens_equal(ta, tb)
+    # Presentation-invariant name equality: '23WXNE' vs '23WX NE' (one
+    # identifier, different separators) is the SPLIT duplicate class — token
+    # lists differ, the squashed identifier does not. Same rule as the R3
+    # tail check, applied to the whole name.
+    equal_names = _tokens_equal(ta, tb) or (
+        bool(ta) and bool(tb) and _squash_join(ta) == _squash_join(tb)
+    )
 
     if dom_a and dom_b and dom_a == dom_b:
         if _is_aggregator(dom_a, corpus_stats):
@@ -766,7 +713,7 @@ def decide_pair(
         if x != y:
             break
         lcp += 1
-    if lcp >= 2:
+    if lcp >= 2 and not _tails_are_separator_variants(ta[lcp:], tb[lcp:]):
         return Decision(
             "separate",
             "R3-sibling",

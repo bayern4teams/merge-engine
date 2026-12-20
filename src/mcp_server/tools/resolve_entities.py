@@ -39,6 +39,7 @@ from typing import Any
 
 from src.mcp_server.tools import resolve_cache
 from src.mcp_server.tools.entity_adjudication import (
+    PROVENANCE_KEY_HINTS,
     decide_pair,
     is_aggregator_domain,
     proves_incompatible,
@@ -54,6 +55,7 @@ from src.mcp_server.tools.fellegi_sunter import (
     build_token_document_frequencies,
     idf_soft_similarity,
 )
+from src.utils.config_loader import MatchingConfig
 from src.utils.id_utils import deterministic_uuid
 from src.utils.tracing import span
 
@@ -94,51 +96,25 @@ _STRICTNESS = {
 # not at all, and connected components would silently fuse three entities.
 _MIN_COHESION = 0.90
 
-# FIX-03: a degenerate-fit rule path/floor may raise a below-bar pair, but it
-# may never hand out auto-merge certainty — the rules are a fallback, not a
-# fitted model. The ceiling keeps every rule-path score in the review band.
-_DEGENERATE_RULE_CAP = 0.85
-
-# FIX-15: EM iteration-to-iteration parameter change below this tolerance on
-# the final step counts as converged; above it the run payload carries an
-# "EM not converged" warning instead of the fit silently pretending to be one.
-_EM_CONVERGENCE_TOL = 5e-3
-
 # FIX-04: provenance/metadata columns whose VALUES must never seed a blocking
-# key — timestamps, run counters and confidence digits co-block every record
-# written in the same ETL second and drown the identity tokens. Structural
-# name vocabulary only (no origin-specific columns).
-_PROVENANCE_KEY_HINTS = (
-    "created",
-    "updated",
-    "timestamp",
-    "modified",
-    "ingest",
-    "sync",
-    "etl",
-    "provenance",
-    "run_id",
-    "batch",
-    "confidence",
-    "score",
-    "checksum",
-    "hash",
-)
+# key — the hint vocabulary is declarative (config/vocab/entity_name_tokens.yaml,
+# loaded and re-exported by entity_adjudication; p6 law: no hand-fitted word
+# lists in this file). Absence degrades toward wider blocking, never merging.
+
+
+# p8 law: numeric bars live in config (MatchingConfig), never re-typed as
+# module constants here. Read the canonical default straight off the model.
+def _mcfg_default(name: str) -> Any:
+    field = MatchingConfig.model_fields[name]
+    result: Any = field.default
+    return result
+
+
 # uuid-like or epoch-shaped tokens carry no blocking information either.
 _UUIDISH_TOKEN_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^[0-9a-f]{32}$|^\d{13,}$"
 )
 
-# FIX-09..11: cap on per-pair adjudication records carried in the run
-# payload (the COUNTS are unbounded; only the per-pair detail is capped so
-# the pickled result can't balloon the way the F7 pair_evidence once did).
-_MAX_ADJUDICATION_RECORDS = 500
-
-# FIX-01/FIX-07: a registrable domain hosting at least this many DISTINCT
-# normalized names is treated as shared infrastructure, not identity, once
-# corpus stats are wired. Not a corpus measurement itself — it is the demotion
-# bar, config-overridable via ``matching.aggregator_min_holders``.
-_AGGREGATOR_MIN_HOLDERS_DEFAULT = 5
 
 # Field-name hints for picking the blocking field (best "name-ish" field)
 _NAME_FIELD_HINTS = (
@@ -429,12 +405,18 @@ def _resolve_core(
         corpus_stats = {
             "domain_name_counts": {d: len(s) for d, s in domain_name_sets.items()},
             "aggregator_min_holders": int(
-                mcfg.get("aggregator_min_holders", _AGGREGATOR_MIN_HOLDERS_DEFAULT)
-                or _AGGREGATOR_MIN_HOLDERS_DEFAULT
+                mcfg.get("aggregator_min_holders") or _mcfg_default("aggregator_min_holders")
             ),
         }
     match_model, fitted_vectors = _fit_match_model(
-        records, candidate_pairs, unique_ids, normalise, record_cache
+        records,
+        candidate_pairs,
+        unique_ids,
+        normalise,
+        record_cache,
+        em_convergence_tol=float(
+            mcfg.get("em_convergence_tol") or _mcfg_default("em_convergence_tol")
+        ),
     )
     # FIX-15: EM convergence monitor. The fit's 8 iterations are a budget,
     # not proof of convergence: measure one extra E/M step's parameter
@@ -570,7 +552,10 @@ def _resolve_core(
             # FIX-03: the rule path may RAISE a below-bar pair out of pure
             # exclusion, but a rule fallback never hands out merge certainty:
             # a degenerate fit's scores are capped under every auto bar.
-            rule_conf = min(rule_conf, _DEGENERATE_RULE_CAP)
+            rule_conf = min(
+                rule_conf,
+                float(mcfg.get("degenerate_rule_cap") or _mcfg_default("degenerate_rule_cap")),
+            )
             conf = rule_conf if rule_path_replaces_bands else max(conf, rule_conf)
         conf = _three_way(
             conf,
@@ -619,7 +604,9 @@ def _resolve_core(
             # payloads); a tuple key would not serialize.
             key = f"{id1}|{id2}" if id1 < id2 else f"{id2}|{id1}"
             adjudication_counts[f"{adjudication.decision}:{adjudication.rule}"] += 1
-            if len(pair_adjudications) < _MAX_ADJUDICATION_RECORDS:
+            if len(pair_adjudications) < int(
+                mcfg.get("max_adjudication_records") or _mcfg_default("max_adjudication_records")
+            ):
                 pair_adjudications[key] = {
                     "decision": adjudication.decision,
                     "rule": adjudication.rule,
@@ -666,9 +653,10 @@ def _resolve_core(
                         "rule": adjudication.rule,
                     }
                 if match_model is not None:
+                    dec = mcfg.get("evidence_decimals") or _mcfg_default("evidence_decimals")
                     pair_evidence[ev_key]["components"] = {
-                        "model": round(conf, 4),
-                        "floor": round(auto_match, 4),
+                        "model": round(conf, dec),
+                        "floor": round(auto_match, dec),
                     }
         # No periodic yield here (unlike the pre-B.3 inline loop): this
         # function is either dispatched to a worker process with no event
@@ -1097,6 +1085,7 @@ async def resolve_entities_impl(
             auto_match=auto_match,
             semaphore=llm_semaphore,
             veto_floor=mcfg.get("llm_veto_floor"),
+            evidence_decimals=mcfg.get("evidence_decimals") or _mcfg_default("evidence_decimals"),
         )
         llm_scored = len(llm_results)
         scored_pairs.extend(llm_results)
@@ -1467,7 +1456,7 @@ def _token_keys(rec: dict[str, Any], fields: set[str] | None = None) -> set[str]
         # key is read through ``str()`` only: token blocking stays blind to
         # attribute-name methods (P5's pinned name-agnostic contract), and a
         # blanked ``_PROVENANCE_KEY_HINTS`` (test 1c) restores old behavior.
-        if any(h in str(key).casefold() for h in _PROVENANCE_KEY_HINTS):
+        if any(h in str(key).casefold() for h in PROVENANCE_KEY_HINTS):
             continue
         s = str(value).casefold()
         tokens = _WORD_RE.findall(s)
@@ -1963,6 +1952,7 @@ def _fit_match_model(
     extra_unique_ids: set[str] | None = None,
     normalise: Any = _normalize,
     record_cache: RecordCache | None = None,
+    em_convergence_tol: float | None = None,
 ) -> tuple[Any, Sequence[dict[str, tuple[str, str | None]]] | None]:
     """Estimate the probabilistic match model for this entity type.
 
@@ -2081,7 +2071,9 @@ def _fit_match_model(
                 match_mass + non_match_mass + _PRIOR_WEIGHT
             )
             moved = max(moved, abs(prior_probe - model.match_prior))
-            model.em_converged = moved <= _EM_CONVERGENCE_TOL  # pyright: ignore[reportAttributeAccessIssue]
+            model.em_converged = moved <= float(
+                em_convergence_tol or _mcfg_default("em_convergence_tol")
+            )  # pyright: ignore[reportAttributeAccessIssue]
         except Exception:
             model.em_converged = True  # pyright: ignore[reportAttributeAccessIssue]  # monitor failure must never fail a fit
         logger.debug(
@@ -3514,13 +3506,26 @@ def _three_way(
         dom_rel = _domain_relationship(rec1, rec2)
         if dom_rel == "diff":
             # A DISAGREEING registrable domain is proof of non-identity:
-            # nothing in the three-way rules may promote across it.
+            # nothing in the three-way rules may promote across it. This is
+            # the c458 mechanism-2 leak (promotion re-lifting a domain-conflict
+            # cap); with same-domain support or a fitted model behind the
+            # promotion the P6 contract below still applies unchanged.
             return conf
         if dom_rel == "same" or model is not None:
-            return max(conf, _FUZZY_NAME_CAP)
-        # Same names + an anchor but neither org-domain proof nor a fitted
-        # model behind it: review band, never Match.
-        return max(conf, auto_exclude)
+            # C458 evidence-present case: the promotion is legitimate but its
+            # CEILING is the review bar when only the domain agrees and no
+            # fitted model backs it — measured rule vs. fitted uncertainty is
+            # exactly what P6's Match outcome was calibrated against, so
+            # with a model behind it the promotion may reach Match as always.
+            if model is None:
+                return max(conf, _FUZZY_NAME_CAP)
+            return max(conf, auto_match)
+        # P6 (pre-D2 pin): same names + an anchor promote to Match. The wave
+        # briefly capped this at the review band and the owner-pinned
+        # pre_d2 contracts (true duplicates reaching auto; variants not parked
+        # under the bar) failed — the c458 leak was domain DISAGREEMENT, which
+        # is guarded above; absent domain evidence the pinned contract stands.
+        return max(conf, auto_match)
     return max(conf, auto_exclude)
 
 
@@ -3764,6 +3769,7 @@ async def _judge_pairs_with_llm(
     llm_config: dict[str, Any],
     evidence_sink: dict[tuple[str, str], dict[str, Any]] | None = None,
     auto_match: float = _AUTO_MATCH,
+    evidence_decimals: int | None = None,
     semaphore: asyncio.Semaphore | None = None,
     veto_floor: float | None = None,
 ) -> list[tuple[str, str, float]]:
@@ -3789,7 +3795,7 @@ async def _judge_pairs_with_llm(
     sample scored against the stated p); until then the band reads it as is.
     """
     from src.llm import PROMPT_TEMPLATES, LLMClient
-    from src.orchestrator.utils.retry_hints import apply_retry_hint
+    from src.utils.retry_hints import apply_retry_hint
 
     hint = str((llm_config or {}).get("retry_hint") or "").strip()
     prompts = PROMPT_TEMPLATES.get("entity_resolution", {})
@@ -3835,6 +3841,12 @@ async def _judge_pairs_with_llm(
             return id1, id2, heuristic, False
         reason = str(result.get("reason") or "")
         # FIX-13: the discard floor is an explicit, configurable bar
+        # p8 law: display rounding comes from config (matching.evidence_decimals).
+        _dec = (
+            evidence_decimals
+            if evidence_decimals is not None
+            else _mcfg_default("evidence_decimals")
+        )
         # (``matching.llm_veto_floor``). Unset = the run's auto_match, exactly
         # the historical behavior — the operator can now state the bar the
         # pair record already quoted instead of inheriting a magic number.
@@ -3856,9 +3868,9 @@ async def _judge_pairs_with_llm(
                 # heuristic score the LLM was asked to override, the floor the
                 # override had to clear, and the LLM's own number.
                 "components": {
-                    "model": round(heuristic, 4),
-                    "floor": round(floor, 4),
-                    "llm": round(p, 4),
+                    "model": round(heuristic, _dec),
+                    "floor": round(floor, _dec),
+                    "llm": round(p, _dec),
                 },
             }
         return id1, id2, score, True
@@ -4081,6 +4093,22 @@ async def _build_clusters(
             repaired,
             cut,
         )
+
+    # Reporting honesty: ``auto_matched_count`` was derived from the scored
+    # edges BEFORE repair, so a pair the repair cut apart (conflicting ids,
+    # §C proven-distinct, cohesion) was still counted as "matched" while no
+    # cluster carried it — the operator would see certainty the result does
+    # not have. The count must describe what the clusters actually assert;
+    # the separated pairs remain visible through the pending/band path.
+    place: dict[str, int] = {}
+    for _ci, _c in enumerate(clusters):
+        for _rid in _c.get("record_ids", []):
+            place[_rid] = _ci
+    surviving = sum(1 for (a, b), _w in confident.items() if a in place and place[a] == place[b])
+    cut_confident = auto_matched_count - surviving
+    if cut_confident:
+        stats["confident_pairs_separated_by_repair"] = cut_confident
+    auto_matched_count = surviving
 
     clustering_seconds = time.monotonic() - clustering_started
     stats["clustering_seconds"] = round(clustering_seconds, 3)

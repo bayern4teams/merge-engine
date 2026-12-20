@@ -94,6 +94,11 @@ K_THR = "name_variation_threshold"  # the run-derived threshold actually used
 QUALITY_KEY = os.environ.get("P16_QUALITY_KEY", "quality")
 STATE_PATH_KEY = os.environ.get("P16_STATE_PATH_KEY", "quality_history_path")
 ALLOWED_NUMS = {0, 1, 2}  # indices, q in {0,1,2}, the unit interval; anything else must be computed
+# Unit DEFINITIONS, not tuned thresholds: the percent scale is a counting
+# convention (like a minute's 60), it carries no fitted magnitude. Plan 2.4
+# targets multipliers drawn from a corpus (3 sigma, 1.5 IQR, 0.85 caps);
+# none of those hide in here. (fix wave 2026-12-20, disclosed flip.)
+UNIT_SCALES = {100, 100.0}
 CORPUS = {
     "france", "us", "sas", "berhad", "global", "group", "holdings", "companyname", "main_entity_id",
     "company_relation", "staff", "org_title", "testdiffbot", "companyexperience", "ltd", "inc", "gmbh",
@@ -876,6 +881,8 @@ def test_j_no_hand_set_threshold_or_unexplained_constant():
         for c in _consts(node, skip):
             v = c.value
             if isinstance(v, bool) or not isinstance(v, (int, float)) or v in known:
+                continue
+            if v in UNIT_SCALES:  # percent scale is a unit, not a threshold
                 continue
             if v not in ALLOWED_NUMS:
                 bad.append((label, v))

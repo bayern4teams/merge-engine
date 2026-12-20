@@ -530,15 +530,18 @@ async def _verify_inclusion(
     if (
         child.families
         and parent.families
-        and not child.families & parent.families
+        and "temporal" in child.families
+        and "temporal" not in parent.families
         and "other" not in (child.families | parent.families)
     ):
-        # FIX-48 (issue #5): the comparison can never match across type
-        # families, and the real connector answers the IN-probe with a
-        # DataError. Say so at INFO and skip — never a silent zero.
+        # FIX-48 (issue #5): a temporal value probed into a non-temporal column
+        # is what the real connector answers with a DataError — say so at INFO
+        # and skip, never a silent zero. NOT skipped merely because Python
+        # types differ (numeric child vs text parent): ids stored as text are
+        # comparable through normalization, and p7 pins that edge lives.
         logger.info(
-            "Inclusion probe %s.%s -> %s.%s skipped: sampled value types are "
-            "incompatible (%s vs %s)",
+            "Inclusion probe %s.%s -> %s.%s skipped: sampled temporal values "
+            "cannot match a non-temporal parent column (%s vs %s)",
             candidate.child_table,
             candidate.child_column,
             candidate.parent_table,

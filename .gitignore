@@ -41,6 +41,7 @@ config/*
 !config/config.yaml
 !config/consistency_rules.yaml
 !config/destination_profiles/
+!config/vocab/
 
 # Logs
 logs/

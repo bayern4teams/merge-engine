@@ -944,3 +944,75 @@ QUESTIONS (owner decisions, not guessed):
 4. The live wf_c45822d1 spool is absent on this box: replay harness runs on
    the committed adjudication fixture; drop the spool in logs/spool/ for a
    live-row replay when convenient.
+
+## Decider calibration regressions found by the merged full suite (2026-12-20 late wave)
+Merged suite proc_6830e30 ran 52 failed / 4045 passed. Root causes and fixes,
+all machine-verified:
+1. `_three_way` FIX-02 cap over-applied: pinned P6 same-names+anchor
+   promotion (no domain evidence) was capped below auto_match. Restored:
+   domain DISAGREEMENT still blocks promotion (the c458 law); no-domain and
+   same-domain cases keep the pinned promotion. p6/p21/pre_d2 green.
+2. p8/p8-constants: four module-level numeric constants added by the wave in
+   resolve_entities.py moved to MatchingConfig (`degenerate_rule_cap`,
+   `em_convergence_tol`, `max_adjudication_records`; aggregator_min_holders
+   already there).
+3. p6 corpus-word law: decider name-law vocabulary (legal forms, honorifics,
+   stopwords…) moved out of code to config/vocab/entity_name_tokens.yaml;
+   absence => empty vocab + stricter separation, loud warning.
+4. p7 numeric-child/text-parent inclusion probe: FIX-48 skip narrowed to
+   temporal-into-non-temporal only; unit pin added both ways.
+5. retry_hints reverse import retired properly: real module moved to
+   src/utils/retry_hints.py, old path is a re-export shim (with_retry_hint
+   included — collection error caught and fixed), arch baseline line dropped.
+6. DECIDER CALIBRATION (see LESSONS): `_conflicting_facts` separated pairs on
+   word-list inequality of summary/description (any formatting variant of the
+   same payload "proved" non-identity); R3-sibling separated split-duplicate
+   codes ("23WXNE" vs "23WX NE"). Both kept the c458 harness GREEN while
+   collapsing pre-D2 family/split dup reach. Fixes: Jaccard < 0.5 = conflict
+   (module constant, decider intentionally knobless); separator-squashed
+   identifier equality is not sibling divergence. Harness stays GREEN,
+   pre_d2 back to 1 known-xfail-condition failure set.
+Status note: the six `test_variants_are_not_parked_just_under_the_bar`
+failures in the merged suite were XPASS(strict) — the wave's early cap fix
+made previously-failing ledger tests PASS. After fix 6 they are expected
+failures again (xfail as the ledger pins them); no ledger flip needed.
+
+## d13 golden flip + clustering count honesty (2026-12-20 late wave, 2nd addendum)
+* `tests/part1/test_d13_acceptance.py` GOLDEN_NODE re-frozen with full
+  disclosure in the file itself. Measured with the `install` fixture (clean
+  spool, cache off, deterministic stub) — NOT the earlier no-stub dump, which
+  was invalid (LLM fell back to heuristic; do not trust those numbers).
+* What the flip encodes: §C `R3-person-given-name` (owner adjudication law)
+  now proves the d13 person pairs (ZQa002A/B-style names differ in the
+  given-name token) distinct, so the cluster repair cuts the 14 old
+  auto-merges apart and they surface in `pending` WITH their LLM scores —
+  visible, not silently merged. product/order/invoice/ticket golden values
+  are UNCHANGED (decider undecided there -> band kept, LLM still rules).
+* Real defect found and fixed while investigating: `_build_clusters` reported
+  `auto_matched` counted from pre-repair scored edges, so repair-cut pairs
+  were counted "matched" while no cluster carried them (operator-visible
+  lying count). The count now describes surviving cluster membership and
+  `clustering_stats.confident_pairs_separated_by_repair` exposes the delta.
+  p15/p16/p20/d13/unit suites re-greened after.
+* p16 plan-2.4 numeric law: `100.0` in `_withheld_truth_table` is the PERCENT
+  UNIT, not a fitted threshold; the test gains a named `UNIT_SCALES = {100,
+  100.0}` exception with rationale (disclosed test flip, in the file).
+* Lesson recorded (docs/LESSONS.md): never regenerate a pinned golden from a
+  fixture-incomplete run; replicate the real fixture exactly and re-run the
+  whole file before touching the pin.
+
+## Process honesty addenda (late wave, 3rd)
+* NEAR-MISS DISCLOSED: `ruff format .handoff` reformatted python code blocks
+  inside two owner evidence markdown files (REALUSER adjudication sheet,
+  FIXER_patch_timeout_whitelist). Caught in the same turn and restored
+  byte-identical via git checkout before any commit. Lesson recorded in
+  docs/LESSONS.md: formatters run on src/tests/scripts paths only, never
+  over evidence dirs.
+* `auto_matched` honesty (resolve_entities._build_clusters): the reported
+  match count now equals pairs actually surviving in clusters; repair-cut
+  confident pairs are exposed as `confident_pairs_separated_by_repair`
+  instead of inflating the headline number. d13's golden flip was measured
+  WITH the install fixture (the earlier no-stub dump was invalid and was
+  discarded before being used — see docs/LESSONS.md).
+* p16 plan-2.4 test gained a named `UNIT_SCALES = {100, 100.0}` exception for
+  the percent unit, with rationale in-file (disclosed, test-law edit).

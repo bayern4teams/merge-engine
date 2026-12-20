@@ -1173,13 +1173,33 @@ class TestTypeIncompatibleProbe:
 
         assert result is None
         conn.sample_distinct_values.assert_not_called()
-        assert "incompatible" in caplog.text.lower()
+        assert "non-temporal" in caplog.text.lower()
 
     async def test_same_family_probe_still_runs(self) -> None:
         parent_vals = list(range(0, 2000, 7))
         pp = _make_profile(tuple(parent_vals), True)
         profiles = {
             ("c", "x"): _make_profile(tuple(parent_vals[:10]), False),
+            ("p", "y"): replace(pp, distinct=len(parent_vals)),
+        }
+        conn = AsyncMock()
+        conn.sample_distinct_values = AsyncMock(
+            side_effect=lambda t, c, limit=500, filter_values=None: list(filter_values or [])
+        )
+        cand = _EdgeCandidate("c", "x", "p", "y")
+        assert await _verify_inclusion(conn, cand, profiles, 500) == 1.0
+        conn.sample_distinct_values.assert_called_once()
+
+    async def test_numeric_child_into_text_parent_still_probes(self) -> None:
+        """FIX-48 scope law: int ids stored as TEXT in the parent (the p7 /
+        issue #5 world) stay comparable through normalization. The gate skips
+        temporal-into-non-temporal ONLY — never merely different Python
+        families, or p7's pinned DIRECT_PARENT edge dies."""
+        child_vals = (7, 8, 9, 10)
+        parent_vals = ("7", "8", "9", "10", "11", "12")
+        pp = _make_profile(parent_vals, True)
+        profiles = {
+            ("c", "x"): _make_profile(child_vals, False),
             ("p", "y"): replace(pp, distinct=len(parent_vals)),
         }
         conn = AsyncMock()

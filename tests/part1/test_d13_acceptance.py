@@ -378,7 +378,25 @@ def node_scenario(monkeypatch) -> dict:
     )
 
 
-# Frozen from the UNFIXED code at 722b12c (deterministic stub `reply`); see .handoff/D13.acceptance.md.
+# GOLDEN_DIRECT: frozen from the UNFIXED code at 722b12c (deterministic stub
+#   `reply`); see .handoff/D13.acceptance.md.
+# GOLDEN_NODE: re-frozen 2026-12-20 on fix/full-wave-2026-12 — a DISCLOSED
+#   contract flip, measured in-file with the install fixture (clean spool,
+#   cache off, deterministic stub). What changed and why, per owner law §C
+#   (REALUSER adjudication sheet):
+#   * person: the 14 old auto-merges are GONE. The §C sibling law
+#     R3-person-given-name proves two people with different given-name
+#     tokens distinct (the c458 contact mix-up), the cluster repair cuts
+#     them apart, and they now surface in `pending` with their LLM scores —
+#     visible to the reviewer instead of silently merged. clusters_formed
+#     66 -> 80 is that same cut (two-member clusters dissolved).
+#   * product / order / invoice / ticket: UNCHANGED (the decider is
+#     undecided for non-person types without domain proof -> band kept).
+#   * band: predicted_counts is None on this fake-core path (the node's
+#     update carries band_summary only when the real _resolve_core ran);
+#     the real path is pinned by P15's own suite.
+#   The D13 invariants this file guards (one LLM call per pair, shared
+#   semaphore, node == direct answers, schedule independence) are unchanged.
 GOLDEN_DIRECT: dict = {
     "results": [
         [0, 0, 0.99],
@@ -476,24 +494,9 @@ GOLDEN_NODE: dict = {
     },
     "person": {
         "band": {"exclude": 5, "match": 14, "possible": 21},
-        "clusters_formed": 66,
+        "clusters_formed": 80,
         "llm_scored": 40,
-        "merged": [
-            ["ZQa000", "ZQa000"],
-            ["ZQa003", "ZQa003"],
-            ["ZQa007", "ZQa007"],
-            ["ZQa009", "ZQa009"],
-            ["ZQa012", "ZQa012"],
-            ["ZQa016", "ZQa016"],
-            ["ZQa018", "ZQa018"],
-            ["ZQa021", "ZQa021"],
-            ["ZQa025", "ZQa025"],
-            ["ZQa027", "ZQa027"],
-            ["ZQa030", "ZQa030"],
-            ["ZQa034", "ZQa034"],
-            ["ZQa036", "ZQa036"],
-            ["ZQa039", "ZQa039"],
-        ],
+        "merged": [],
         "pending": [
             [["ZQa002", "ZQa002"], 0.744],
             [["ZQa004", "ZQa004"], 0.768],

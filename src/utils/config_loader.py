@@ -178,10 +178,25 @@ class MatchingConfig(BaseModel):
     # FIX-13: floor below which the LLM's "not a match" vote discards a pair.
     # Unset (None) preserves the historical behavior (the pair's band floor).
     llm_veto_floor: float | None = None
+    # Decimal places for the evidence components surfaced on a pair record
+    # (model=/floor=/llm=). Display-only rounding; lives in config per the
+    # p8 law (no new module-level numeric constants in tool modules).
+    evidence_decimals: int = 4
     # FIX-01/FIX-07: a registrable domain hosting at least this many DISTINCT
     # normalized names is treated as shared infrastructure (aggregator/dealer
     # hosts), not as identity. Corpus-frequency driven; no name lists.
     aggregator_min_holders: int = 5
+    # FIX-03: a degenerate (cannot-reach-the-bands) fit's rule/floor path is
+    # capped here — a rule fallback raises pairs out of pure exclusion but
+    # never hands out merge certainty. Canonical home of the 0.85 bar (the
+    # p8 law: derived from config, not re-typed at the call site).
+    degenerate_rule_cap: float = 0.85
+    # FIX-15: max parameter movement (match-mass / per-field m) of one extra
+    # E/M step beyond the fit's budget that still counts as converged.
+    em_convergence_tol: float = 5e-3
+    # FIX-10: per-run ceiling on the pair_adjudications records carried in the
+    # payload (the COUNTS are always complete; only the itemized list trims).
+    max_adjudication_records: int = 500
 
 
 class EmbeddingConfig(BaseModel):

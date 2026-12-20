@@ -1,0 +1,179 @@
+# Declarative name-law vocabulary for the deterministic entity decider
+# (FIX-02/FIX-09 §C R2-R3 normalization: honorific/credential/legal-form folds,
+# sibling org-unit guards, brand-extension family guard).
+#
+# These are GENERAL jurisdiction/name tokens derived from the owner-reviewed
+# adjudication sheet §C — they are DATA, not engine logic (p6 law: no corpus
+# suffix vocabulary inside src/ code; owner law: general, not corpus-specific).
+# Deleting or shrinking an entry only makes the decider more conservative
+# (fewer folds -> more separation), never less safe.
+# Override location with MERGE_ENGINE_ENTITY_VOCAB.
+brand_extensions:
+- advisers
+- advisors
+- assets
+- associates
+- capital
+- capitals
+- equity
+- fund
+- funds
+- group
+- holding
+- holdings
+- international
+- investments
+- management
+- partner
+- partners
+- securities
+- venture
+- ventures
+credentials:
+- arbor
+- ba
+- bsc
+- cfa
+- cpa
+- dipl
+- doa
+- esq
+- ing
+- jd
+- llb
+- ma
+- mba
+- mbe
+- md
+- msc
+- obe
+- phd
+- pmp
+- rbes
+- rics
+honorifics:
+- dame
+- dr
+- fr
+- hon
+- jr
+- miss
+- mr
+- mrs
+- ms
+- mx
+- prof
+- professor
+- rev
+- sir
+- sr
+- srta
+legal_forms:
+- ab
+- ag
+- as
+- bv
+- co
+- company
+- corp
+- corporation
+- eurl
+- gmbh
+- gsm
+- hf
+- inc
+- jsc
+- kg
+- limited
+- llc
+- ltd
+- nv
+- ohg
+- oo
+- oy
+- plc
+- pte
+- pty
+- sa
+- sas
+- se
+- sl
+- sp
+- spa
+- srl
+org_unit_tokens:
+- agency
+- base
+- branch
+- bureau
+- campus
+- component
+- county
+- department
+- departments
+- deployment
+- depot
+- dept
+- directorate
+- district
+- division
+- facility
+- factory
+- governorate
+- headquarters
+- hq
+- lab
+- laboratory
+- labs
+- municipal
+- office
+- offices
+- plant
+- prefecture
+- province
+- regional
+- resources
+- site
+- territory
+- unit
+- works
+roman_numerals:
+- i
+- ii
+- iii
+- iv
+- ix
+- v
+- vi
+- vii
+- viii
+- x
+- xi
+- xii
+stopwords:
+- and
+- for
+- of
+- the
+
+# FIX-04: provenance/metadata field-name hints whose VALUES must never seed
+# a blocking key -- timestamps, run counters and confidence digits co-block
+# every record written in the same ETL second and drown the identity tokens.
+# Structural field-name vocabulary only (no origin-specific columns).
+# Consumed by resolve_entities._token_keys via entity_adjudication.
+# Absence degrades LOUDLY toward wider blocking (never toward merging).
+provenance_key_hints:
+- created
+- updated
+- timestamp
+- modified
+- ingest
+- sync
+- etl
+- provenance
+- run_id
+- batch
+- confidence
+- score
+- checksum
+- hash
