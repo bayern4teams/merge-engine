@@ -85,3 +85,16 @@ Root-caused INSTEAD of marked (2026-12-20, owner: "root-cause both"):
   from `pyproject.toml` with `>=` ranges; CI installs the same way. Decided
   2026-12-20: out of scope for this prompt; revisit with a pip-compile/uv
   lock decision. The frontend `package-lock.json` is committed.
+
+## Fix-wave 2026-12 exception markers (annotated in-place, 2026-12-20)
+
+The C5 range scan on the feat/part1-fixes merge (8897a8c..HEAD) surfaced 8
+exception markers added somewhere inside the 37-commit fix-wave range; each
+now carries the full same-line C5 annotation. Reasons: (a) `import yaml`
+no-stub ignores in entity_adjudication.py / map_fields.py /
+destination_profiles.py; (b) two late `# noqa: E402` imports in
+map_fields_node.py that break a layering cycle; (c) two `return wrapper`
+`type: ignore[return-value]` lines in src/utils/retry.py (functools.wraps
+signature, invisible to mypy — arrived via the retry layer move); (d) one
+test-double assignment in test_cardinality_classifier.py. No new suppressions
+were introduced; these annotate lines the wave (or its file moves) added.

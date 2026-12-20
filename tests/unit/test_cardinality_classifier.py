@@ -30,7 +30,7 @@ class FakeConnector:
         self._tables = tables
         if not support_unique:
             # remove the capability entirely, exactly like an older connector
-            self.get_unique_constraints = None  # type: ignore[assignment]
+            self.get_unique_constraints = None  # type: ignore[assignment]  # C5: reason=test double stubs out a DB-API introspection method; approved=owner (fix-wave 2026-12), 2026-12-20; review=2027-12-20
 
     def get_table_schema(self, table: str) -> dict[str, Any]:
         t = self._tables.get(table, {})

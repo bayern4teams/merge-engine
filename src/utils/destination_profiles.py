@@ -146,7 +146,7 @@ def load_destination_profiles(path: str | Path | None = None) -> list[dict[str, 
 
     ``None`` reads ``DEFAULT_PROFILE_DIR`` when it exists (every ``*.yaml``)
     and returns ``[]`` otherwise — an absent profile dir changes no run."""
-    import yaml  # type: ignore[import-untyped]  # PyYAML ships no type stubs
+    import yaml  # type: ignore[import-untyped]  # C5: reason=PyYAML ships no type stubs; approved=owner (fix-wave 2026-12), 2026-12-20; review=2027-12-20
 
     p = Path(path) if path is not None else DEFAULT_PROFILE_DIR
     files: list[Path] = []

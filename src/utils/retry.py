@@ -260,7 +260,7 @@ def retry_on_transient(
                 # Should not reach here due to reraise, but for type safety
                 raise RuntimeError(f"Function {func.__name__} failed after {max_attempts} attempts")
 
-            return wrapper  # type: ignore[return-value]  # wrapper keeps func signature via functools.wraps; mypy cannot see it
+            return wrapper  # type: ignore[return-value]  # C5: reason=wrapper keeps func signature via functools.wraps (invisible to mypy); approved=owner (fix-wave 2026-12), 2026-12-20; review=2027-12-20
         else:
 
             @functools.wraps(func)
@@ -280,6 +280,6 @@ def retry_on_transient(
                         return result
                 raise RuntimeError(f"Function {func.__name__} failed after {max_attempts} attempts")
 
-            return wrapper  # type: ignore[return-value]  # wrapper keeps func signature via functools.wraps; mypy cannot see it
+            return wrapper  # type: ignore[return-value]  # C5: reason=wrapper keeps func signature via functools.wraps (invisible to mypy); approved=owner (fix-wave 2026-12), 2026-12-20; review=2027-12-20
 
     return decorator

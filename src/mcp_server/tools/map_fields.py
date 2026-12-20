@@ -72,7 +72,7 @@ def _load_id_last_tokens() -> frozenset[str]:
         else Path(__file__).resolve().parents[3] / "config/vocab/id_family_tokens.yaml"
     )
     try:
-        import yaml  # type: ignore[import-untyped]
+        import yaml  # type: ignore[import-untyped]  # C5: reason=PyYAML ships no type stubs; approved=owner (fix-wave 2026-12), 2026-12-20; review=2027-12-20
 
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         return frozenset(str(t).casefold() for t in raw.get("id_last_tokens") or [])

@@ -20,8 +20,10 @@ from src.orchestrator.utils.retry_hints import with_retry_hint
 
 logger = logging.getLogger("merge-engine.orchestrator.map_fields")
 
-from src.mcp_server.tools.map_fields import configure_concept_matcher  # noqa: E402
-from src.orchestrator.utils.entity_aliases import (  # noqa: E402
+from src.mcp_server.tools.map_fields import (  # noqa: E402  # C5: reason=late import; approved=owner (fix-wave 2026-12), 2026-12-20; review=2027-12-20
+    configure_concept_matcher,
+)
+from src.orchestrator.utils.entity_aliases import (  # noqa: E402  # C5: reason=late import; approved=owner (fix-wave 2026-12), 2026-12-20; review=2027-12-20
     concept_matches,
     dest_resolution_variants,
     resolve_dest_table_seq,

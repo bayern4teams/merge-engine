@@ -130,7 +130,7 @@ def _vocab_path() -> Path:
 def _load_vocab() -> dict[str, frozenset[str]]:
     path = _vocab_path()
     try:
-        import yaml  # type: ignore[import-untyped]  # PyYAML ships no type stubs
+        import yaml  # type: ignore[import-untyped]  # C5: reason=PyYAML ships no type stubs; approved=owner (fix-wave 2026-12), 2026-12-20; review=2027-12-20
 
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except FileNotFoundError:
