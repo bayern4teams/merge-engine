@@ -1072,6 +1072,27 @@ failures again (xfail as the ledger pins them); no ledger flip needed.
 10. Live wf_c45822d1 spool absent; replay acceptance runs on the committed
     339-pair adjudication fixture (tests/eval/fixtures/replay_c458.json).
     Supply the spool later if literal end-to-end replay is desired.
+    -- Round-2 note (append-only): the spool WAS supplied on the fixer box;
+    round-2 re-measurement ran the archived driver/eval scripts literally
+    against it read_only (numbers in the round-2 appendix below).
+11. (r2) P2-5 replay acceptance is data-impossible on this spool: ZERO of
+    the 6,175 relation rows are payload-duplicates (machine scan over all
+    non-volatile fields), so 'identical-row merges > 0' has no input. The
+    law itself is pinned GREEN synthetically in the E2E (identical edge rows
+    merge, cross-company fusion = 0). Supply a spool containing duplicate
+    relation rows if a literal replay of that clause is wanted.
+12. (r2) Dispatch P2-3 target ('Techstars N/N merged') CONTRADICTS the
+    binding sheet: P159..P180 verdict NEEDS-HUMAN x22 — 'brand vs fund arm,
+    plausibly distinct legal entities... owner decides ONCE for all 22'.
+    Law 10 + sheet-binding: NOT auto-merged; the pairs now reach the law and
+    record human:R3-brand-extension (they used to be name-blind silent).
+    E2E pins the non-merge. Needs the owner's ONE decision for the 22.
+13. (r2) Ratify the round-2 laws (Q9 stance): R2-domain-twin (same SITE),
+    R2-domain-family, R2-brand-domains, R2-brand-twin-domains,
+    R2-name-in-domain, R3-family-unit, R3-family-shared-head; head-based
+    aggregator demotion with the label-OPENS-with-head family exemption;
+    _HEAD_ARTICLES; generic_trade_terms guard; identifier-never-a-name
+    column rule (vocab tail + opaque-hex value shape) in matcher blocking.
 
 ## Post-suite regression triage (18 -> 0) + literal-law conformance (2026-12-20, late wave, 4th addendum)
 
