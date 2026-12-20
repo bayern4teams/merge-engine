@@ -214,3 +214,6 @@ multi-website / 32 multi-foundingdate / union desc 8.7k chars).
 - Ledger discipline: append DONE/OPEN + file:line to .handoff/FIX_ROUND.md per item (append-only).
 - If an item's evidence seems stale/contradicted by code: STOP that item, ask owner via FIX_ROUND
   question block — do not guess (owner law).
+
+### FIX-57 — Three scope modes: named-company closure / whole-database / chosen-tables
+**Status:** DESIGN DONE 2026-12-20 → `.handoff/DESIGN_scope_modes_FIX57.md` (research: `.handoff/fix57_research/`). Owner rulings O-1..O-4 inside. OPEN: §5 cut-point ratification (load-time filter as ruled vs hardened extraction-time closure + consistency fixes). Fixer round-3 item; supersedes DECISION_whole_database_er_mode blank⇒full prohibition (amendment block needed with owner GO).
