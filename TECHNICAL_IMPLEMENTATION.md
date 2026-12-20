@@ -59,13 +59,13 @@ Layers are machine-enforced, not convention: `src/api` →
 `src/utils`, no reverse import; `src/llm` may be imported from below `api`
 but must not import upward (`scripts/lint_arch.py`).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Module map
 
 | Area | Files | Owns |
 |---|---|---|
-| Entry / CLI | `src/main.py::main` | uvicorn boot, `--mode` flag (gradio name is legacy; serves FastAPI + SPA) |
+| Entry / CLI | `src/main.py::main` | uvicorn boot, `--mode` flag (gradio name is legacy and the default since 2026-12-20; serves FastAPI + SPA) |
 | HTTP | `src/api/main.py`, `src/api/er_routes.py::build_er_router` | `/api/*` dashboard routes, `/v1/*` ER contract |
 | Workflow host | `src/orchestrator/workflow_manager.py::WorkflowManager` | start/resume/abort, status, gate payloads, profile capture |
 | Graph | `src/orchestrator/graph.py::_build_builder`, `MergeState`, `HITL_NODES`, `NODE_SUCCESSOR` | nodes, edges, routers, `NETWORK_RETRY`, checkpointed compile |
@@ -84,7 +84,7 @@ but must not import upward (`scripts/lint_arch.py`).
 Node bodies are deliberately thin — the logic lives in `tools/` so it is
 unit-testable without building a graph (`docs/architecture/overview.md` §0).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## The graph: 19 nodes, 6 interrupt points
 
@@ -126,7 +126,7 @@ results; scoring runs are independent (docs/LESSONS.md, AGENTS.md §"Live
 verification"). A run that loaded nothing never reports `completed`
 (`_finalize_stream_status` refuses it).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Workflow: entity resolution (the highest-consequence one)
 
@@ -164,7 +164,7 @@ Key invariants (why each exists is in
   (`src/mcp_server/tools/resolve_entities.py`, F10 — the fix that closed the
   null-key mega-cluster).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Workflow: mapping, extraction, loading
 
@@ -195,7 +195,7 @@ Key invariants (why each exists is in
    (`src/mcp_server/tools/load_data.py::load_data_impl`,
    `src/orchestrator/er_hooks.py::write_load_side_effects`).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Key types
 
@@ -208,7 +208,7 @@ Key invariants (why each exists is in
 | `ErError` | `src/orchestrator/er_service.py` | maps to contract HTTP codes; 503 LOAD_RUNNING during a batch load |
 | `RetryPolicy` (`NETWORK_RETRY`) | `src/orchestrator/graph.py` | attached per node at build time; HITL gates and pure-compute nodes carry none |
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Prompt layer
 
@@ -224,7 +224,7 @@ hook, `src/llm/__init__.py`). Every LLM request goes through one
 bypass them. A missing prompt file returns `""` (fail-open) — a known
 problem, §19.5 of `docs/architecture/known_problems.md`.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Configuration
 
@@ -237,19 +237,20 @@ problem, §19.5 of `docs/architecture/known_problems.md`.
 | `MERGE_ENGINE_DECISION_MEMORY` (env) | decision-memory file path (fallback when the state key is absent) | `src/orchestrator/nodes/resolve_entities.py` reads it for `src/orchestrator/decision_memory.py` |
 
 The LLM client timeouts and retries live in `config/config.yaml` (`timeout:
-180`, `max_retries: 4` — raised 2026-12-17 for shared inference-host
-congestion, commit 217169e; embedding calls keep `timeout: 30`). Note the
+180`, `max_retries: 4` — raised for shared inference-host congestion, an
+incident dated 2026-12-17 in the config comment, commit 217169e landed
+2026-12-19; embedding calls keep `timeout: 30`). Note the
 caveat recorded in `.handoff/REALUSER_issue6_timeout_config_dead_key.md`: not
 every call site forwards these fields yet (fixer ledger item).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Tests, checks, CI
 
 | Command | What it proves |
 |---|---|
 | `python scripts/check.py all` | the 13-stage gate CI runs: lint, format, arch, docs, portability, layout, guards, deps, types, frontend, test, eval, prompts |
-| `pytest` | 4,054 tests collected (live count, branch `chore/tests-and-housekeeping`, 2026-12-20); strict mode since 2026-12-20: `xfail_strict` + `--strict-markers --strict-config` (unknown marker, stray ini key or unexpected XPASS fails the run — L7) |
+| `pytest` | 4,051 tests collected (live count, branch `feat/part1-fixes`, 2026-12-20); strict mode since 2026-12-20: `xfail_strict` + `--strict-markers --strict-config` (unknown marker, stray ini key or unexpected XPASS fails the run — L7) |
 | `pytest tests/part1/` | the Part-1 programme's per-requirement suites: paired acceptance + attack tests (P1–P21, D-series, PRE-D) with live-repro harness — gated IN FULL by `check.py test` since 2026-12-20 (was: only the p21 acceptance file) |
 | `python scripts/check.py deps` | M4: deptry (pinned dev extra) — no unused declared, no undeclared imports; blocking since 2026-12-20 |
 | `python scripts/check_layout.py` | M1 root files on the owner-approved list; M2 no tracked file matches `.gitignore` |
@@ -264,7 +265,7 @@ maps to a measured past failure (`AGENTS.md` §"Rules that are mechanically
 enforced"). Do not add a new destination column, ever; do not hand-edit
 `arch-lint-baseline.txt` to hide a new violation.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## How to change this safely
 
@@ -285,4 +286,4 @@ enforced"). Do not add a new destination column, ever; do not hand-edit
   `docker.yml`, `bootstrap.yml`, `audit.yml`, `rule-checks.yml` by paths);
   run them locally before pushing (G3).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->

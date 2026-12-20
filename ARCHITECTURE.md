@@ -13,7 +13,7 @@ entity, write unified records into exactly one destination. The LLM decides
 schema and ambiguity; a human approves at HITL gates before any write. The
 core is a LangGraph state machine; FastAPI and a React SPA drive it.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## System context
 
@@ -40,7 +40,7 @@ design). Outputs: unified rows plus a reconciliation report. The only
 external services are the LLM provider and optional self-hosted Langfuse
 (`src/main.py::main`, `src/mcp_server/connectors/`).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Deployment
 
@@ -84,7 +84,7 @@ and the SQLite checkpointer (`data/checkpoints.db`) allows one writer.
 `--mode both` is broken; `--mode gradio` serves FastAPI + the SPA
 (`src/main.py::parse_args`).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Main data flow
 
@@ -93,7 +93,7 @@ Row data never travels through graph state; only ids and decisions do.
 ```mermaid
 flowchart LR
     O[origins] -->|keyset pagination| EX[extract_data]
-    EX -->|rows| SP[(spool<br/>logs/spool/run.duckdb)]
+    EX -->|rows| SP[("spool<br/>logs/spool/{run_id}.duckdb")]
     SP --> RE[resolve_entities<br/>blocking + Fellegi-Sunter + clustering]
     RE --> UN[unify_entities<br/>survivorship]
     MF[map_fields<br/>schema-level, map/skip only] -->|approved mapping| LO[load_data<br/>transactional]
@@ -114,7 +114,7 @@ something SQLite should serialize per node (`src/orchestrator/spool.py::RunSpool
 tiebreak) replaced OFFSET after OFFSET silently lost 33% of rows in a
 measured test (`src/mcp_server/connectors/keyset.py`).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Data contract (destination tables)
 
@@ -210,7 +210,7 @@ unchanged data updates rows instead of duplicating them. The online contract for
 ER service: `MATCHED` / `CREATED` / `AMBIGUOUS` decisions and `503 + Retry-After`
 during a batch load (docs/er_contract_v13.md, `src/api/er_routes.py::build_er_router`).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Main workflow (with gates)
 
@@ -246,7 +246,7 @@ the SQLite checkpoint is what makes a gate survive an app restart. A clean run
 skips the matches and mapping gates (nothing to review); the deps gate and the
 final approval always fire (`src/orchestrator/graph.py::_build_builder`).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Guarantees — and what it never does
 
@@ -266,7 +266,7 @@ a `completed` status is not proof of good results (runs are scored
 independently — see docs/LESSONS.md); over-merging is biased against, so
 borderline pairs go to a human, never to an auto-merge.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Quality and performance, as measured
 
@@ -282,12 +282,12 @@ borderline pairs go to a human, never to an auto-merge.
 | Resolution at 43M rows | **unknown — never measured**; 20k records in 39 s is the best measured so far | docs/architecture/known_problems.md §19.1 |
 
 The eval fixture (1,500 rows) was lost to a blanket `.gitignore` rule and is
-still being regenerated (`tests/eval/pagila_staff.csv` absent as of 2026-12-19);
+still being regenerated (`tests/eval/pagila_staff.csv` absent as of 2026-12-20);
 until it returns the harness runs on a stub with a block-share guard, and the
 BASELINE_V1 numbers date from the full fixture (skip-guard in
 `tests/eval/score.py`).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Security and personal data
 
@@ -307,7 +307,7 @@ BASELINE_V1 numbers date from the full fixture (skip-guard in
   adjudication) — treat the LLM endpoint as in-scope for confidentiality
   (`src/llm/prompts/entity_resolution.human.txt`).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## API surface for other projects
 
@@ -319,7 +319,7 @@ BASELINE_V1 numbers date from the full fixture (skip-guard in
 
 Full route list and shapes live in `docs/architecture/orchestration_and_ui.md`.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Libraries and standards
 
@@ -330,13 +330,17 @@ Full route list and shapes live in `docs/architecture/orchestration_and_ui.md`.
 | DuckDB | per-run spool, in-process | — |
 | networkx + sqlglot | join/lineage graphs | docs/decisions/0009-adopt-networkx-sqlglot-jailer-model.md |
 | Valentine | first-pass schema matching | docs/decisions/0005-adopt-valentine-schema-matching.md |
-| Desbordante, Great Expectations (optional extras) | deep profiling, format checks, isolated | docs/decisions/0006-adopt-desbordante-optional-agpl-isolated.md, 0008 |
+| Great Expectations (optional `dq` extra) | format checks, isolated | docs/decisions/0008-adopt-great-expectations-optional-format-checks.md |
 | Langfuse (self-hosted) | traces: one run = one trace | `docker/langfuse-compose.yml` |
 
 Rejected options (Neo4j, DataHub, OpenMetadata, HierGAT, Relater, semantica,
 Informatica) are recorded as ADRs and as lessons in docs/LESSONS.md.
+Desbordante (ADR 0006) and datasketch (ADR 0007) are adopted on paper but
+not wired today: neither is a `pyproject.toml` extra nor imported anywhere
+in `src/` — the networkx comment in `pyproject.toml` still calls them
+"extras" (a code-side note, left for the code owner).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Further detail
 
@@ -345,4 +349,4 @@ Informatica) are recorded as ADRs and as lessons in docs/LESSONS.md.
 - What was tried and did not work: [docs/LESSONS.md](docs/LESSONS.md).
 - Design decisions: `docs/decisions/` (ADRs).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->

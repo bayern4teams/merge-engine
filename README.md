@@ -14,7 +14,7 @@ Pagila (PostgreSQL), a 43-million-row ClickHouse table, and MongoDB's
   [docs/LESSONS.md](docs/LESSONS.md) · Step-by-step setup:
   [docs/User_Guide.md](docs/User_Guide.md)
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## What it does
 
@@ -45,15 +45,15 @@ flowchart LR
 
 Caption: what goes in, what comes out, and where the human sits.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Status
 
 Implemented and live-verified: phases 0 through P, the Part-1 programme
 (P1–P21, each with paired acceptance + attack tests under `tests/part1/`),
-and the bench fix round F1–F10. As of 2026-12-19: 4,048 tests collected and
-CI (11-stage `check.py all`, docs, rule checks) is green on the current
-branch. In flight: a queued fixer wave — 54 evidence-backed items
+and the bench fix round F1–F10. As of 2026-12-20: 4,051 tests collected and
+CI (13-stage `check.py all`, docs, rule checks) is green on the current
+branch (`b11913f`). In flight: a queued fixer wave — 54 evidence-backed items
 (FIX-1…FIX-55) in `.handoff/FIX_MASTER_LEDGER.md` (statuses OPEN/VERIFY/DESIGN),
 gated on owner decisions per `.handoff/FIX_ROUND.md`; F11 exists only as a
 memo, no code.
@@ -83,7 +83,7 @@ still lost to a `.gitignore` rule — see [docs/LESSONS.md](docs/LESSONS.md),
 [docs/BENCH_SCORECARD.md](docs/BENCH_SCORECARD.md) and
 `docs/architecture/known_problems.md` §19.1.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Quickstart
 
@@ -110,7 +110,7 @@ Setup screen, type a merge request, and approve through the gates. Full
 setup, including Docker Compose files and standing up demo databases, is in
 [docs/User_Guide.md](docs/User_Guide.md).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## One worked example
 
@@ -137,7 +137,7 @@ flowchart LR
 Caption: the stages between your request and destination rows; the field
 mapping and its gate run before extraction.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Limits (measured, not smoothed)
 
@@ -151,7 +151,7 @@ mapping and its gate run before extraction.
 
 The full honest list, with severity: `docs/architecture/known_problems.md`.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## License
 
@@ -161,7 +161,7 @@ the owner is deciding (flagged 2026-11-26 in the docs pass — see
 [docs/LESSONS.md](docs/LESSONS.md) footer note). Until a `LICENSE` file
 lands, treat all rights as reserved.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Working on this repo
 
@@ -177,4 +177,4 @@ lands, treat all rights as reserved.
   merge run = one trace, verifiable with
   `python -m scripts.diagnostics.verify_langfuse_trace <thread_id>`.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->

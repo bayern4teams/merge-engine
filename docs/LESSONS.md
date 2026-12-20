@@ -5,7 +5,7 @@ or a measurement: what was tried, the measured result, why it was dropped,
 what replaced it, and a link to the record. Links, not copies (J2). Where a
 source does not say why, the entry says "reason not recorded".
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## Silent data loss
 
@@ -68,7 +68,7 @@ source does not say why, the entry says "reason not recorded".
 - Replaced by: `@functools.wraps` on all decorators.
 - Record: docs/architecture/state_and_graph.md §4.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 ## LLM over-reach
 
 ### The destination schema grew by invention (found 2026-09, Phase 0)
@@ -106,7 +106,7 @@ source does not say why, the entry says "reason not recorded".
   so a future change doesn't cross it "reason not recorded" applies to any
   earlier per-row experiment — none is documented.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 ## Matching that merged too much
 
 ### Union-find over all above-threshold edges (before Phase L)
@@ -151,7 +151,7 @@ source does not say why, the entry says "reason not recorded".
   swapped in afterwards.
 - Record: docs/architecture/data_pipeline.md §7 (P13).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 ## State, checkpointing, resume
 
 ### Row data inside LangGraph state (before Phase N)
@@ -199,7 +199,7 @@ source does not say why, the entry says "reason not recorded".
   body is a silent structural bug.
 - Record: docs/architecture/llm_and_profiles.md §11.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 ## Rejected dependencies (measured or checked, with reasons)
 
 | Tried | Result | Replaced by / outcome | Record |
@@ -217,7 +217,7 @@ source does not say why, the entry says "reason not recorded".
 | Splink 5.x | broke the Linker/DuckDBAPI surface `splink_*.py` use (9 mypy errors in CI) | pinned `>=4,<5` | `pyproject.toml` splink extra comment |
 | numpy 2.5 stubs | PEP 695 syntax halted the whole `mypy src` run silently (93 files unchecked) | pinned narrowly in `pyproject.toml` | `pyproject.toml` numpy comment |
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 ## CI, build, and environment
 
 ### "Mocked" integration tests making live LLM calls (2026-09)
@@ -261,7 +261,42 @@ source does not say why, the entry says "reason not recorded".
 - Replaced by: explicit declaration + the M4 (declared-deps-used) discipline.
 - Record: `pyproject.toml` python-dotenv comment.
 
-<!-- verified: a8b941c -->
+### A performance gate anchored to one machine's speed flipped CI red (found 2026-12-20)
+
+- Tried: the p16 quadratic-cost gate with an absolute-time threshold
+  `big < 16*small + 0.5s`, calibrated on the local machine (5k 0.5s,
+  20k 4s, 40k 14s).
+- Measured: on fast CI runners the 0.5 s slack exceeded the whole 40k-name
+  runtime (0.64 s), so the quadratic blow-up slipped under it every run and
+  the strict xfail flipped to a loud unexpected-pass — red CI with nothing
+  fixed.
+- Why dropped: the threshold encoded one machine's speed, not the claim.
+- Replaced by: the scale-free ratio `big < 20*small` (linear ≈ 8x,
+  quadratic ≈ 64x) — it fails on any hardware that is actually quadratic
+  and flips loud only when the cost truly becomes near-linear.
+- Record: commit b11913f, `tests/part1/test_p16_attack.py` (C5 note on
+  the assert records owner approval 2026-12-20).
+
+### Newly gated tier's failures read as regressions (2026-12-20)
+
+- Tried: reading the 29 failures the newly gated `tests/part1/` tier
+  produced as regressions from the guard wiring.
+- Measured: machine-checked against a clean worktree of base commit
+  316c041, 27 of them failed identically there — the tier was documented
+  "implemented, unverified", and the gate had only exposed pre-existing
+  debt.
+- Why dropped: a tier that was never gated cannot "fail"; it can only
+  reveal.
+- Replaced by: owner-chosen strict-xfail (2026-12-20 Q&A) — a trim-only
+  `xfail(strict=True)` ledger in `tests/part1/conftest.py`; a test that
+  starts passing flips to a loud XPASS instructing the line be deleted.
+  Trap found on the way: the p14_6c parent re-runs its child test in a
+  subprocess, where the child's own xfail makes the exit code 0 — so the
+  parent is excluded from the ledger and the debt stays visible only as the
+  child's xfail.
+- Record: commit f50519a, `tests/part1/conftest.py`.
+
+<!-- verified: b11913f -->
 
 ## Tooling invocation traps (found 2026-12-20, prompt-4 batch)
 
@@ -336,7 +371,7 @@ source does not say why, the entry says "reason not recorded".
 - Record: `.handoff/FIX_ROUND.md` (2026-12-10 harness-loss entry), commit
   19eb1d2.
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 ## The bench round and the real-user runs (2026-11-25 → 2026-12-19)
 
@@ -461,7 +496,7 @@ source does not say why, the entry says "reason not recorded".
   bytes.
 - Record: `.handoff/FIX_ROUND.md` (DECISION G-9 entry, commit ee7f009).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 ## Open items with no lesson learned yet
 
 - Resolution at 43M-row scale: never measured; 20k records in 39 s is the
@@ -476,4 +511,4 @@ source does not say why, the entry says "reason not recorded".
 - License not chosen (owner decision pending since 2026-11-26; still absent
   as of 2026-12-19).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->

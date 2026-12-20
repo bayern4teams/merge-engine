@@ -4,7 +4,7 @@ One fixed term per concept. Every entry gives a one-line definition and
 where the term lives in code (`path::symbol`). Other documents must use
 these words and no synonyms (rule J5).
 
-<!-- verified: a8b941c -->
+<!-- verified: b11913f -->
 
 | Term | Definition | Lives in |
 |---|---|---|

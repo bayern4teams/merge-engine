@@ -80,6 +80,7 @@ Split from the old root `TECHNICAL_README.md`, by subsystem, in reading order:
 - [BOEING_APP_VS_MANUAL_DIAGNOSIS.md](diagnostics/BOEING_APP_VS_MANUAL_DIAGNOSIS.md), [AIRBUS_...](diagnostics/AIRBUS_APP_VS_MANUAL_DIAGNOSIS.md), [LOCKHEED_...](diagnostics/LOCKHEED_APP_VS_MANUAL_DIAGNOSIS.md) — app output vs. the hand-merge golden, per subject
 - [BOEING_SPEED_REPORT_2026-08-04.md](diagnostics/BOEING_SPEED_REPORT_2026-08-04.md) — the three live-measured Boeing run timings that Part 1.5 was scoped from, plus the corrected C0a pool-growth attribution (see its own Context section)
 - [PERFORMANCE_BOTTLENECKS.md](diagnostics/PERFORMANCE_BOTTLENECKS.md) — the original measured throughput findings (partly superseded — see `CLUSTERING_PROFILE.md` above)
+- [SPLINK_TUNING_METHODOLOGY.md](diagnostics/SPLINK_TUNING_METHODOLOGY.md) — the replayable Splink tuning procedure (diffbot + zoominfo → destination), written to be re-run against a different database pair
 
 ## Root-level docs not moved here
 

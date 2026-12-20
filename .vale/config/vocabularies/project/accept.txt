@@ -111,6 +111,7 @@ Vale
 (?i)valentine
 WNP
 (?i)workstreams
+(?i)xfail
 YAML
 # Bench-round vocabulary (docs pass 2026-12-19): suite names and terms cited
 # from docs/BENCH_SCORECARD.md / .handoff records.
