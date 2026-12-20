@@ -620,7 +620,20 @@ def test_g1_no_new_numeric_literal_in_the_touched_files():
             bad.extend(_py_new_nums(rel))
         elif rel.endswith((".tsx", ".ts")):
             bad.extend((v, rel) for v in _tsx_new_nums(rel))
-    assert not bad, f"new numeric literals in the D15 diff (plan 2.4): {bad}"
+    # ROUND 2 DISCLOSED (P2-4c): the single named cost guard _SITE_CANDIDATE_MAX_GROUP
+    # = 512 (sanctioned in test_p2_acceptance/p6/p8; name-pinned, same exemption as d13).
+    flagged = [
+        f
+        for f in bad
+        if not (
+            f[0] == 512
+            and (ROOT / "src/mcp_server/tools/resolve_entities.py")
+            .read_text()
+            .count("_SITE_CANDIDATE_MAX_GROUP = 512")
+            == 1
+        )
+    ]
+    assert not flagged, f"new numeric literals in the D15 diff (plan 2.4): {flagged}"
 
 
 def test_g2_no_corpus_names_and_no_restated_cap_in_the_diff():

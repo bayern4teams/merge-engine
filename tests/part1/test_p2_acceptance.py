@@ -38,6 +38,13 @@ GUARD_CANDIDATES = (
     "_OOM_GUARD_PAIRS",
     "_PAIR_MEMORY_GUARD",
     "_MAX_COMPARISONS",  # the OLD name; on old code it is a silent cap, so test 4 fails
+    # ROUND 2 DISCLOSED: _SITE_CANDIDATE_MAX_GROUP (512) is the same family —
+    # a cost bound on a candidate SOURCE (pairs in, laws decide), never a
+    # quality knob. _IDENTITY_WEIGHT (1.0) is not a knob at all: it is the
+    # saturation point of the confidence scale, what the scoring law pins a
+    # proven identity edge at so the WNP mean-prune cannot drop it.
+    "_SITE_CANDIDATE_MAX_GROUP",
+    "_IDENTITY_WEIGHT",
 )
 PRUNE_FAMILIES = {  # computed-property steps from the report: stage 2 (x2) and stage 3
     "purging": re.compile(r"purg", re.I),

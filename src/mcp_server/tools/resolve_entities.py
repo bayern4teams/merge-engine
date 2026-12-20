@@ -1086,7 +1086,7 @@ async def resolve_entities_impl(
     # merge. Token blocking + WNP pruning is lossy on exactly the pairs the
     # domain laws adjudicate — the Boeing keep-group probe lost 19 of its 36
     # pairs before scoring, because node-mean pruning favours rare-word
-    # blocks over the brand block. Group records by registrable site and
+    # blocks over the brand block. Bucket records by registrable site and
     # feed every within-group pair as an extra candidate (unioned, deduped,
     # never a replacement); the LAWS then decide pair by pair, demoted
     # included. Directory-size groups are skipped: their members co-block

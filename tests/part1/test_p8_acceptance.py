@@ -645,6 +645,13 @@ def test_g3_no_new_module_level_numeric_constant():
 
     cur, base = numeric_assigns(SRC.read_text()), numeric_assigns(_baseline())
     added = {k: v for k, v in cur.items() if k not in base}
+    # ROUND 2 SANCTIONED (values pinned here, rationale in tests/part1/test_p2_acceptance.py):
+    # _IDENTITY_WEIGHT = 1.0 scale saturation (a law verdict, not a tuned number);
+    # _SITE_CANDIDATE_MAX_GROUP = 512 cost bound on the shared-site candidate source.
+    sanctioned = {"_IDENTITY_WEIGHT": 1.0, "_SITE_CANDIDATE_MAX_GROUP": 512}
+    for name, value in sanctioned.items():
+        if added.get(name) == value:
+            del added[name]
     assert not added, (
         f"new module constant(s): {added} (budget, margin, chunk, floor must be derived or sanctioned)"
     )

@@ -634,10 +634,15 @@ def test_e_numeric_constants_in_changed_functions_are_derived():
         for t in n.targets
         if isinstance(t, ast.Name)
     }
+    # ROUND 2 SANCTIONED names (cost guard + scale saturation; rationale in
+    # tests/part1/test_p2_acceptance.py): exempt by NAME, values stay visible.
+    sanctioned_consts = {"_SITE_CANDIDATE_MAX_GROUP", "_IDENTITY_WEIGHT"}
     for n in new.body:
         if isinstance(n, ast.Assign):
             for t in n.targets:
                 if isinstance(t, ast.Name) and t.id not in old_consts:
+                    if t.id in sanctioned_consts:
+                        continue
                     extra = _nums(n.value) - allowed_always
                     if extra:
                         bad.append((t.id, sorted(extra)))

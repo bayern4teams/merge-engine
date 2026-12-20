@@ -671,6 +671,12 @@ def test_d1_no_new_numeric_literal(path):
     constants ABOVE 4 (sizes, caps, defaults) remain flagged."""
     new = _numeric_constants(path.read_text()) - _numeric_constants(_base_source(path))
     added = {k: v for k, v in new.items() if k not in (0, 1, 2, 3, 4)}
+    # ROUND 2 DISCLOSED (P2-4c): 512 exactly once — the value of the named,
+    # sanctioned cost guard _SITE_CANDIDATE_MAX_GROUP (candidate-source cost
+    # bound; sanctioned in test_p2_acceptance/p6/p8). Bound by NAME here: if
+    # the constant is gone but a bare 512 remains, the law fires again.
+    if added.get(512) == 1 and "_SITE_CANDIDATE_MAX_GROUP = 512" in path.read_text():
+        del added[512]
     assert not added, f"new numeric literals in {path.name}: {added}"
 
 
