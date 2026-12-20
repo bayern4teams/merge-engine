@@ -225,31 +225,60 @@ def test_r2_pure_two_name_reorder_is_not_flagged():
     assert out["flagged_count"] == 0, (out["flagged_count"], len(groups))
 
 
-def _giant_distinct_seconds(n):
+def _giant_distinct_names(n):
     import random
 
     rng = random.Random(0)
     syl = ["ka", "ri", "to", "men", "sol", "vex", "dar", "lin", "mor", "pel", "qui", "zan"]
     names = {f"r{i}": "".join(rng.choice(syl) for _ in range(4)) + f" {i}" for i in range(n)}
+    names["x"] = "Zed"
+    return names
+
+
+def _giant_distinct_scan_chars(n):
+    """(characters scanned by str.find over joined-text haystacks during one
+    quality_signals call, total joined text size). Counted through sys.setprofile
+    c_call events — a pure-function count, identical on every machine, so the
+    gate cannot flip with runner speed (a wall-clock ratio can: LESSONS
+    2026-12-20, measured fail/pass/fail/fail across hosts)."""
+    import sys
+
+    names = _giant_distinct_names(n)
     clusters = [
         {"cluster_id": "g", "record_ids": list(names)},
         {"cluster_id": "s", "record_ids": ["x"]},
     ]
-    names["x"] = "Zed"
-    t = time.perf_counter()
-    quality_signals(clusters, names)
-    return time.perf_counter() - t
+    scanned = 0
+
+    def _profile(frame, event, arg):
+        nonlocal scanned
+        if (
+            event == "c_call"
+            and getattr(arg, "__name__", "") == "find"
+            and isinstance(getattr(arg, "__self__", None), str)
+            and len(arg.__self__) > 1000
+        ):
+            scanned += len(arg.__self__)
+
+    sys.setprofile(_profile)
+    try:
+        quality_signals(clusters, names)
+    finally:
+        sys.setprofile(None)
+    return scanned, len("\n".join(names.values()))
 
 
 @pytest.mark.xfail(
     strict=True,
-    reason="names are joined into one string and each name is str.find-ed from offset 0: quadratic in total text (5k 0.5s, 20k 4s, 40k 14s)",
+    reason="containment scan still str.find-anchored: the count of characters scanned is ~2*n*total_text, i.e. quadratic in the corpus, machine-invariantly (measured: ratio 20004x at n=10000)",
 )
 def test_r2_giant_cluster_cost_is_near_linear_past_ten_thousand_names():
-    small, big = _giant_distinct_seconds(5000), _giant_distinct_seconds(40000)  # 8x the names
-    # C5: reason=threshold rewritten machine-invariant per owner (2026-12-20): the old
-    # `big < 16*small + 0.5s` slack was tuned to local speed and on fast CI runners the
-    # absolute 0.5s swallows the whole quadratic runtime (strict marker flips to a loud
-    # unexpected-pass every run); pure ratio keeps the same claim on any hardware.
-    # approved=owner (chore/tests-and-housekeeping Q&A), 2026-12-20; review=2027-12-20
-    assert big < 20 * small, (small, big)  # linear ~8x, quadratic ~64x — scale-free
+    # C5: reason=assert re-anchored from a wall-clock ratio to counted str.find
+    # operations per FIX-56 (FIXER WAVE PROMPT, endorsed option 1): the 20x ratio
+    # sat at a 1.4x margin over measured 27.8x and flipped strict-XPASS on fast
+    # runners; the scanned-character count is the same number on any hardware, so
+    # this gate cannot pass or fail based on runner speed. Threshold 10x total
+    # text = a few linear passes; the defect scans ~2n passes.
+    # approved=owner (FIXER WAVE PROMPT), 2026-12-20; review=2027-12-20
+    scanned, total_text = _giant_distinct_scan_chars(10000)
+    assert scanned < 10 * total_text, (scanned, total_text)

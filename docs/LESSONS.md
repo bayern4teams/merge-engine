@@ -277,6 +277,28 @@ source does not say why, the entry says "reason not recorded".
 - Record: commit b11913f, `tests/part1/test_p16_attack.py` (C5 note on
   the assert records owner approval 2026-12-20).
 
+### Even the scale-free time ratio flipped CI red — replaced by counted operations (FIX-56, 2026-12-20)
+
+- Tried: the p16 giant-cluster cost gate re-anchored to the scale-free
+  wall-clock ratio `big < 20*small` (the replacement above).
+- Measured: fail/pass/fail/fail across runs on 2026-12-20 — the quadratic
+  scan saturates at ~27.8x against the 20x threshold (1.4x margin), and the
+  saturation point itself is a memory-hierarchy artifact that moves with the
+  hardware, so the ratio is only speed-independent in its units, not in its
+  value. Any wall-clock threshold on this curve is machine-dependent.
+- Why dropped: acceptance law — the gate must not pass or fail based on
+  runner speed; a noisy margin around the assertion's boundary is the same
+  defect re-anchored, not fixed.
+- Replaced by: counted operations — `sys.setprofile` c_call events sum the
+  characters `str.find` scans over joined-text haystacks during one
+  `quality_signals` call. The count is a pure function of the corpus
+  (~2n x total_text today), identical on every machine; the strict xfail now
+  flips exactly when the scan stops being quadratic, never when the runner
+  changes.
+- Record: FIX-56, `tests/part1/test_p16_attack.py::test_r2_giant_cluster_cost_is_near_linear_past_ten_thousand_names`
+  (C5 note records the owner-approved rework; `.handoff/FIX_ROUND.md`
+  2026-12-20 FIX-56).
+
 ### Newly gated tier's failures read as regressions (2026-12-20)
 
 - Tried: reading the 29 failures the newly gated `tests/part1/` tier

@@ -752,3 +752,26 @@ No suite re-run (evidence FROZEN per ruling 7). No code change. Doc + ledger onl
 - 2026-12-19i issue #9: ER engine REAL (probes); junk culprit = provenance tokens (87
 - 2026-12-19j gate analysis: franchise mega-clusters (326/265/29) auto-merged via shared domain+boilerplate; gate split capability; G-15/G-16; unattended design DECISION 19; learnings 40-41.
 - 2026-12-19k D-13 brand-location owner rule; FIXER megacluster patch draft (F1 name-guard/F2 cohesion revive/F3 anomaly RED); cluster triage table; next run diffbot+zoominfo with decision-memory env.
+
+## [FIXER WAVE 2026-12-20] fix/full-wave-2026-12 — STEP 0 + FIX-56
+- Branch: fix/full-wave-2026-12 from origin/feat/part1-fixes tip 8897a8c (>= f7a81d1 per prompt §0).
+- STEP 0 audit (FIX-01..FIX-56 DONE/OPEN sweep) executed with 3 parallel read-only audit agents;
+  results appended below as items are worked. Baseline full-suite run started at wave open.
+- EVIDENCE NOTE (blocks part of FIX-52's letter): `logs/spool/wf_c45822d1.duckdb` does NOT exist on
+  this machine (find over repo: absent; only d15run*.duckdb spools + logs/run_reports/wf_c45822d1.json
+  + .handoff/forensics_c458/*.json + .tmp/hermes_probe_c45822d1*.json exist). Replay harness will be
+  built on the committed adjudication evidence (REALUSER_adjudication_wf_c45822d1.md member lists +
+  forensics_c458 replay JSONs) as a checked-in golden fixture; if the owner still has the spool, drop
+  it into logs/spool/ and the harness will ALSO replay the real rows. QUESTIONS block Q1.
+- FIX-56 [DONE]: p16 giant-cluster cost gate re-anchored from wall-clock ratio to COUNTED OPERATIONS.
+  tests/part1/test_p16_attack.py::_giant_distinct_scan_chars + test_r2_giant_cluster_cost_is_near_linear_past_ten_thousand_names.
+  Mechanism: sys.setprofile c_call events sum str.find haystack lengths over joined text (>1000 chars)
+  during one quality_signals(n=10000) call. Measured on current code: scanned=3,377,795,424 chars vs
+  total_text=168,856 (ratio 20,004x == ~2n passes; grows exactly 2n = machine-invariant).
+  RED proof: the ratio 2n/total threshold (10x total_text) fails deterministically at any speed.
+  GREEN: pytest tests/part1/test_p16_attack.py -> 10 passed, 3 xfailed (strict), file fully green;
+  gate cannot XPASS/XPFLIP on runner speed (count is a pure function).
+  Strict-xfail KEPT (code defect _name_groups joined-string find, src/mcp_server/tools/cluster_quality.py:245-253,
+  remains open by design — retirement is by a code fix flipping this test, per ledger discipline).
+  LESSONS.md entry added (J14: ratio-approach dropped, same commit). Docs: LESSONS.md only (no README/ARCH/TECH_IMPL
+  claim changed: the gate's contract is unchanged, its measurement is).
