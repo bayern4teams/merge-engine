@@ -807,3 +807,43 @@ No suite re-run (evidence FROZEN per ruling 7). No code change. Doc + ledger onl
   stays TWO): pair-granularity expectations are encoded via the 339 pairs +
   mechanism pins; full cluster-replay on the live spool stays pending on the
   missing artifact (QUESTIONS Q1).
+
+## STEP-0 AUDIT 2026-12-20 (wave 2, fix/full-wave-2026-12) — full text archived .handoff/audits_2026-12-20/{task-0,1,2}.log
+Status at branch tip 8897a8c (auditors read pre-FIX-45/52 state). Compact rollup:
+- A-block (task-0): FIX-01 OPEN (_score_pair :1931-1936 det->1.0 no name check); FIX-02 OPEN
+  (_three_way :3149-3187, max(conf,auto_match) :3186 re-lifts hint-detected domain conflicts);
+  FIX-03 PARTIAL (degenerate detection exists; 0.85 cap MISSING :444-470); FIX-04 OPEN
+  (_token_keys :1271-1302 no metadata exclusion); FIX-05 OPEN (no absolute block cap);
+  FIX-06 OPEN DEAD COHESION (live call _split_component :3755 passes min_cohesion=0;
+  nodes/:978 rebuild honors it); FIX-07 PARTIAL (sampled-u ALREADY wired
+  fellegi_sunter :524-644; only domain-holder freq table missing); FIX-08 OPEN
+  (_build_matches_interrupt has no anomaly fields); FIX-09 OPEN; FIX-10 PARTIAL; FIX-11 OPEN
+  (zero roman/qualifier code); FIX-12 OPEN — NOTE: bare-domain==site is a PINNED contract
+  (test_p5/test_p15) BUT wave prompt §3 mandates 'Boeing drops Mesa Fire' => owner ruling
+  exists, re-anchor the pinned tests; FIX-13 OPEN (:3485 unchanged); FIX-14 OPEN
+  (apply_cluster_decisions never touches pending pairs); FIX-15 OPEN (estimate_model 8 fixed
+  iterations fellegi_sunter :528); FIX-16 OPEN (scratch probes only); FIX-17 inventory:
+  splink IS installed 4.0.17 workbench-only (ledger stale), trigram opt-in off, embed/rerank
+  zero callers, relationship_scoring zero importers, MinHash/costed-blocking absent;
+  FIX-18/49 OPEN (patch unapplied; LLMConfig lacks timeout/max_retries).
+- B/D-block (task-1): FIX-19/20/21/22/24/25/28/29 OPEN (details+map in archive); FIX-23
+  PARTIAL (BASE TABLE filter exists in list_tables :577-596; get_table_schema/gate/CK gaps);
+  FIX-26 both halves OPEN; FIX-27 OPEN; FIX-30 PARTIAL (coverage_exempt dict buried);
+  FIX-38 OPEN [DESIGN] (PK/FK introspect exist; UNIQUE/pg_enum/length ABSENT); FIX-39/40/41
+  OPEN; FIX-42 OPEN both halves (reason hardcoded :374; Postgres-only durability);
+  FIX-43 OPEN (EXCLUDED.* wholesale :793/:882); FIX-44 OPEN; FIX-45 -> DONE THIS WAVE (4dc6561).
+- C/E-block (task-2): FIX-31 OPEN (blank-name silent-disable, banner gap PipelineScreen
+  :349/:358-363); FIX-32 OPEN (getActive api.ts:416-418 zero callers proven); FIX-33 OPEN
+  (/feedback no would_fail check; error gate exists but class routed around it graph.py:211-214);
+  FIX-34 OPEN; FIX-35 backend DONE (main.py:278/:800-801, human_nodes :389-426), frontend OPEN;
+  FIX-36 PARTIAL (store+tests+opt-in exist; UI hit/miss missing); FIX-37 PARTIAL (off-switch
+  yes; warn-every-retry no); FIX-46 OPEN; FIX-47 OPEN; FIX-48 OPEN; FIX-49 = FIX-18 OPEN;
+  FIX-50 OPEN (none of 3 patch edits landed); FIX-51 OPEN; FIX-52 harness built THIS WAVE
+  (96acb86, spool-absent caveat Q1); FIX-53 OPEN; FIX-54 OPEN (lint_arch 4 checks, no literals);
+  FIX-55 gap list below.
+- FIX-55 gaps (learning -> no ledger item): #5/#6 bench-contract blindness (unmappable bench
+  DDL; diffbot never completed); #7 flagged_clusters person misfire 75/77 needs entity-type
+  calibration; #18-G3 per-profile dependency-edge memory; #18-G4 OFFSET-pagination probe speed;
+  #23 config-restart semantics unannounced; #36 shadowed KNOWN keys (splink.pair_budget,
+  predict.* defaults override config); numbering holes #29/#30 + duplicated 40/41 in the
+  titles file. Recommendation: track as FIX-57..FIX-62 next wave (owner confirms priority).
