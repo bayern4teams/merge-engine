@@ -536,6 +536,7 @@ source does not say why, the entry says "reason not recorded".
 <!-- verified: b11913f -->
 
 ## Line-pinned lint baselines are merge-hostile under concurrent agents (2026-12-20 fix wave)
+
 The wave ran four agents in one worktree; every commit re-lints the STAGED
 snapshot repo-wide, and the arch baseline pins violations by file:LINE — so
 any split that lands the baseline before (or after) the file whose lines it
@@ -547,6 +548,7 @@ number — it drifts within a single ruff-format run. Longer-term: key baseline
 entries by content hash or violation text instead of line number.
 
 ## Decider separate-rules must measure evidence strength, not text difference (2026-12-20 fix wave)
+
 The §C rules extracted from the wf_c45822d1 incident, implemented verbatim,
 destroyed true duplicates in OTHER domains: `_conflicting_facts` treated
 word-list INEQUALITY of summary/description as a fact conflict (any two
@@ -563,6 +565,7 @@ contract suites (pre_d2, p6, p20, p21), not only the harness of the incident
 that motivated it — one incident's corpus pins one incident's lesson.
 
 ## Never run repo-wide formatters over evidence directories (2026-12-20 fix wave)
+
 `ruff format .handoff` reformatted python code blocks inside owner-authored
 evidence markdown (REALUSER adjudication sheet). Evidence files are
 byte-verbatim append-only artifacts; restored by checkout. Rule: formatters
@@ -571,4 +574,5 @@ dirs live in the repo. The damage is cosmetic until someone diffs evidence
 against the owner's original — then it is trust damage.
 
 ## Include every NEW test file in orchestrator sweep lists (2026-12 fix wave)
+
 A targeted sweep of 27 curated files passed while the full suite still caught 3 failures in tests/unit/test_fix_mapping_slice_2026_12.py — a test file a subagent had just created and that no sweep list named yet. When integrating a slice, discover new test files from the diff (git diff --name-only BASE -- tests) and add them to the sweep; curation drifts faster than the tree changes.
