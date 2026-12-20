@@ -4503,6 +4503,7 @@ def _identity_classes(
     records_by_id: dict[str, dict[str, Any]],
     entity_type: str,
     corpus_stats: dict[str, Any] | None = None,
+    must_links: list[tuple[str, str]] | None = None,
 ) -> list[list[str]]:
     """Union-find over the law's POSITIVE merge verdicts (P2-5 granularity,
     P2-4 family): members that are the same fact row (structural duplicate)
@@ -4512,10 +4513,17 @@ def _identity_classes(
     Everything else separates exactly as the historical full-dissolve repair
     did. Quadratic in the component (repair already is); above the module's
     own ``_LARGE_COMPONENT_THRESHOLD`` (the size repair can already afford)
-    the verdict union is skipped and
+    the DECIDED part of the verdict union is skipped and
     the repair keeps its historical full-dissolve shape. A merge verdict
     is adopted only when it is AFFIRMATIVE (``merge``): proposals, humans
-    and separations add no link."""
+    and separations add no link.
+
+    ``must_links`` (P2-4c) are edges the scoring layer already holds at
+    identity weight — recorded law verdicts and full-agreement duplicates.
+    They cost nothing to re-derive, so the size cap never excuses cutting
+    them: a big component dissolves down to its identity classes, not to
+    loose singles.
+    """
     root = {m: m for m in members}
 
     def find(x: str) -> str:
@@ -4528,6 +4536,11 @@ def _identity_classes(
         rx, ry = find(x), find(y)
         if rx != ry:
             root[rx] = ry
+
+    in_members = root.keys().__contains__
+    for a, b in must_links or ():
+        if a != b and in_members(a) and in_members(b):
+            union(a, b)
 
     decide_family = len(members) <= _LARGE_COMPONENT_THRESHOLD
     for i, a in enumerate(members):
@@ -4624,7 +4637,17 @@ def _partition_component(
         # granularity. proven_duplicate is False for every company/person
         # pair (identity is never assumed there), so every other entity type
         # keeps the historical full-dissolve byte-for-byte.
-        classes = _identity_classes(members, records_by_id, entity_type, corpus_stats)
+        # Scored identity edges (P2-4/4c): pairs the scorer holds at the
+        # top of the scale are the law's own verdicts (or full-agreement
+        # duplicates) — they link classes no matter the component size, and
+        # cost nothing to re-derive: the weight is already on the edge.
+        classes = _identity_classes(
+            members,
+            records_by_id,
+            entity_type,
+            corpus_stats,
+            must_links=[k for k, w in edge_weight.items() if w >= _IDENTITY_WEIGHT],
+        )
         return classes, 1, 0
 
     # ── Cohesion cut: break weak chains ──────────────────────────────
