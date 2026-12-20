@@ -167,10 +167,14 @@ class MatchingConfig(BaseModel):
     # this only *proposes* candidate pairs; scoring is unchanged.
     trigram_similarity_threshold: float = 0.6
 
-    # FIX-05 (2026-12 wave): candidate blocks larger than this are trimmed to
-    # their most distinctive members before pair generation (giant junk blocks
-    # were quadratic). 0 disables the trim. Default matches the tool-side cap.
-    block_max_size: int = 20
+    # FIX-05 (2026-12 wave): candidate blocks larger than this are trimmed
+    # before pair generation (giant junk blocks were quadratic); the trim is
+    # similarity-first — members of exact/near-exact duplicate pairs are
+    # never evicted (P2-1 law), and what the cap drops is counted, never
+    # silent. OWNER-APPROVED DEFAULT CHANGE (round-2 punch list P2-1): the
+    # shipped default is OFF (0) — a real replay showed cap=20 kept only
+    # 1.4% of byte-identical duplicate pairs. An operator opts in explicitly.
+    block_max_size: int = 0
     # FIX-06: minimum average pairwise linkage a cluster must keep; components
     # held together by weaker links are split. 0.90 is the module's own
     # _MIN_COHESION bar — the key exists so it can actually be tuned/OFFed.

@@ -46,6 +46,7 @@ from src.mcp_server.tools.entity_adjudication import (
     registrable_site,
     weak_name_agreement,
 )
+from src.mcp_server.tools.entity_adjudication import _name_of as _ea_name_of
 from src.mcp_server.tools.fellegi_sunter import (
     LEVEL_DISAGREE,
     LEVEL_EXACT,
@@ -1595,8 +1596,10 @@ def _generate_candidate_pairs(
     ``stats``, when given, is filled with this call's blocking outcome. It
     belongs to the caller: these counts used to live in a module-level dict,
     so two concurrent entity resolutions each reported the other's numbers
-    (Phase 0 Sec 0.8). ``uncompared_pairs`` stays for the run report and is
-    always 0: no pair is dropped by a budget any more.
+    (Phase 0 Sec 0.8). ``uncompared_pairs`` stays for the run report: it is 0
+    while no cap is active (no pair is dropped by a budget any more), and
+    when the FIX-05 block cap is enabled and discards members it carries the
+    honest upper bound of discarded pairs (P2-1: truth or gone).
     """
     if stats is None:
         stats = {}
@@ -1624,26 +1627,57 @@ def _generate_candidate_pairs(
     blocks = [(key, sorted(member_set)) for member_set, key in by_members.items()]
 
     # FIX-05 (configurable, ``matching.block_max_size``): a block is a
-    # neighbourhood, not a merge list — no genuine duplicate neighbourhood
-    # holds more than this many records, and an oversized one is where the
-    # O(n^2) comparison blowup starts. Trim deterministically (sorted ids);
-    # what the trim loses is COUNTED, never silently (the P2 law).
+    # neighbourhood, not a merge list — an oversized one is where the O(n^2)
+    # comparison blowup starts. P2-1 law (round 2): the trim is
+    # SIMILARITY-FIRST. Two block members whose normalized name AND
+    # registrable site agree (exact or presentation-variant duplicates) form a
+    # duplicate group; NO member of such a group is ever evicted — the cap
+    # eats singleton members first, and a block made only of duplicate groups
+    # may stay over cap (recall law beats cost law: over-splitting the
+    # engine's own byte-identical duplicates is the failure this exists to
+    # prevent; replay clause (f) measured 1.4% recall under the old
+    # position-slice trim). What the cap loses is COUNTED, never silently.
+    cap_pairs_lost = 0
     if block_max_size and block_max_size >= 2:
+
+        def _dup_sig(rid_: str) -> tuple[str, str]:
+            rec_ = records_by_id.get(rid_) or {}
+            nm = re.sub(r"[^a-z0-9]+", "", _ea_name_of(rec_).casefold())
+            return nm, registrable_site(rec_)[0]
+
         trimmed_members = 0
         capped_blocks: list[tuple[str, list[str]]] = []
         for key, members in blocks:
             if len(members) > block_max_size:
-                trimmed_members += len(members) - block_max_size
-                members = members[:block_max_size]
+                sig_groups: dict[tuple[str, str], list[str]] = {}
+                for rid_ in members:
+                    sig = _dup_sig(rid_)
+                    if sig != ("", ""):  # unresolvable signature proves nothing
+                        sig_groups.setdefault(sig, []).append(rid_)
+                keep = {rid_ for group in sig_groups.values() if len(group) >= 2 for rid_ in group}
+                rest = [rid_ for rid_ in members if rid_ not in keep]
+                keep.update(rest[: max(block_max_size - len(keep), 0)])
+                before = len(members)
+                after = len(keep)
+                trimmed_members += before - after
+                cap_pairs_lost += math.comb(before, 2) - math.comb(after, 2)
+                members = sorted(keep)
             capped_blocks.append((key, members))
         blocks = capped_blocks
         if trimmed_members:
             stats["block_members_trimmed"] = trimmed_members
+            # honest by construction: C(before,2)-C(after,2) per capped block
+            # is an UPPER bound on distinct pairs lost (a pair may survive
+            # through another block), same units discipline as the sibling
+            # filter counts (D9).
+            stats["pairs_pruned_by_block_cap_ub"] = cap_pairs_lost
             logger.info(
                 "Blocking: capped oversized blocks at %d members (%d member(s) "
-                "trimmed, counted in block_members_trimmed).",
+                "trimmed, duplicate groups preserved; <=%d pairs lost, counted "
+                "in pairs_pruned_by_block_cap_ub).",
                 block_max_size,
                 trimmed_members,
+                cap_pairs_lost,
             )
 
     # 2a. Block filtering, local mean: each record keeps only the blocks whose
@@ -1796,7 +1830,7 @@ def _generate_candidate_pairs(
             else:
                 meta_pruned += 1
 
-    stats["uncompared_pairs"] = 0
+    stats["uncompared_pairs"] = cap_pairs_lost
     stats["candidate_pairs"] = len(pairs)
     stats["blocks_used"] = len(kept)
     stats["blocks_purged"] = len(purged)

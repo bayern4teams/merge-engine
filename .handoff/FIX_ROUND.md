@@ -1127,3 +1127,30 @@ Item disposition summary (details in the per-item sections above):
   FIX-43 (COALESCE default), plus p15 constant-sanctioning detail and live
   spool availability for a real-trace replay.
 - All owner decisions are consolidated in the QUESTIONS block above (10 items).
+
+## ROUND 2 — verification punch list (P2-1..P2-6), dispatched on tip 15cc57e
+
+### Clause (f) reproduction at tip (BEFORE any round-2 change)
+Archived driver/eval2 (forensics_replay_new_wave) re-pointed at this repo,
+LLM off, resolve-cache stubbed: Pass A shipped config reproduced the verifier
+BYTE-EXACT — company 3663 clusters / matched 749 / excluded 20536, identical
+adjudication counts; clause (f): 219 remappable 1.0-dup edges, kept 3,
+recall 0.0137, random sample 0/10. (r2wave scratch: driver.log, verdicts.json.)
+
+### P2-1 shipped block-cap default — RED->GREEN
+- RED proof (P2-2 harness at tip, .handoff/audits_2026-12-20/e2e_red_at_15cc57e.txt):
+  6 failed / 2 passed — identical-dups-at-shipped-config FAILED (60 byte-
+  identical rows fragmented), planted-exact-dupes-at-cap FAILED, brand-
+  extension FAILED, label-column-name-blind FAILED, relation dedup FAILED,
+  brand-cross-domain FAILED.
+- Fix: MatchingConfig.block_max_size default 20 -> 0 (owner-approved P2-1
+  change, comment cites clause (f) 1.4%); trim rewritten SIMILARITY-FIRST
+  (exact/near-exact name+registrable-site duplicate groups are NEVER evicted;
+  the cap eats singletons; a dup-group-only block may exceed the cap — recall
+  law beats cost law); discards counted honestly: pairs_pruned_by_block_cap_ub
+  = sum C(before,2)-C(after,2), mirrored into uncompared_pairs when non-zero
+  (P20 truth-or-gone; stays 0 with the shipped default off).
+- GREEN: tests/unit/test_p2_1_block_cap_law.py 5 passed (incl. zero exact-dup
+  pair loss at cap 0/2/5 on a 54-row block, honest-count pin); E2E
+  identical-dups + planted-dupes clauses GREEN; targeted 216-green batch
+  (p2/p5/phase_l/performance/replay harness 339 GREEN, replay_c458 50s pass).

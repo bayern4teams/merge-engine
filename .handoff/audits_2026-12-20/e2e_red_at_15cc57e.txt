@@ -1,0 +1,46 @@
+FFF.FF.F                                                                 [100%]
+=================================== FAILURES ===================================
+E   AssertionError: identical rows fragmented into 41 clusters
+    assert 41 == 1
+     +  where 41 = len({'051b8be853b74f1a85c0e8a79e693dde', '0af49af286a74d02b6cb56ea962bcd15', '0cecfce6f2c441c6a20a3c0288f1d1ff', '0e21ff2b77d14197ae129c87f2087846', '16dcf2c0a608495b9e06569305cd7f16', '1bd861c52f504359bb8eb4dac3203b84', ...})
+------------------------------ Captured log call -------------------------------
+WARNING  merge-engine.tools.resolve_entities:resolve_entities.py:430 EM not converged for entity 'company': the fitted match model is still moving after the 8-iteration budget; scores from it carry that flag.
+WARNING  merge-engine.tools.resolve_entities:resolve_entities.py:481 Fitted match model is band-degenerate: even EXACT agreement on all of its 2 field(s) scores under this run's auto-exclude bar, so no pair could ever leave exclusion — the model's ranking is kept, but fully-agreeing pairs are scored by the weighted rule path instead.
+/home/bayern/Projects/merge-engine/tests/eval/test_e2e_pipeline_c458_class.py:90: AssertionError: identical rows fragmented into 41 clusters
+E   AssertionError: cap=2: 779 exact-dup pairs never compared
+    assert not [('origin_e2e:e2e.company:#0', 'origin_e2e:e2e.company:#2'), ('origin_e2e:e2e.company:#0', 'origin_e2e:e2e.company:#4'...n_e2e:e2e.company:#0', 'origin_e2e:e2e.company:#12'), ('origin_e2e:e2e.company:#0', 'origin_e2e:e2e.company:#14'), ...]
+/home/bayern/Projects/merge-engine/tests/eval/test_e2e_pipeline_c458_class.py:127: AssertionError: cap=2: 779 exact-dup pairs never compared
+E   AssertionError: brand-extension row origin_e2e:e2e.company:#10 split from its brand
+    assert '795372feb46e...fd00bcc6eeeeb' == '168d847250dd...1a81aad69b5c2'
+      
+      - 168d847250dd47fea731a81aad69b5c2
+      + 795372feb46e40d9b09fd00bcc6eeeeb
+/home/bayern/Projects/merge-engine/tests/eval/test_e2e_pipeline_c458_class.py:163: AssertionError: brand-extension row origin_e2e:e2e.company:#10 split from its brand
+E   AssertionError: decider is name-blind on the label column
+    assert 'B1-unnamed' != 'B1-unnamed'
+     +  where 'B1-unnamed' = Decision(decision='human', rule='B1-unnamed', rationale='no name on either side — the decider is silent, the field evidence decides').rule
+/home/bayern/Projects/merge-engine/tests/eval/test_e2e_pipeline_c458_class.py:208: AssertionError: decider is name-blind on the label column
+E   AssertionError: identical relation rows did not merge
+    assert ('9fd9ff3b08f94bdca6b73c8c81a93ade' and '9fd9ff3b08f9...73c8c81a93ade' == 'de8bb5922ebe...f0d557973d2e4'
+     +  where '9fd9ff3b08f94bdca6b73c8c81a93ade' = <built-in method get of dict object at 0x7ffad47a7c80>('origin_e2e:e2e.relation:#1')
+     +    where <built-in method get of dict object at 0x7ffad47a7c80> = {'origin_e2e:e2e.relation:#1': '9fd9ff3b08f94bdca6b73c8c81a93ade', 'origin_e2e:e2e.relation:#2': 'de8bb5922ebe4bebaccf0d557973d2e4', 'origin_e2e:e2e.relation:#3': '048c26efd3434d2b806f4fd876a88c65'}.get
+      
+      - de8bb5922ebe4bebaccf0d557973d2e4
+      + 9fd9ff3b08f94bdca6b73c8c81a93ade)
+/home/bayern/Projects/merge-engine/tests/eval/test_e2e_pipeline_c458_class.py:240: AssertionError: identical relation rows did not merge
+E   AssertionError: brand row on its second domain split: origin_e2e:e2e.company:#10
+    assert '27221424f831...83a9a4cf57d15' == '75fdcdf5ac78...382201f567ed8'
+      
+      - 75fdcdf5ac784460a87382201f567ed8
+      + 27221424f8314baa90e83a9a4cf57d15
+------------------------------ Captured log call -------------------------------
+WARNING  merge-engine.tools.resolve_entities:resolve_entities.py:430 EM not converged for entity 'company': the fitted match model is still moving after the 8-iteration budget; scores from it carry that flag.
+/home/bayern/Projects/merge-engine/tests/eval/test_e2e_pipeline_c458_class.py:305: AssertionError: brand row on its second domain split: origin_e2e:e2e.company:#10
+=========================== short test summary info ============================
+FAILED tests/eval/test_e2e_pipeline_c458_class.py::test_identical_duplicates_merge_at_shipped_config
+FAILED tests/eval/test_e2e_pipeline_c458_class.py::test_planted_exact_dupes_never_trimmed_at_any_cap
+FAILED tests/eval/test_e2e_pipeline_c458_class.py::test_brand_extension_same_domain_clusters_with_brand
+FAILED tests/eval/test_e2e_pipeline_c458_class.py::test_decider_rule_for_label_column_pair_is_not_unnamed
+FAILED tests/eval/test_e2e_pipeline_c458_class.py::test_relation_identical_rows_merge_and_cross_company_stays_separate
+FAILED tests/eval/test_e2e_pipeline_c458_class.py::test_brand_across_own_domains_together_retailer_never
+6 failed, 2 passed in 0.36s
