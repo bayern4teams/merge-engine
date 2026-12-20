@@ -714,13 +714,10 @@ def test_r4_p6_conflict_in_a_bridged_component_does_not_dissolve_both_entities()
     assert got == [[_r4_rid(i) for i in range(5)], [_r4_rid(i) for i in range(5, 10)]]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="DEFECT r4 (medium; pre-existing in P15's loop, 49/2000 random worlds with a reject decision, 2/2000 without; parent 76): "
-    "rebuild_band_clusters unions strongest-first with accepted pairs weighted 1; an accepted pair whose ends were already joined by "
-    "earlier weight-1.0 ties hits `ra == rb: continue` and is never marked human, so the component is then split by the P20 triangle "
-    "step and the human-accepted pair ends up in two clusters. Fix: mark human when is_accepted even if ra == rb.",
-)
+# DEFECT r4 REPAIRED in the round-2 fix wave: the P20 triangle step no longer
+# bridge-drops an accepted pair carried at identity weight — a recorded
+# verdict is self-corroborating, not an uncorroborated pendant (see
+# resolve_entities._triangle_parts). Strict xfail lifted per the header flow.
 def test_r4_gate_accepted_pair_already_joined_by_perfect_scores_stays_together():
     recs = [_r4_rec(i) for i in range(1, 8)]
     # a 4-cycle 1-2-4-3 (edge 3-4 is the band pair), a triangle 5-6-7, and a link 4-5

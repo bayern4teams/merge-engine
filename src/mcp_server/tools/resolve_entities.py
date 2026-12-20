@@ -588,6 +588,9 @@ def _resolve_core(
     possibly_related: list[list[str]] = []
     adjudication_counts: Counter[str] = Counter()
     pair_adjudications: dict[str, dict[str, str]] = {}
+    # Every pair the law said MERGE, uncapped (pair_adjudications is capped by
+    # max_adjudication_records for the REPORT; clustering needs the full set).
+    law_merge_pairs: set[tuple[str, str]] = set()
     for pair_idx, (id1, id2, rec1, rec2) in enumerate(candidate_pairs):
         precomputed_vector = fitted_vectors[pair_idx] if fitted_vectors is not None else None
         conf = _score_pair(
@@ -725,6 +728,7 @@ def _resolve_core(
                         "rationale": verdict.rationale,
                     }
                 conf = _IDENTITY_WEIGHT  # identity verdict — see the in-band note
+                law_merge_pairs.add((id1, id2) if id1 < id2 else (id2, id1))
         if auto_exclude <= conf < auto_match:
             if adjudication is not None and adjudication.decision == "separate":
                 # Auto-excluded: it never reaches the LLM, the pending list,
@@ -738,6 +742,7 @@ def _resolve_core(
                 # deciding rule + rationale ride on the pair's adjudication
                 # record; the weight only says what the rule already said.
                 scored_pairs.append((id1, id2, _IDENTITY_WEIGHT))
+                law_merge_pairs.add((id1, id2) if id1 < id2 else (id2, id1))
             else:
                 borderline.append((id1, id2, rec1, rec2, conf))
         else:
@@ -808,6 +813,7 @@ def _resolve_core(
         # exclusion is auditable per rule and per pair (detail capped, the
         # counts never are), and FIX-15's fit honesty flag.
         "pair_adjudications": dict(pair_adjudications),
+        "law_merge_pairs": set(law_merge_pairs),
         "adjudication_counts": dict(adjudication_counts),
         "fit_warnings": fit_warnings,
         "blocking_seconds": t_fit_start - t_blocking_start,
@@ -1247,6 +1253,9 @@ async def resolve_entities_impl(
         scored_pairs.extend((i1, i2, c) for i1, i2, _r1, _r2, c in borderline)
 
     # ── Step 4: Connected Components (Union-Find) ─────────────────────
+    # Pairs the LAW recorded a merge verdict for (uncapped, from the scoring
+    # pass) — clustering treats these as settled fact, not prunable similarity.
+    law_pairs = frozenset(tuple(p) for p in (core.get("law_merge_pairs") or ()))
     async with span(f"resolve.{entity_type}.clustering", scored_pairs=len(scored_pairs)) as obs:
         clusters, auto_matched, auto_excluded = await _build_clusters(
             records,
@@ -1258,6 +1267,7 @@ async def resolve_entities_impl(
             stats=clustering_stats,
             pair_evidence=pair_evidence,
             min_cohesion=float(mcfg.get("min_cohesion", _MIN_COHESION) or 0),
+            law_pairs=law_pairs,
         )
         obs.update(
             output={
@@ -1491,6 +1501,12 @@ def rebuild_band_clusters(
             continue
         ra, rb = find(a), find(b)
         if ra == rb:
+            if frozenset((a, b)) in accepted:
+                # DEFECT r4 (repaired round-2): an accepted pair whose ends were
+                # already joined by a stronger tie must still PIN its component
+                # human — leaving the root unmarked let the triangle step below
+                # split the component and silently undo the human decision.
+                human.add(ra)
             continue
         is_accepted = frozenset((a, b)) in accepted
         if (ra in human or rb in human) and not is_accepted:
@@ -4132,6 +4148,7 @@ async def _build_clusters(
     pair_evidence: dict[tuple[str, str], dict[str, Any]] | None = None,
     one_to_one: bool = False,
     min_cohesion: float = _MIN_COHESION,
+    law_pairs: frozenset[tuple[str, str]] = frozenset(),
 ) -> tuple[list[dict[str, Any]], int, int]:
     """Build entity clusters from scored pairs (report P20).
 
@@ -4257,6 +4274,7 @@ async def _build_clusters(
                 min_cohesion=min(min_cohesion, auto_match),
                 entity_type=entity_type,
                 corpus_stats=repair_stats,
+                certain=law_pairs,
             )
             repaired += was_repaired
             if one_to_one:
@@ -4349,6 +4367,7 @@ def _split_component(
     min_cohesion: float = 0,
     entity_type: str = "",
     corpus_stats: dict[str, Any] | None = None,
+    certain: frozenset[tuple[str, str]] = frozenset(),
 ) -> tuple[list[list[str]], bool]:
     """One component's clusters (shared with the matches-gate rebuild so the
     two cannot drift): triangle support over the ``kept`` edges, a triangle
@@ -4371,7 +4390,7 @@ def _split_component(
     parts: list[list[str]] = []
     repaired = False
     for component in _components(members, kept):
-        for part in _triangle_parts(component, kept, support):
+        for part in _triangle_parts(component, kept, support, certain):
             split, was_repaired, _ = _partition_component(
                 part,
                 kept,
@@ -4432,11 +4451,19 @@ def _triangle_parts(
     members: list[str],
     edges: dict[tuple[str, str], float],
     support: dict[tuple[str, str], float],
+    certain: frozenset[tuple[str, str]] = frozenset(),
 ) -> list[list[str]]:
     """Where a part has corroborated edges (their ends share a neighbour among
     the ``support`` edges inside the part), an uncorroborated edge is a bridge
     between two groups -- dropped however strong it is. A part without any
     triangle (a chain, a tree) has nothing to compare against and stays whole.
+
+    ``certain`` (round-2): pairs the LAW recorded a merge verdict for are
+    self-corroborating — the corroboration this step wants is the fact the
+    verdict already established (dropping one as an 'uncorroborated pendant'
+    silently undid a recorded merge in the round-2 replay). A FIT score at
+    the top of the scale is NOT here: the p20 attack pins that a perfect
+    score with no witness still splits.
 
     ponytail: a true member attached to a clique by one scored edge (a
     pendant) is split off -- recoverable, and the average-linkage cut it
@@ -4448,7 +4475,9 @@ def _triangle_parts(
         if a in inside and b in inside:
             neighbours[a].add(b)
             neighbours[b].add(a)
-    supported = {(a, b): 0 for a, b in internal if neighbours[a] & neighbours[b]}
+    supported = {
+        (a, b): 0 for a, b in internal if (a, b) in certain or neighbours[a] & neighbours[b]
+    }
     if not supported or len(supported) == len(internal):
         return [members]
     return _components(members, supported)
