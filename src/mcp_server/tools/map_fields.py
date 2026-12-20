@@ -68,7 +68,7 @@ def _load_id_last_tokens() -> frozenset[str]:
     path = (
         Path(override)
         if override
-        else Path(__file__).resolve().parents[2] / "config/vocab/id_family_tokens.yaml"
+        else Path(__file__).resolve().parents[3] / "config/vocab/id_family_tokens.yaml"
     )
     try:
         import yaml  # type: ignore[import-untyped]

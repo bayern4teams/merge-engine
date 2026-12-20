@@ -1106,3 +1106,4 @@ exception mirrors p16's sanctioned UNIT_SCALES (100 is a unit, not a threshold);
 p10 MOVED_BASE so relocated utils/retry*.py are not treated as new code.
 No match threshold was lowered; decider changes were validated against the
 339-pair owner replay fixture (GREEN, 15/15 mechanisms).
+- Loader path follow-up: id-family vocab loader initially resolved parents[2] (src/) instead of the repo root; the loud-degrade warning fired exactly as designed and the FIX-20 pins caught it. Fixed to parents[3] in the follow-up commit.
