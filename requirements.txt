@@ -25,3 +25,4 @@ langfuse>=4.0,<5
 structlog>=24.0.0
 duckdb>=1.0.0,<2.0
 networkx>=3.0
+pandas>=2.0

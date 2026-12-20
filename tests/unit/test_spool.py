@@ -352,3 +352,37 @@ class TestAppendVerifiesItsWrite:
         monkeypatch.setattr(spool, "_connect", sabotage)
         with pytest.raises(DataQualityError, match="cannot be trusted"):
             spool.append("person", [{"a": 3}])
+
+
+class TestSpoolBatchPathIsDeclared:
+    """FIX-45: undeclared pandas => degraded row-by-row spool inserts in real runs."""
+
+    def test_pandas_is_a_declared_dependency(self):
+        # .venv carried pandas only transitively, so the batch path "worked on
+        # my machine" while any environment built from the GENERATED
+        # requirements.txt (Docker image, CI) silently degraded to the
+        # row-by-row fallback -- wf_c45822d1 logged the warning every second.
+        import tomllib
+        from pathlib import Path
+
+        root = Path(spool_mod.__file__).resolve().parents[2]
+        deps = tomllib.loads((root / "pyproject.toml").read_text())["project"]["dependencies"]
+        assert any(
+            d.split(">")[0].split("=")[0].split("<")[0].strip().lower() == "pandas" for d in deps
+        ), f"pandas not declared in pyproject: {deps}"
+        req = (root / "requirements.txt").read_text().lower()
+        assert any(line.startswith("pandas") for line in req.splitlines()), (
+            "generated requirements.txt lacks pandas"
+        )
+
+    def test_bulk_insert_uses_batch_path_not_fallback(self, caplog):
+        import logging
+
+        import duckdb
+
+        with caplog.at_level(logging.WARNING):
+            con = duckdb.connect()
+            con.execute("CREATE TABLE t (a INTEGER, b VARCHAR)")
+            spool_mod._bulk_insert(con, "t", ["a", "b"], [(i, f"r{i}") for i in range(2000)])
+        assert con.execute("SELECT count(*) FROM t").fetchone()[0] == 2000
+        assert "pandas unavailable" not in caplog.text

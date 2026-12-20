@@ -775,3 +775,16 @@ No suite re-run (evidence FROZEN per ruling 7). No code change. Doc + ledger onl
   remains open by design — retirement is by a code fix flipping this test, per ledger discipline).
   LESSONS.md entry added (J14: ratio-approach dropped, same commit). Docs: LESSONS.md only (no README/ARCH/TECH_IMPL
   claim changed: the gate's contract is unchanged, its measurement is).
+
+## FIX-45 [DONE] 2026-12-20 (wave 2, fix/full-wave-2026-12)
+- Root cause: `pandas` was only present transitively in `.venv`; it was NEVER in
+  pyproject/requirements, so every env built from the generated requirements.txt
+  (Docker, CI) silently took spool's row-by-row fallback -> wf_c45822d1's
+  every-second "pandas unavailable" warning + 660MB spool slowness.
+- Fix: declared `"pandas>=2.0"` in pyproject dependencies (comment cites the
+  networkx/python-dotenv bug-class), regenerated requirements.txt
+  (scripts/generate_requirements.py -> +1 line only).
+- Tests: tests/unit/test_spool.py::TestSpoolBatchPathIsDeclared —
+  RED (declaration check failed pre-fix) -> GREEN (2 passed): pandas in
+  pyproject AND generated requirements; _bulk_insert(2000 rows) engages the
+  batch path with no fallback warning.

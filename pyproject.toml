@@ -67,6 +67,13 @@ dependencies = [
     # functionality, not an optional accelerator like the Valentine/
     # Desbordante/datasketch/Great Expectations extras above.
     "networkx>=3.0",
+    # FIX-45: spool's batch insert path (spool._bulk_insert) imports pandas;
+    # it was only ever present transitively, so every environment built from
+    # the generated requirements.txt silently took the row-by-row fallback
+    # (wf_c45822d1: fallback warning every second, 660MB spool, run minutes
+    # long). Same bug-class as networkx/python-dotenv above: a core-path
+    # import must be DECLARED.
+    "pandas>=2.0",
 ]
 
 [project.optional-dependencies]
