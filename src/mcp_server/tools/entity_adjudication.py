@@ -392,6 +392,25 @@ def _site_of(rec: dict[str, Any]) -> tuple[str, str]:
     return _registrable_domain(value) if value else ("", "")
 
 
+def _same_site(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Site-URL identity for the twin law: the same address after scheme,
+    www and trailing-slash normalization. Deliberately NOT registrable-domain
+    equality — that erases the subdomains which separate firms living on one
+    generic host."""
+    sa = _best_hinted_field(a, _SITE_FIELD_RANK)
+    sb = _best_hinted_field(b, _SITE_FIELD_RANK)
+    if not sa or not sb:
+        return False
+
+    def _n(s: str) -> str:
+        s = str(s).casefold().strip()
+        s = re.sub(r"^https?://", "", s)
+        s = re.sub(r"^www\.", "", s)
+        return s.rstrip("/")
+
+    return bool(_n(sa)) and _n(sa) == _n(sb)
+
+
 def _lower_keys(rec: dict[str, Any]) -> dict[str, Any]:
     return {str(k).casefold(): v for k, v in rec.items()}
 
@@ -804,10 +823,14 @@ def decide_pair(
             and raw_a
             and raw_b
             and _NONWORD_RE.sub("", raw_a.casefold()) == _NONWORD_RE.sub("", raw_b.casefold())
+            and _same_site(a, b)
         ):
-            # R2-domain-twin (P2-4): the PRESENTATION-identical name on the
-            # same registrable domain is one fact scraped twice — clause
-            # (f)'s byte-duplicate class. §B1 demotes host proof only ACROSS
+            # R2-domain-twin (P2-4, tightened by the Widget fixture): the
+            # PRESENTATION-identical name on the SAME normalized site is one
+            # fact scraped twice — clause (f)'s byte-duplicate class. Same
+            # REGISTRABLE domain is not enough: generic hosts (example.com,
+            # shared gov/university infrastructure) front many firms whose
+            # registrable domain is identical and whose names can be too. §B1 demotes host proof only ACROSS
             # names; identical facts are duplicates, not strangers sharing
             # an address, so this merges even on a demoted shared host
             # (dealer #29 bare vs bare is one storefront, never two firms).
