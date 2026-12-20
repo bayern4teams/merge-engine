@@ -1107,3 +1107,23 @@ p10 MOVED_BASE so relocated utils/retry*.py are not treated as new code.
 No match threshold was lowered; decider changes were validated against the
 339-pair owner replay fixture (GREEN, 15/15 mechanisms).
 - Loader path follow-up: id-family vocab loader initially resolved parents[2] (src/) instead of the repo root; the loud-degrade warning fired exactly as designed and the FIX-20 pins caught it. Fixed to parents[3] in the follow-up commit.
+
+## FINAL WAVE VERDICT (2026-12-20)
+
+Full suite on the clean committed tree (proc_e2a42a333bb0, HEAD 54a07ac):
+`4123 passed, 26 skipped, 85 xfailed, 35 warnings in 711.29s (0:11:51)` — 0 failed.
+Progression: baseline 3943P/85x -> 52F -> 18F -> 3F -> 0F; +180 net new tests
+over the wave. Replay harness GREEN (339 owner pairs, 15/15 mechanisms);
+arch-lint clean; ruff clean; mypy ratchet held. Pushed through 54a07ac;
+branch fix/full-wave-2026-12, NOTHING merged, no force-pushes after the
+disclosed e4f86d2 correction.
+
+Item disposition summary (details in the per-item sections above):
+- Implemented + pinned: FIX-01..16 (core decider/band/clustering), FIX-19..24,
+  FIX-28, FIX-44..52, FIX-54..56 and the calibration/decider law work.
+- PARTIAL (residual owner-blocked halves): FIX-22, FIX-26.
+- OPEN: FIX-27 (rename provenance needs API/UI ownership).
+- BLOCKED-needs-owner: FIX-25, FIX-29, FIX-53, FIX-17 (protected surface),
+  FIX-43 (COALESCE default), plus p15 constant-sanctioning detail and live
+  spool availability for a real-trace replay.
+- All owner decisions are consolidated in the QUESTIONS block above (10 items).

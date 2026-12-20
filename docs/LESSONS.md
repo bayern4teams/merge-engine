@@ -569,3 +569,6 @@ byte-verbatim append-only artifacts; restored by checkout. Rule: formatters
 run on `src tests scripts` paths only — never `.` when `.handoff`/evidence
 dirs live in the repo. The damage is cosmetic until someone diffs evidence
 against the owner's original — then it is trust damage.
+
+## Include every NEW test file in orchestrator sweep lists (2026-12 fix wave)
+A targeted sweep of 27 curated files passed while the full suite still caught 3 failures in tests/unit/test_fix_mapping_slice_2026_12.py — a test file a subagent had just created and that no sweep list named yet. When integrating a slice, discover new test files from the diff (git diff --name-only BASE -- tests) and add them to the sweep; curation drifts faster than the tree changes.
