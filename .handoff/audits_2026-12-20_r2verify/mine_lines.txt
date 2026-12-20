@@ -1,0 +1,7 @@
+matching config: {'trigram_blocking_enabled': False, 'trigram_blocking_min_records': 1000, 'trigram_similarity_threshold': 0.6, 'block_max_size': 0, 'min_cohesion': 0.9, 'llm_veto_floor': None, 'evidence_decimals': 4, 'aggregator_min_holders': 5, 'degenerate_rule_cap': 0.85, 'em_convergence_tol': 0.005, 'max_adjudication_records': 500}
+== company: 3941 records, field_mapping={'description': 'description', 'website': 'website', 'entityname': 'company_name', 'alldescriptions': 'description', 'ispublic': 'ownership_type'}
+== company done in 632.5s clusters=2724 matched=130366 excluded=318094 adjud={'merge:R3-family-shared-head': 19, 'merge:R2-domain-family': 3, 'separate:B1-name-disagree': 36, 'separate:R2-domain-diff': 2699, 'merge:R2-brand-domains': 2183, 'separate:R2-domain-one-sided': 14, 'human:R2-name-partial': 7, 'human:R2-no-domain': 2, 'separate:R3-sibling': 2, 'merge:R2-name-in-domain': 2, 'merge:R2-brand-twin-domains': 2}
+== company_investor: 1261 records, field_mapping={}
+== company_investor done in 4.9s clusters=793 matched=1071 excluded=10563 adjud={'separate:B1-name-disagree': 1, 'human:R3-brand-extension': 1}
+== relation_ship_type: 6175 records, field_mapping={'summary': 'description', 'types': 'source_type', 'relationtype': 'code'}
+== relation_ship_type done in 84.7s clusters=6175 matched=0 excluded=268743 adjud={'separate:R1-scope': 11533}
