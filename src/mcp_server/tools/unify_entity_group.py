@@ -439,8 +439,7 @@ def _registrable_domain(value: Any) -> str:
         return ""
     text = _DOMAIN_STRIP_RE.sub("", str(value).strip().lower())
     text = text.split("/", 1)[0].split("?", 1)[0]
-    if text.startswith("www."):
-        text = text[4:]
+    text = text.removeprefix("www.")
     labels = text.split(".")
     return ".".join(labels[-2:]) if len(labels) >= 2 else text
 

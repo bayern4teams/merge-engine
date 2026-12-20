@@ -177,3 +177,27 @@ provenance_key_hints:
 - score
 - checksum
 - hash
+abbreviations:
+  services: svcs
+  service: svc
+  international: intl
+  development: dev
+  engineering: eng
+  technologies: tech
+  technology: tech
+  solutions: sols
+  enterprises: ent
+  investments: invs
+  holdings: hldgs
+  management: mgmt
+  resources: res
+  communications: comms
+  foundation: fdn
+  university: univ
+  hospital: hosp
+  consulting: consult
+  associates: assoc
+  properties: prop
+  trading: tradg
+entity_type_labels:
+- company_industry

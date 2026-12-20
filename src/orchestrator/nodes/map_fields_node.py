@@ -291,8 +291,9 @@ async def map_fields(state: dict[str, Any]) -> dict[str, Any]:
             else entity_type
         )
         # FIX-19: try the compound concept first, then the subject-stripped
-        # raw category — recovers company_experience -> experience and
-        # company_industry -> company_classification (~5.5k withheld rows).
+        # raw category — recovers aliases whose subject-prefixed destination
+        # home differs from the bare category name (resolved via the reusable
+        # strip helpers).
         resolution_failed = False
         if available_dest_tables:
             resolved = resolve_dest_table_seq(

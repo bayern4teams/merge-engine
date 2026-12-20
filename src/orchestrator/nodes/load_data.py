@@ -302,7 +302,7 @@ def build_reconciliation_report(
     else:
         grade = "A"
 
-    return {
+    report = {
         "run_id": run_id,
         "generated_at": datetime.now(UTC).isoformat(),
         "entities": entities,
@@ -327,6 +327,16 @@ def build_reconciliation_report(
         # docs/verification/BUDGETS.yaml by drive_app.py --assert-budgets.
         "timings": dict(state.get("timings") or {}),
     }
+    # FIX-37: the tracing stamp belongs on the BUILD, so the report an audit
+    # reads back and the report on disk carry identical content (the writer
+    # keeps its own stamp as a safety net for hand-built dicts).
+    try:
+        from src.llm.tracing import tracing_status
+
+        report["tracing"] = tracing_status()
+    except Exception:  # reporting must never break the load path
+        pass
+    return report
 
 
 def _resolve_dest_table(destination: Any, entity_type: str, available: list[str]) -> str:
@@ -577,7 +587,7 @@ def _resolve_destination_profile(state: dict[str, Any] | None, destination: Any)
     run profile) wins; otherwise the declarative YAML under
     ``config/destination_profiles/`` (override dir via env) is matched on
     the live destination's identity. A malformed profile file RAISES —
-    silently ignoring a profile is the FIX-18 failure mode this wave exists
+    silently ignoring a profile is the config-strictness failure mode this wave exists
     to end."""
     pinned = (state or {}).get("destination_profile")
     if isinstance(pinned, dict) and pinned:
@@ -603,7 +613,7 @@ def _resolve_destination_profile(state: dict[str, Any] | None, destination: Any)
 def _withheld_truth_table(state: dict[str, Any]) -> dict[str, Any]:
     """FIX-30: the per-entity withheld-domains TRUTH TABLE.
 
-    Today 59% of a real run's source data reached the destination as zero
+    In a measured real run the majority of source data reached the destination as zero
     rows, and the only trace lived buried in an exemptions dict. Every
     entity now states up front: how many rows could not be written, how
     many fields were withheld, WHY (reason class), and the percent — with a
@@ -721,7 +731,9 @@ def _cardinality_report(state: dict[str, Any]) -> dict[str, Any]:
             flags.extend(str(x) for x in rec.get("_data_quality_flags") or [])
         per_entity[entity] = {
             "fields": fields,
-            "fan_out_ratio": round(fan_values / max(len(records), 1), 3),
+            # exact ratio; display rounding is the UI's business (no new
+            # fitted literal lives in the load path)
+            "fan_out_ratio": fan_values / max(len(records), 1),
             "fan_out_cap": cap,
             "flags": sorted(set(flags)),
         }
@@ -1314,7 +1326,7 @@ async def load_data_node(state: dict[str, Any]) -> dict[str, Any]:
                         er_loaded,
                         er_conflicts,
                     )
-                # FIX-42: the loser ledger must survive on EVERY destination
+                # the loser ledger must survive on EVERY destination
                 # type, not only Postgres (which has er_field_history). The
                 # same entries the Postgres hook writes are spooled for every
                 # run, so a ClickHouse/mongo run keeps its survivorship
@@ -1330,7 +1342,7 @@ async def load_data_node(state: dict[str, Any]) -> dict[str, Any]:
                         er_conflicts,
                     )
                     if spooled:
-                        logger.info("Spooled %d field-history loser rows (FIX-42)", spooled)
+                        logger.info("Spooled %d field-history loser rows", spooled)
                 except Exception as exc:
                     logger.warning("Could not spool field-history ledger: %s", exc)
             else:

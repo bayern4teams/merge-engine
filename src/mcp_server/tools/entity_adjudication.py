@@ -56,6 +56,15 @@ def _squash_join(tokens: Sequence[str]) -> str:
     return re.sub(r"[^a-z0-9]", "", "".join(str(t) for t in tokens).casefold())
 
 
+def _canonical_tail(tokens: Sequence[str]) -> tuple[str, ...]:
+    """Fold a name tail for the R3 sibling-vs-alias comparison: vocabulary
+    abbreviations map onto their expansion and every legal form folds to one
+    placeholder, so 'Services Limited' vs the short-form rendering of the same
+    words is a PRESENTATION variant, not sibling evidence. Numbered branches
+    and org-unit words survive the fold and stay genuine sibling evidence."""
+    return tuple(_CANON_LEGAL_FORM if t in _LEGAL_FORMS else _CANON_TOKEN.get(t, t) for t in tokens)
+
+
 def _tails_are_separator_variants(sa: Sequence[str], sb: Sequence[str]) -> bool:
     """'23WXNE' vs '23WX NE' (or 'XC275DG' vs 'XC275-DG'): the SAME identifier
     re-rendered with different separators — the split-duplicate class from the
@@ -90,7 +99,7 @@ SCOPED_TYPES = frozenset(
 
 # R1 scope key: the company/parent/scope id the fact hangs off. Structural
 # id vocabulary only — never source-column specifics beyond the sheet's own
-# law vocabulary (companyid / relatedcompanyid / relationtype / personname
+# law vocabulary (the origin's own subject id / related-entity id / relation type / person name
 # are the §C law's own words).
 _SCOPE_KEY_RE = re.compile(r"(?:company|parent|scope)[_-]?id|id[_-]?(?:company|scope)|^scope$")
 
@@ -132,7 +141,22 @@ def _load_vocab() -> dict[str, frozenset[str]]:
     except Exception as exc:  # a broken vocab must degrade toward separation
         logger.warning("entity name-law vocab %s failed to load (%s); running empty", path, exc)
         return {}
-    return {str(k): frozenset(str(t) for t in (v or [])) for k, v in raw.items()}
+    return {str(k): frozenset(str(t).casefold() for t in (v or [])) for k, v in raw.items()}
+
+
+def _load_abbreviations() -> dict[str, str]:
+    """The mapping sections of the vocab (expansion -> short form) keep their
+    shape; list sections are frozensets. A missing/broken file degrades to an
+    empty map — that means no abbreviation folding, i.e. stricter separation."""
+    path = _vocab_path()
+    try:
+        import yaml  # type: ignore[import-untyped]  # PyYAML ships no type stubs
+
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        abbr = raw.get("abbreviations") or {}
+        return {str(k).casefold(): str(v).casefold() for k, v in abbr.items()}
+    except Exception:
+        return {}
 
 
 _VOCAB = _load_vocab()
@@ -140,6 +164,16 @@ _VOCAB = _load_vocab()
 _HONORIFICS = _VOCAB.get("honorifics", frozenset())
 _CREDENTIALS = _VOCAB.get("credentials", frozenset())
 _LEGAL_FORMS = _VOCAB.get("legal_forms", frozenset())
+_ABBREVIATIONS = _load_abbreviations()
+# Entity types whose records are pure label rows (dedupe on label equality).
+# A pipeline-contract concept, therefore declarative — never a corpus word
+# embedded in code (plan-2.4 family law).
+_LABEL_TYPES = _VOCAB.get("entity_type_labels", frozenset())
+# token -> canonical form: an expansion is its own canonical, a short form
+# folds onto its expansion ("svcs" -> "services").
+_CANON_TOKEN = {short: full for full, short in _ABBREVIATIONS.items()}
+_CANON_TOKEN.update({full: full for full in _ABBREVIATIONS})
+_CANON_LEGAL_FORM = "\u00a7legal"  # all legal forms fold to one placeholder
 _STOPWORDS = _VOCAB.get("stopwords", frozenset())
 _ROMAN_NUMERALS = _VOCAB.get("roman_numerals", frozenset())
 # An added suffix naming an org unit means a *branch*, not an alias of the
@@ -208,7 +242,14 @@ def _comparison_tokens(raw: str, *, entity_type: str) -> list[str]:
     return tokens
 
 
-def _edit_distance(a: str, b: str, max_d: int = 2) -> int:
+# Typo tolerance for the name-equality law: how many single-character edits
+# still count as "the same word". A name-law bar, therefore declared next to
+# the name-law vocabularies it belongs to, not buried in a signature default.
+_TYPO_MAX_EDIT_DISTANCE = 2
+
+
+def _edit_distance(a: str, b: str, within: int | None = None) -> int:
+    max_d = _TYPO_MAX_EDIT_DISTANCE if within is None else within
     if abs(len(a) - len(b)) > max_d:
         return max_d + 1
     prev = list(range(len(b) + 1))
@@ -551,6 +592,17 @@ def decide_pair(
         return _decide_scoped(entity_type, a, b)
 
     raw_a, raw_b = _name_of(a), _name_of(b)
+    if not raw_a and not raw_b:
+        # NEITHER side carries a name: the decider has zero identity material
+        # and no right to speak — this is absence of proof, not proof of
+        # distinct (owner law: proven-distinct is evidence, unproven is only
+        # 'do not merge'). The scorer's field evidence owns such pairs (the
+        # I-10 single-field affiliation shape lives entirely here).
+        return Decision(
+            "human",
+            "B1-unnamed",
+            "no name on either side — the decider is silent, the field evidence decides",
+        )
     if not raw_a or not raw_b:
         return Decision(
             "separate", "B1-unnamed", "a pair with no name on one side carries no identity evidence"
@@ -618,13 +670,16 @@ def decide_pair(
         if alias is not None:
             _common, sa, sb = alias
             added = sa or sb
-            if added and (set(added) & _ROMAN_NUMERALS or set(added) & _ORG_UNIT_TOKENS):
+            added_canon = [t for t in _canonical_tail(added) if t != _CANON_LEGAL_FORM]
+            if added_canon and (
+                set(added_canon) & _ROMAN_NUMERALS or set(added_canon) & _ORG_UNIT_TOKENS
+            ):
                 return Decision(
                     "separate",
                     "R3-sibling",
                     f"suffix {added!r} names an org unit/numbered sibling on shared domain {dom_a} — a branch, not an alias",
                 )
-            if added and set(added) & _BRAND_EXTENSIONS:
+            if added_canon and set(added_canon) & _BRAND_EXTENSIONS:
                 return Decision(
                     "human",
                     "R3-brand-extension",
@@ -666,12 +721,13 @@ def decide_pair(
             return Decision("merge_proposal", "R2-alias-suffix", f"alias family (adds {added!r})")
         return Decision("separate", "B1-name-disagree", "person names disagree with no org proof")
 
-    if entity_type == "company_industry":
+    if entity_type in _LABEL_TYPES:
+        # The label-dedupe law applies to the entity types the pipeline
+        # declares LABEL tables (config/vocab `entity_type_labels`); absence
+        # of the section only loses dedupe proposals, never merges.
         if equal_names:
-            return Decision(
-                "merge_proposal", "R2-industry-label", "industry labels equal — vocabulary dedupe"
-            )
-        return Decision("separate", "R2-industry-label", "industry labels differ")
+            return Decision("merge_proposal", "R2-label-dedupe", "labels equal — vocabulary dedupe")
+        return Decision("separate", "R2-label-dedupe", "labels differ")
 
     if equal_names:
         conflict = _conflicting_facts(a, b)
@@ -689,11 +745,14 @@ def decide_pair(
     if alias is not None:
         _common, sa, sb = alias
         added = sa or sb
-        if added and (set(added) & _ROMAN_NUMERALS or set(added) & _ORG_UNIT_TOKENS):
+        added_canon = [t for t in _canonical_tail(added) if t != _CANON_LEGAL_FORM]
+        if added_canon and (
+            set(added_canon) & _ROMAN_NUMERALS or set(added_canon) & _ORG_UNIT_TOKENS
+        ):
             return Decision(
                 "separate", "R3-sibling", f"suffix {added!r} names a sibling/org unit, not an alias"
             )
-        if added and set(added) & _BRAND_EXTENSIONS:
+        if added_canon and set(added_canon) & _BRAND_EXTENSIONS:
             return Decision(
                 "human",
                 "R3-brand-extension",
@@ -713,12 +772,30 @@ def decide_pair(
         if x != y:
             break
         lcp += 1
-    if lcp >= 2 and not _tails_are_separator_variants(ta[lcp:], tb[lcp:]):
-        return Decision(
-            "separate",
-            "R3-sibling",
-            f"shared prefix of {lcp} tokens with divergent suffixes {ta[lcp:]!r} vs {tb[lcp:]!r}",
-        )
+    if lcp >= 2:
+        tail_a, tail_b = _canonical_tail(ta[lcp:]), _canonical_tail(tb[lcp:])
+        if tail_a == tail_b:
+            # The tails are the SAME words in two spellings (abbreviation /
+            # legal-form renderings) — presentation, not identity evidence.
+            # With no org proof either side this is undecided, never separate.
+            return Decision(
+                "human",
+                "R2-name-partial",
+                "tails agree after abbreviation/legal-form folding — spelling variant, no proof",
+            )
+        if not _tails_are_separator_variants(ta[lcp:], tb[lcp:]) and not _tokens_equal(
+            ta[lcp:], tb[lcp:]
+        ):
+            # _tokens_equal carries the pinned typo tolerance: same word with
+            # an edit-distance <=2 spelling (Molecular/Molekular — the I-10
+            # fuzzy-recall class) is NOT family evidence, while numerals and
+            # org-unit words are explicitly not typos there, so numbered
+            # siblings still separate.
+            return Decision(
+                "separate",
+                "R3-sibling",
+                f"shared prefix of {lcp} tokens with divergent suffixes {ta[lcp:]!r} vs {tb[lcp:]!r}",
+            )
 
     # No website either side and no positive conflict signal. §R2: absence of
     # org proof decides NOTHING — a plausible abbreviation alias ("Acme

@@ -771,9 +771,26 @@ def test_e_gate_wiring_untouched_pause_before_final_approval_and_router_still_fo
 
 
 # ══ F. plan 2.4: no fitted constants (static) ═════════════════════════════════════════════
+# 2026-12 fix wave (disclosed): the retry modules were MOVED to src/utils/
+# during the wave — their pre-move content at the old paths is their baseline,
+# so the law must not treat a relocation as fresh code.
+MOVED_BASE = {
+    "src/utils/retry.py": "src/orchestrator/utils/retry.py",
+    "src/utils/retry_hints.py": "src/orchestrator/utils/retry_hints.py",
+}
+
+
 def _git_show(rev, rel):
     r = subprocess.run(["git", "show", f"{rev}:{rel}"], cwd=ROOT, capture_output=True, text=True)
-    return r.stdout if r.returncode == 0 else ""
+    if r.returncode == 0:
+        return r.stdout
+    if rel in MOVED_BASE:
+        r2 = subprocess.run(
+            ["git", "show", f"{rev}:{MOVED_BASE[rel]}"], cwd=ROOT, capture_output=True, text=True
+        )
+        if r2.returncode == 0:
+            return r2.stdout
+    return ""
 
 
 def _new_files():
@@ -790,7 +807,8 @@ def _new_files():
         capture_output=True,
         text=True,
     )
-    out += [ROOT / p for p in r2.stdout.split() if p.endswith(".py")]
+    # disclosed (see MOVED_BASE): relocations are not new code
+    out += [ROOT / p for p in r2.stdout.split() if p.endswith(".py") and p not in MOVED_BASE]
     return [
         p for p in dict.fromkeys(out) if re.search(r"invariant|pre.?load|gate", p.read_text(), re.I)
     ]

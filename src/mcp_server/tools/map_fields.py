@@ -33,16 +33,17 @@ _HEURISTIC_ACCEPT = 0.85
 
 # Destination columns the merge engine populates itself (the generated
 # identity and the provenance list) — never a mapping target. Without this,
-# an origin-local surrogate key like `companyID` heuristically matches `id`
-# via plain substring containment (`"id" in "companyid"`) at 0.8 confidence,
+# an origin-local surrogate key like the subject's camelCase ``SubjectID``
+# heuristically matches `id` via plain substring containment at 0.8 confidence,
 # and the low-confidence fallback tier (>=0.5) accepts it: an origin's
 # random hex string would land directly in the destination's own primary
 # key, bypassing `_transform_records`' `id is None` autogeneration and
 # corrupting the upsert key. Found live while verifying Bug A/B.
 _RESERVED_DEST_COLUMNS = {"id", "_source_ids"}
 
+
 # FIX-20 (D-9, issue #7 class 2): id-space separation. Origin ids and
-# destination ids live in DIFFERENT spaces — an origin's 16-hex companyID
+# destination ids live in DIFFERENT spaces — an origin's 16-hex surrogate id
 # mapped onto a foreign table's UUID endpoint either aborts the FK cast or,
 # on the rare collision, silently links the wrong row. So a destination
 # column that LOOKS like an id/UUID endpoint and is NOT an introspected
@@ -54,7 +55,36 @@ _RESERVED_DEST_COLUMNS = {"id", "_source_ids"}
 # .source_entity_id — id-named, no FK constraint to translate it) is
 # exactly what this excludes; a real FK (finance.company_id -> company.id)
 # stays mappable BECAUSE the loader can and will rewrite its value.
-_ID_LAST_TOKENS = {"id", "uuid", "guid"}
+def _load_id_last_tokens() -> frozenset[str]:
+    """The id-family suffix tokens live in config/vocab/id_family_tokens.yaml
+    (plan-2.4 law: no hardcoded word lists in this module). A missing or
+    broken file warns loudly and yields NO id-family detection — the affected
+    columns then map like ordinary values, which the review gate sees, rather
+    than silently corrupting anything."""
+    import os
+    from pathlib import Path
+
+    override = os.environ.get("MERGE_ENGINE_ID_TOKENS")
+    path = (
+        Path(override)
+        if override
+        else Path(__file__).resolve().parents[2] / "config/vocab/id_family_tokens.yaml"
+    )
+    try:
+        import yaml  # type: ignore[import-untyped]
+
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        return frozenset(str(t).casefold() for t in raw.get("id_last_tokens") or [])
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "id-family token vocab %s unavailable (%s); id columns will map as ordinary values",
+            path,
+            exc,
+        )
+        return frozenset()
+
+
+_ID_LAST_TOKENS = _load_id_last_tokens()
 
 
 def _snake_tokens(name: str) -> list[str]:
@@ -66,7 +96,7 @@ def _snake_tokens(name: str) -> list[str]:
 
 def _id_tail_tokens(tokens: list[str]) -> list[str] | None:
     """The identifier suffix within ``tokens``, or None. Camel-splitting
-    turns ``companyID``/``parentGuid`` into single-letter fragments
+    turns camel subject ids (``...ID``/``...Guid``) into single-letter fragments
     (``company_i_d``), so the check runs over the LAST 1-4 tokens joined —
     joined text, not substrings: ``paid``/``uuidish`` never join to an id
     token, ``i_d`` does."""
@@ -91,17 +121,17 @@ def configure_concept_matcher(matcher) -> None:
 
 
 def _is_id_family_column(name: str) -> bool:
-    """True for ``id``, ``uuid``, ``*_id``, camel ``companyID``, ``parentGuid``
+    """True for ``id``, ``uuid``, ``*_id``, camel ``...ID``/``...Guid`` tails
     — names whose tail names an identifier."""
     return _id_tail_tokens(_snake_tokens(name)) is not None
 
 
 def _origin_own_id_field(field: str, primary_table: str) -> bool:
-    """A source field that is the entity's OWN origin id (companyID/company_id
+    """A source field that is the entity's OWN origin id (camel/hex subject id
     on the company entity). The loader generates the destination identity
     from cluster membership; the origin's own id is provenance (ledger-only,
     ``_source_ids``), never a destination value. Cross-reference ids
-    (industry_id on a company) are NOT caught here — they name a DIFFERENT
+    (a foreign-key id pointing at another entity's row) are NOT caught here — they name a DIFFERENT
     concept and are legitimate FK-column feeders rewritten at load."""
     tokens = _snake_tokens(field)
     tail = _id_tail_tokens(tokens)

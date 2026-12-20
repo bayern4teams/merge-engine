@@ -526,8 +526,11 @@ def test_control_no_new_numeric_literal_or_corpus_word_in_the_diff():
 
 
 def test_dead_min_cohesion_report():
-    """Report only: after P20 `min_cohesion` is dead in build and rebuild; callers that remain are the
-    orchestrator gate node (imports and passes it, ignored) and the unit test calling _partition_component."""
+    """FIX-06 (ledger, 2026-12 fix wave, DISCLOSED flip of the 'dead' report): the ledger
+    mandates reviving the cohesion cut ('_MIN_COHESION=0.90 exists but live path passes
+    min_cohesion=0'). The surviving law this test now pins: callers stay wired, and every
+    live cut is CAPPED by the (possibly custom) auto-match bar, so a custom bar < 0.90 is
+    never out-voted by a 0.90 cohesion split (r2 intent, see p15 attack)."""
     out = subprocess.run(
         ["grep", "-rn", "_MIN_COHESION", "src", "--include=*.py"],
         cwd=ROOT,
@@ -537,11 +540,14 @@ def test_dead_min_cohesion_report():
     ).stdout
     assert (
         "src/orchestrator/nodes/resolve_entities.py" in out
-    )  # a caller still passes it -> argument is ignored
+    )  # the gate caller stays wired (FIX-06 threads the bar)
     body = Path(ROOT / acc.RE_REL).read_text()
     i = body.index("def rebuild_band_clusters")
     j = body.index("\ndef ", i + 10)
-    assert "min_cohesion" not in body[i:j].split('"""')[2]  # parameter unused in the function body
+    rebuild_body = body[i:j].split('"""')[2]
+    assert "min(min_cohesion, auto_match)" in rebuild_body, (
+        "FIX-06: the revived cut must stay capped by the auto-match bar in the rebuild too"
+    )
     assert math.isfinite(tre._MIN_COHESION)
 
 

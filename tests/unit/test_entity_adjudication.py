@@ -228,7 +228,10 @@ def test_r2_industry_label_dedupe_is_a_proposal():
         {"name": "Manufacture of Textiles"},
     )
     assert d.decision == "merge_proposal"
-    assert d.rule.startswith("R2-industry")
+    # 2026-12 wave (disclosed): the label-dedupe law is vocab-driven
+    # (entity_type_labels), so the rule is named for the law, not one corpus
+    # entity type.
+    assert d.rule == "R2-label-dedupe"
 
 
 def test_r2_companyid_equality_merges():

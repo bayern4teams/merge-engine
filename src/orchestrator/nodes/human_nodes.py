@@ -275,12 +275,7 @@ def _cluster_anomaly_rows(
                 if isinstance(v, dict)
                 and v.get("rule")
                 and (
-                    (
-                        isinstance(k, (list, tuple))
-                        and len(k) == 2
-                        and k[0] in members
-                        and k[1] in members
-                    )
+                    (isinstance(k, (list, tuple)) and bool(k) and all(m in members for m in k))
                     or (
                         isinstance(k, str)
                         and "|" in k

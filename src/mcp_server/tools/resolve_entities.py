@@ -550,12 +550,17 @@ def _resolve_core(
                 corpus_stats=corpus_stats,
             )
             # FIX-03: the rule path may RAISE a below-bar pair out of pure
-            # exclusion, but a rule fallback never hands out merge certainty:
-            # a degenerate fit's scores are capped under every auto bar.
-            rule_conf = min(
-                rule_conf,
-                float(mcfg.get("degenerate_rule_cap") or _mcfg_default("degenerate_rule_cap")),
-            )
+            # exclusion, but a rule fallback never hands out merge certainty
+            # FOR FUZZY PAIRS. Full agreement is different evidence: the
+            # pinned F4 contract (owner, pre-wave, green) requires exact
+            # duplicates to reach the auto band under the rule path — the
+            # fit's degeneracy says nothing about byte-identical records.
+            # The cap therefore bounds only non-full-agreement rule scores.
+            if not (precomputed_vector is not None and _full_agreement_vector(precomputed_vector)):
+                rule_conf = min(
+                    rule_conf,
+                    float(mcfg.get("degenerate_rule_cap") or _mcfg_default("degenerate_rule_cap")),
+                )
             conf = rule_conf if rule_path_replaces_bands else max(conf, rule_conf)
         conf = _three_way(
             conf,

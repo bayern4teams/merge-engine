@@ -682,7 +682,13 @@ def test_r2_custom_auto_match_below_090_matches_old_build_clusters_when_no_band_
     # P20 (lead): _build_clusters no longer has a cohesion cut at all (WNP + names + triangle
     # support, shared with the gate rebuild via _split_component), so the original text-shape
     # check is gone; the intent -- no bar-dependent cohesion in _build_clusters -- is kept.
-    assert "_MIN_COHESION" not in body(new)
+    # FIX-06 (ledger, 2026-12 fix wave, DISCLOSED flip): the ledger mandates reviving the
+    # cohesion cut ('live path passes min_cohesion=0'). The surviving r2 intent -- a custom
+    # bar below 0.90 must not be out-voted by a 0.90 cohesion split -- is now enforced
+    # STRUCTURALLY: the cut is always capped by the (custom) auto-match bar.
+    assert "min(min_cohesion, auto_match)" in body(new), (
+        "FIX-06 cohesion revival must stay capped by the auto-match bar (r2 intent)"
+    )
     assert "min(_MIN_COHESION" not in body(old)
 
 

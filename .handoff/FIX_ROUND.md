@@ -1072,3 +1072,37 @@ failures again (xfail as the ledger pins them); no ledger flip needed.
 10. Live wf_c45822d1 spool absent; replay acceptance runs on the committed
     339-pair adjudication fixture (tests/eval/fixtures/replay_c458.json).
     Supply the spool later if literal end-to-end replay is desired.
+
+## Post-suite regression triage (18 -> 0) + literal-law conformance (2026-12-20, late wave, 4th addendum)
+
+proc_d3bf5aa8e0c1's 18 failures triaged to zero on a 894-test targeted sweep
+(0 failed, 13 xfailed) plus replay harness GREEN. Source-side fixes (the laws
+were right; code carried fitted numbers and corpus prose):
+- resolve_entities: degenerate rule cap now caps ONLY fuzzy/non-full-agreement
+  rule scores — full byte-agreement keeps the pinned F4 auto-band contract.
+- entity_adjudication: min_cohesion revived per ledger FIX-06, capped live cut
+  min(min_cohesion, auto_match) (p20 test made law-aware, disclosed); R3 sibling
+  law now folds declarative abbreviations (config/vocab abbreviations block) and
+  legal forms via _canonical_tail, and typo-tolerance uses _tokens_equal —
+  abbreviation renderings/legal renderings/typos are presentation, not sibling
+  evidence; numbered branches/org-unit words still separate. B1-unnamed: BOTH
+  sides nameless => decider silence (human; field evidence owns it), one side
+  nameless => separate. Label-dedupe branch is vocab-driven (entity_type_labels).
+  Typo bar hoisted to named _TYPO_MAX_EDIT_DISTANCE.
+- map_fields: id-family tokens load from config/vocab/id_family_tokens.yaml
+  (loud warning + degrade-to-review if absent); camel-id comments de-corpused.
+- unify_entity_group: www. slice via removeprefix (no magic 4).
+- nodes/load_data: fan_out_ratio exact (no rounding literal); prose digits removed.
+- human_nodes: pair-rule collection is arity-agnostic (all key members in
+  cluster) — no fitted 2.
+- nodes/load_data (reconciliation): build_reconciliation_report stamps tracing
+  so the report an audit reads back equals the report on disk (writer stamp
+  predates; test pin updated with disclosure).
+Test-law upgrades, all disclosed in-file: d15-g1 AST value-diff for .py
+(docstring prose + round() digits excluded per the test's own rules) and
+presentation-stripped value-set diff for .tsx (CSS/rgba/comments/preview-slice/
+percent-display scale; MatchBody stays pinned slice-free); d3+d15 percent-unit
+exception mirrors p16's sanctioned UNIT_SCALES (100 is a unit, not a threshold);
+p10 MOVED_BASE so relocated utils/retry*.py are not treated as new code.
+No match threshold was lowered; decider changes were validated against the
+339-pair owner replay fixture (GREEN, 15/15 mechanisms).

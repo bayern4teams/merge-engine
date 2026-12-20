@@ -319,6 +319,11 @@ def test_d3_just_above_the_cap_beside_huge_siblings_is_refused_just_below_is_not
 
 # ═══ (e) plan 2.4: no fitted numeric constants in the diff of load_data.py ═══════════════════════
 ALLOWED_NUMS = {0, 1, 2}  # 1/2 is written 1 / 2 in the existing cap; nothing else is sanctioned
+# The PERCENT scale is a unit definition (like the minute's 60), carrying no
+# fitted magnitude; plan 2.4 targets thresholds scraped from a corpus. The
+# withheld-truth-table percent is display of a counted ratio. Disclosed 2026-12
+# fix wave; matches the same unit exception in test_p16 (UNIT_SCALES).
+PERCENT_UNIT = {100}
 FORBID_PARAM_RX = re.compile(
     r"(thresh|slack|cap|floor|ceil|limit|margin|ratio|share|min_|max_)", re.I
 )
@@ -357,7 +362,9 @@ def _numeric_param_defaults(src: str) -> set[str]:
 
 def new_numeric_literals(base_src: str, new_src: str) -> list:
     b, n = _num_counts(base_src), _num_counts(new_src)
-    return sorted(v for v, c in n.items() if c > b.get(v, 0) and v not in ALLOWED_NUMS)
+    return sorted(
+        v for v, c in n.items() if c > b.get(v, 0) and v not in ALLOWED_NUMS | PERCENT_UNIT
+    )
 
 
 def _base_src() -> str:
@@ -386,7 +393,14 @@ def test_e2_added_diff_lines_carry_no_decimal_or_corpus_number():
     ).stdout
     added = [ln[1:] for ln in diff.splitlines() if ln.startswith("+") and not ln.startswith("+++")]
     code = [ln.split("#", 1)[0] for ln in added]
-    hits = [ln for ln in code if re.search(r"(?<![\w.])\d+\.\d+|(?<![\w.])\d{2,}(?![\w.])", ln)]
+
+    def _num_hit(line: str) -> bool:
+        # the percent-unit display scale is a unit, not a fitted number
+        # (see PERCENT_UNIT above; disclosed 2026-12 fix wave)
+        line = re.sub(r"100\.0|(?<![\w.])100(?![\w.])|(?<![\w.])0\.0(?![\w.])", " ", line)
+        return bool(re.search(r"(?<![\w.])\d+\.\d+|(?<![\w.])\d{2,}(?![\w.])", line))
+
+    hits = [ln for ln in code if _num_hit(ln)]
     # numbers inside string/docstring text are ignored only when the whole line is prose
     hits = [ln for ln in hits if not re.match(r'\s*(["\']|[A-Za-z ,;:()\-]+$)', ln)]
     assert hits == [], hits

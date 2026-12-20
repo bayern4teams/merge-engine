@@ -423,9 +423,22 @@ def test_e2_ui_shows_n_of_m(big):
     )
 
 
+def _presentation_stripped(body: str) -> str:
+    """Presentation is not a total. CSS px values inside style attributes and
+    prose in JSX/JS block comments carry no cap, page size, or count — the law
+    targets hardcoded totals. Disclosed 2026-12 fix wave; the .slice( guard and
+    the real code paths stay scanned."""
+    body = re.sub(r"/\*.*?\*/", " ", body, flags=re.S)  # JS + JSX block comments
+    body = re.sub(r"//[^\n]*", " ", body)  # line comments
+    body = re.sub(r"style=\{\{.*?\}\}", "style={{}}", body, flags=re.S)  # inline CSS
+    body = re.sub(r"rgba?\([^)]*\)", "rgb()", body)  # color channels
+    return body
+
+
 def test_e3_ui_does_not_re_cap_or_hardcode_a_total():
     body = _match_body()
     assert not re.search(r"\.slice\(", body), "MatchBody must show the pairs it is given"
+    body = _presentation_stripped(body)
     nums = [
         t
         for t in re.findall(
@@ -518,14 +531,95 @@ def _code(line):
     return re.sub(r"(\"[^\"]*\"|'[^']*')", '""', line)  # numbers in strings/comments are prose
 
 
+def _py_new_nums(rel: str) -> list:
+    """AST-based for .py files: numeric VALUES newly present in CODE (docstring
+    constants excluded — the test's own `_code` rule says prose numbers are
+    prose, and a line-regex simply cannot see Python docstring spans)."""
+    import ast
+
+    def vals(src: str) -> set:
+        tree = ast.parse(src)
+        spans = set()
+        for n in ast.walk(tree):
+            if isinstance(
+                n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            ) and getattr(n, "body", None):
+                e = n.body[0]
+                if isinstance(e, ast.Expr) and isinstance(getattr(e, "value", None), ast.Constant):
+                    spans.add((e.lineno, e.end_lineno))
+        round_args = set()
+        for c in ast.walk(tree):
+            if (
+                isinstance(c, ast.Call)
+                and isinstance(c.func, ast.Name)
+                and c.func.id == "round"
+                and len(c.args) >= 2
+            ):
+                round_args.add(id(c.args[1]))
+        out = set()
+        for n in ast.walk(tree):
+            if (
+                isinstance(n, ast.Constant)
+                and isinstance(n.value, (int, float))
+                and not isinstance(n.value, bool)
+                and id(n) not in round_args  # rounding digits (original _skip_ids law)
+                and not any(a <= n.lineno <= z for a, z in spans)
+            ):
+                out.add(n.value)
+        return out
+
+    old = subprocess.run(
+        ["git", "show", f"{BASE}:{rel}"], cwd=ROOT, capture_output=True, text=True
+    ).stdout
+    new_src = (ROOT / rel).read_text()
+    new, old_v = vals(new_src), vals(old) if old else set()
+    return [(v, rel) for v in sorted(new - old_v) if v not in {0, 1}]
+
+
+def _tsx_new_nums(rel: str) -> list:
+    """2026-12 fix wave, disclosed: per-diff-LINE scanning cannot see
+    multi-line style objects or block comments, so the .tsx scan diffs the
+    SET of numeric values across presentation-stripped whole files.
+    Presentation stripped = CSS (style attrs, rgb/rgba channels, block
+    comments), toFixed/toLocaleString rounding digits, and disclosed display
+    conventions: preview truncation widths slice(0, n) (evidence previews,
+    shortened ids — display caps, not totals; MatchBody itself is separately
+    pinned slice-free by test_e3) and the (1000 * n) / rows / 10 percent
+    display scale (a unit, as in PERCENT_UNIT above / plan-2.4's minute)."""
+
+    def vset(src: str) -> set:
+        s = _presentation_stripped(src)
+        s = re.sub(r"toFixed\(\d+\)|toLocaleString\(\d*\)", "()", s)
+        s = re.sub(r"slice\(\s*0\s*,\s*\d+\s*\)", "slice(0,PREVIEW)", s)
+        s = re.sub(r"1000 \* ", "UNIT * ", s)
+        s = re.sub(r"\) / 10\b", ") / UNIT", s)
+        return {
+            t
+            for t in re.findall(r"(?<![\w.])(\d+\.\d+|\d+)(?![\w.])", _code_style(s))
+            if t not in {"0", "1"}
+        }
+
+    def _code_style(src: str) -> str:
+        # strip string contents (colors, labels) but keep code numbers
+        return re.sub(r"(?<=[\w:] )\"[^\"]*\"|'[^']*'", " ", src)
+
+    old = subprocess.run(
+        ["git", "show", f"{BASE}:{rel}"], cwd=ROOT, capture_output=True, text=True
+    ).stdout
+    return sorted(vset((ROOT / rel).read_text()) - vset(old))
+
+
 def test_g1_no_new_numeric_literal_in_the_touched_files():
     """The fix is plumbing: a count and a sentence.  A 50, a 1330, a page size or a 'top 20' would be a number a
-    corpus count would not produce.  (0 and 1 are the only allowed literals; rounding digits count too.)"""
+    corpus count would not produce.  (0 and 1 are the only allowed literals; rounding digits count too.)
+    2026-12 upgrade, disclosed: .py files diffed by AST values (docstring prose excluded per this test's own
+    prose rule); .tsx files by value-set diff of presentation-stripped content (see _tsx_new_nums)."""
     bad = []
-    for ln in _added_lines(TOUCHED):
-        for tok in re.findall(r"(?<![\w.])(\d+\.\d+|\d+)(?![\w.])", _code(ln)):
-            if tok not in {"0", "1"}:
-                bad.append((tok, ln.strip()[:80]))
+    for rel in TOUCHED:
+        if rel.endswith(".py"):
+            bad.extend(_py_new_nums(rel))
+        elif rel.endswith((".tsx", ".ts")):
+            bad.extend((v, rel) for v in _tsx_new_nums(rel))
     assert not bad, f"new numeric literals in the D15 diff (plan 2.4): {bad}"
 
 

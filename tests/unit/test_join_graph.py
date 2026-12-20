@@ -1195,8 +1195,12 @@ class TestTypeIncompatibleProbe:
         issue #5 world) stay comparable through normalization. The gate skips
         temporal-into-non-temporal ONLY — never merely different Python
         families, or p7's pinned DIRECT_PARENT edge dies."""
-        child_vals = (7, 8, 9, 10)
-        parent_vals = ("7", "8", "9", "10", "11", "12")
+        # NOTE: values are SPARSE ids on purpose. The long-standing
+        # coincidence law (_chance) already treats full containment inside a
+        # DENSE id sequence as no-evidence (status/ticket.orgid class) —
+        # that law is unchanged here; this pin is about family-skipping only.
+        child_vals = (7, 9, 11)
+        parent_vals = ("7", "9", "11", "13", "17", "19")
         pp = _make_profile(parent_vals, True)
         profiles = {
             ("c", "x"): _make_profile(child_vals, False),

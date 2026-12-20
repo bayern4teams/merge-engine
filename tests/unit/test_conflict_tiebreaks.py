@@ -432,7 +432,13 @@ class TestReconciliationReport:
         report = {"run_id": "r-1", "entities": {}}
         path = _write_run_report(report)
         assert path is not None
-        assert json.loads((tmp_path / "r-1.json").read_text(encoding="utf-8")) == report
+        written = json.loads((tmp_path / "r-1.json").read_text(encoding="utf-8"))
+        # FIX-37 (2026-12 wave, disclosed): every written report carries the
+        # tracing-degradation stamp, so the file equals the report PLUS that
+        # key — and the stamp must exist even for a hand-built report.
+        assert "degraded" in written["tracing"]
+        written.pop("tracing")
+        assert written == report
 
 
 class TestScopedMergeGuardrail:
