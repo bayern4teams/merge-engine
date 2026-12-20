@@ -242,6 +242,30 @@ def test_r2_brand_second_domain_merges_retailer_never():
     assert t.decision == "separate"
 
 
+def test_r2_brand_twin_domains_merges_generic_head_never():
+    # Sheet C0/C6 shape: the identical presentation of a distinctive brand
+    # name on the brand's OWN two hosts (both labels open with the brand
+    # token) is one firm — no full-name spelling required (a host that DID
+    # spell the full name is the earlier R2-brand-domains class).
+    m = decide_pair(
+        "company",
+        {"name": "Star Satellite Express", "website": "starsatellite.net"},
+        {"name": "Star Satellite Express", "website": "starhomeservices.com"},
+    )
+    assert m.decision == "merge"
+    assert m.rule == "R2-brand-twin-domains"
+    # The sheet's P14 class: an industry CATEGORY word as the leading token
+    # carries no brand signal — two firms titled 'Satellite Services' on two
+    # 'satellite…' hosts separate whatever the domains look like.
+    s = decide_pair(
+        "company",
+        {"name": "Satellite Services", "website": "satelliteservicesllc.com"},
+        {"name": "Satellite Services", "website": "satelliteservicesofdaytona.com"},
+    )
+    assert s.decision == "separate"
+    assert s.rule == "R2-domain-diff"
+
+
 def test_r2_name_in_domain_admits_empty_website_keep_row():
     d = decide_pair(
         "company",

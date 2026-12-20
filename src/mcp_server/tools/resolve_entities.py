@@ -4539,8 +4539,28 @@ def _identity_classes(
 
     in_members = root.keys().__contains__
     for a, b in must_links or ():
-        if a != b and in_members(a) and in_members(b):
+        if a == b or not (in_members(a) and in_members(b)):
+            continue
+        # Identity weight is not law proof: a degenerate fit can pin two
+        # SCOPED rows that differ ONLY outside the payload (different
+        # company scope) at 1.0 full-agreement. Before re-linking what the
+        # conflict repair just dissolved, ask the law: a pair it PROVES
+        # incompatible (R1-scope mismatch, sibling suffix) is not a class.
+        # proven_duplicate answers the common byte-duplicate case without
+        # paying a decide_pair call per edge.
+        rec_a = records_by_id.get(a, {})
+        rec_b = records_by_id.get(b, {})
+        if proven_duplicate(entity_type, rec_a, rec_b):
             union(a, b)
+            continue
+        try:
+            if entity_type and proves_incompatible(
+                decide_pair(entity_type, rec_a, rec_b, corpus_stats)
+            ):
+                continue
+        except Exception as exc:  # the decider must never break repair
+            logger.debug("repair must-link law check failed (%s); kept", exc)
+        union(a, b)
 
     decide_family = len(members) <= _LARGE_COMPONENT_THRESHOLD
     for i, a in enumerate(members):

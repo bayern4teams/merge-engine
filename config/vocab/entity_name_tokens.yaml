@@ -231,3 +231,23 @@ site_field_hints:
 - domain
 - url
 - site
+
+# Category words that name an INDUSTRY, not a firm. A company name whose
+# leading token is one of these carries no brand signal: two firms on two
+# 'satellite…' hosts sharing the title 'Satellite Services' are the sheet's
+# AUTO-KEEP-SEPARATE class, whatever their domains look like.
+generic_trade_terms:
+  - satellite
+  - cable
+  - television
+  - telecom
+  - telecommunication
+  - telecommunications
+  - broadcast
+  - broadcasting
+  - media
+  - digital
+  - communications
+  - networking
+  - electronics
+  - software

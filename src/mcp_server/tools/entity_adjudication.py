@@ -237,6 +237,11 @@ def _load_vocab_lists() -> dict[str, list[str]]:
 
 
 _VOCAB_LISTS = _load_vocab_lists()
+# Leading-token category words (see generic_trade_terms in the vocab):
+# names headed by one carry no brand signal for the cross-domain laws.
+_GENERIC_TRADE_TERMS = frozenset(
+    _load_key_hints("generic_trade_terms", ("satellite", "cable", "television", "telecom"))
+)
 _NAME_FIELD_RANK = _load_key_hints("name_field_hints", _NAME_HINT_FALLBACK)
 _SITE_FIELD_RANK = _load_key_hints("site_field_hints", _SITE_HINT_FALLBACK)
 
@@ -785,6 +790,7 @@ def decide_pair(
             entity_type == "company"
             and strict_equal
             and len(ta) >= 2
+            and ta[0] not in _GENERIC_TRADE_TERMS
             and not _is_aggregator(dom_a, corpus_stats)
             and not _is_aggregator(dom_b, corpus_stats)
             and _domain_owned_by(dom_a, ta)
@@ -797,6 +803,32 @@ def decide_pair(
                 f"strictly-equal name {ta!r} owned on both domains ({dom_a} and {dom_b} "
                 "both open with the brand token, one spells the full name) — the brand's "
                 "own second host, not a retailer",
+            )
+        # R2-brand-twin-domains (P2-4d, sheet C0/C6): the SAME presentation
+        # of one multi-token company name carried on two domains that BOTH
+        # open with the name's own brand token. The sheet's brand cores span
+        # exactly this shape (dish.com + dishnetwork.com; starhomeservices
+        # .com + starsatellite.net). Every rival class fails it: a reseller
+        # front-loads its own words ('weknowdish' opens with 'we'), a dealer
+        # page sits on a demoted aggregator, and a look-alike needs two firms
+        # to share the full name AND brand-owned hosts. No typo tolerance,
+        # no name-in-domain spelling needed — the name equality does the work
+        # the owner's eye does.
+        if (
+            entity_type == "company"
+            and strict_equal
+            and len(ta) >= 2
+            and ta[0] not in _GENERIC_TRADE_TERMS
+            and not _is_aggregator(dom_a, corpus_stats)
+            and not _is_aggregator(dom_b, corpus_stats)
+            and _domain_owned_by(dom_a, ta)
+            and _domain_owned_by(dom_b, ta)
+        ):
+            return Decision(
+                "merge",
+                "R2-brand-twin-domains",
+                f"identical company name {ta!r} on the brand's own domains ({dom_a} and "
+                f"{dom_b} both open with the brand token) — one firm, two hosts",
             )
         return Decision(
             "separate",
