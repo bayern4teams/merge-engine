@@ -1,0 +1,26 @@
+# Issue #12 — Destination-contract alias can hijack source-root entity names at the dependency gate
+
+Found: 2026-12-20, run `wf_757fb7c8` (owner-driven rerun on the merged tip `03d25b7`), caught live at `human_review_deps` by the owner. Aborted by owner before approval — no downstream cost.
+
+## Evidence (mechanical, checkpoint store + live schemas)
+- Source (live, schema `diffbot`): 13 tables; roots `company` (3,941 rows) and `person`. **No alias tables exist in the source.**
+- Destination in that run: schema `v8_diffbot` recreated as the 44-table v8 PRODUCT schema (includes `company_alias`, `person_alias`, `company_classification`, `event`, `news`, `contract`, `product`, `data_quality_issue`, `merge_engine_entity_map`, partitions, views).
+- Dependency tree produced: roots were `company_alias []` / `person_alias []`; **`company` and `person` absent entirely**; 12 true edges inflated to ~24 with fabricated parents (`company_contact -> [company_alias, company_industry]`, `relation_ship_type -> [company_alias, company_industry, company_location]` — industry/location are companyid-containment SIBLINGS, not FK parents).
+- Comparison run `wf_c45822d1` (12-table destination): correct roots `company []`, `person []`, minimal true edges, `company_experience -> [company, person]`, `company_investor -> [investment_round, company]`. Scored 9/10 vs 3/10.
+- Gate note contradicted the tree: table_selection_notes said "request explicitly names companies and persons" while the tree contained no company/person node.
+
+## Mechanism (hypothesis, high confidence — forensic owed)
+`analyze_dependencies.py:25` now consults `entity_aliases.ALIAS_GROUPS / concept_matches` (single-vocabulary consolidation from the 2026-12 wave). With a WIDER destination contract, a sibling destination table (`company_alias`) concept-matches the source root harder than the source root's own canonical name; the dependency LLM then keys the tree by that display name, and the true root disappears. Sibling-containment edges from the value-verified join graph were additionally accepted as "parents".
+
+## Laws violated (pre-existing, general — not diffbot-specific)
+- G-9 (destination rename discipline): entity identity comes from the SOURCE; destination names are mapping targets/display only, never identity.
+- Dependency tree must be keyed by the source-table/entity identity the extraction layer will actually use.
+
+## Required fix (fixer round 3; ledger FIX-58)
+1. Dependency tree keys = canonical SOURCE entities; a destination table may never rename or replace a source-root node. Machine-checked assertion, not a prompt nicety.
+2. Parent edges only from real dependency evidence (FK / inclusion-dependency where child key ⊂ parent key and the child row is unconstructible without the parent row). Sibling co-containment (both ⊂ company) is NOT a parent edge — keep it in the join graph for closure, exclude from extraction ordering.
+3. Gate self-consistency check: every entity named in `table_selection_notes`/targets must exist as a tree node; loud RED row otherwise (never silent).
+4. Acceptance: fixture with destination contract containing a `<root>_alias`-style sibling — tree roots stay the source roots; fabricated sibling edges absent; old 12-table fixture stays byte-identical.
+
+## Owner context
+Owner deliberately re-runs against the correct 12-table mirror for this validation phase; the 44-table product contract is a FUTURE test worth doing after this fix (it already paid for itself once by exposing this bug).

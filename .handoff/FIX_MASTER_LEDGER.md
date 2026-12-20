@@ -217,3 +217,6 @@ multi-website / 32 multi-foundingdate / union desc 8.7k chars).
 
 ### FIX-57 — Three scope modes: named-company closure / whole-database / chosen-tables
 **Status:** DESIGN RATIFIED 2026-12-20 (O-1..O-5; O-5 = Option Y closure cut supersedes O-1) → `.handoff/DESIGN_scope_modes_FIX57.md` (research: `.handoff/fix57_research/`). Fixer round-3 item; supersedes DECISION_whole_database_er_mode blank⇒full prohibition (amendment block needed with owner GO).
+
+### FIX-58 — Dependency-gate root hijack by destination alias table (issue #12)
+**Status:** FILED 2026-12-20 → `.handoff/REALUSER_issue12_alias_root_hijack.md` (mechanical evidence both runs, live schema checks). Root fix = fixer round 3 alongside FIX-57. Laws: G-9 identity-from-source; parent-edges-only-from-real-dependency; gate self-consistency RED row.
