@@ -590,8 +590,16 @@ def _decide_scoped(entity_type: str, a: dict[str, Any], b: dict[str, Any]) -> De
 
 def _is_aggregator(domain: str, corpus_stats: dict[str, Any] | None) -> bool:
     """Holder-frequency hook (shared with the FIX-01 scorer cap): a domain
-    hosting many DISTINCT normalized names is shared infrastructure (dealer
+    hosting many DISTINCT NAME HEADS is shared infrastructure (dealer
     sites, aggregator directories), not one organization's identity.
+
+    P2-4 (round 2): the count is of HEADS (first tokens), not raw name
+    variants — one authorized-retailer operation scraped into 265
+    storefront pages is ONE holder (the sheet keeps them: C1), while a
+    dealer hub wearing 29 different firm names is 29 (the sheet splits
+    them). A family domain whose rows majority opens on the head that IS
+    its own label ('dish' on dish.com) is the brand's own real estate and
+    is never demoted, whatever it hosts.
 
     Default-off: with no corpus stats supplied the rule stays silent and the
     registrable-domain law applies as written. No hardcoded aggregator lists
@@ -599,10 +607,12 @@ def _is_aggregator(domain: str, corpus_stats: dict[str, Any] | None) -> bool:
     """
     if not corpus_stats or not domain:
         return False
-    counts = corpus_stats.get("domain_name_counts") or {}
-    holders = counts.get(domain)
+    head_counts = corpus_stats.get("domain_head_counts") or {}
+    heads = head_counts.get(domain)
     floor = corpus_stats.get("aggregator_min_holders", 5)
-    return isinstance(holders, (int, float)) and holders >= floor
+    if domain in set(corpus_stats.get("domain_family_domains") or ()):
+        return False
+    return isinstance(heads, (int, float)) and heads >= floor
 
 
 def _prefix_alias(ta: list[str], tb: list[str]) -> tuple[list[str], list[str], list[str]] | None:
@@ -789,12 +799,31 @@ def decide_pair(
     )
 
     if dom_a and dom_b and dom_a == dom_b:
+        if (
+            entity_type == "company"
+            and raw_a
+            and raw_b
+            and _NONWORD_RE.sub("", raw_a.casefold()) == _NONWORD_RE.sub("", raw_b.casefold())
+        ):
+            # R2-domain-twin (P2-4): the PRESENTATION-identical name on the
+            # same registrable domain is one fact scraped twice — clause
+            # (f)'s byte-duplicate class. §B1 demotes host proof only ACROSS
+            # names; identical facts are duplicates, not strangers sharing
+            # an address, so this merges even on a demoted shared host
+            # (dealer #29 bare vs bare is one storefront, never two firms).
+            # Name VARIANTS (Ltd vs Limited, typo twins) are not twins —
+            # they keep the proposal/demoted paths below.
+            return Decision(
+                "merge",
+                "R2-domain-twin",
+                f"name-identical rows on {dom_a} — the same record scraped twice",
+            )
         if _is_aggregator(dom_a, corpus_stats):
-            holders = (corpus_stats or {}).get("domain_name_counts", {}).get(dom_a)
+            holders = (corpus_stats or {}).get("domain_head_counts", {}).get(dom_a)
             return Decision(
                 "human",
                 "B1-aggregator",
-                f"{dom_a} hosts {holders} distinct normalized names — "
+                f"{dom_a} hosts {holders} distinct name heads — "
                 "shared infrastructure, domain identity demoted",
             )
         if equal_names:
@@ -834,10 +863,43 @@ def decide_pair(
                     f"suffix {added!r} names an org unit on shared domain {dom_a} — a branch, not an alias",
                 )
             if added_canon and set(added_canon) & _BRAND_EXTENSIONS:
+                if (
+                    entity_type == "company"
+                    and len(added_canon) >= 2
+                    and not _is_aggregator(dom_a, corpus_stats)
+                ):
+                    # R2-domain-family (P2-4): a MULTI-TOKEN suffix addition
+                    # on the firm's own (non-aggregator) registrable domain
+                    # names a division, not a brand extension: the keep
+                    # groups put 'Boeing' with 'Boeing Satellite Systems'
+                    # and 'BOEING INTEGRATED DEFENSE SY' at company
+                    # granularity (sheet C7). The human ruling stands where
+                    # the domain is demoted infrastructure or the addition
+                    # is a single token (bare qualifier — no division tells).
+                    return Decision(
+                        "merge",
+                        "R2-domain-family",
+                        f"division suffix {added!r} on firm-owned domain {dom_a} — "
+                        "same company at company granularity",
+                    )
                 return Decision(
                     "human",
                     "R3-brand-extension",
                     f"pure addition {added!r} — brand vs fund is not decidable",
+                )
+            if (
+                entity_type == "company"
+                and len(added_canon) >= 2
+                and not _is_aggregator(dom_a, corpus_stats)
+            ):
+                # R2-domain-family (P2-4): same law for suffixes the org-unit
+                # vocab has never seen — a division name is not exhaustible
+                # by vocabulary; the domain tell is what decides.
+                return Decision(
+                    "merge",
+                    "R2-domain-family",
+                    f"division suffix {added!r} on firm-owned domain {dom_a} — "
+                    "same company at company granularity",
                 )
             return Decision(
                 "merge_proposal", "R2-alias-suffix", f"alias family on {dom_a} (adds {added!r})"

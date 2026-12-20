@@ -31,7 +31,7 @@ import math
 import re
 import time
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
@@ -47,6 +47,7 @@ from src.mcp_server.tools.entity_adjudication import (
     registrable_site,
     weak_name_agreement,
 )
+from src.mcp_server.tools.entity_adjudication import _comparison_tokens as _ea_name_tokens
 from src.mcp_server.tools.entity_adjudication import _name_of as _ea_name_of
 from src.mcp_server.tools.fellegi_sunter import (
     LEVEL_DISAGREE,
@@ -335,27 +336,72 @@ def _thresholds_for(rules: dict[str, Any] | None) -> tuple[float, float]:
     return auto_match, auto_exclude
 
 
-def _aggregator_stats(records: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """FIX-01/FIX-07 corpus frequency hook: registrable domain -> number of
-    DISTINCT normalized names it hosts. A domain shared by many holders is
-    dealer/aggregator infrastructure, never one organization's identity —
-    the scorer's deterministic-domain rule, the band decider and cluster
-    repair all demote on it. Built from this run's own records; no
-    allowlist involved."""
-    domain_name_sets: dict[str, set[str]] = {}
+def _domain_corpus_stats(
+    records: list[dict[str, Any]],
+    name_of: Callable[[dict[str, Any]], str | None],
+    entity_type: str = "company",
+) -> dict[str, Any] | None:
+    """FIX-01/FIX-07/P2-4 corpus frequency hook. Registrable domain -> how
+    many DISTINCT NAME HEADS (first normalized token) it hosts, plus a
+    family exemption: a domain whose majority of rows open on a head that
+    IS the domain's own label is that brand's own real estate (boeing.com
+    hosting seven Boeing divisions), not shared infrastructure. The sheet
+    proves the discriminator: dealer sites host many heads (directvdealer
+    .com, 29 of them), brand domains host one. Demotion (scorer cap, band
+    decider, cluster repair) fires on HEADS, never raw name variants — one
+    firm's 265 storefront pages are not 265 holders. No allowlist anywhere.
+    """
+    domain_names: dict[str, set[str]] = {}
+    domain_heads: dict[str, set[str]] = {}
+    domain_head_rows: dict[str, Counter[str]] = {}
+    domain_rows: Counter[str] = Counter()
     for _rec in records:
         _dom, _path = registrable_site(_rec)
         if not _dom:
             continue
-        _nm = _record_name(_rec, None)
-        if _nm:
-            domain_name_sets.setdefault(_dom, set()).add(_normalize(_nm))
-    if not domain_name_sets:
+        _nm = name_of(_rec)
+        if not _nm:
+            continue
+        _norm = _normalize(_nm)
+        domain_names.setdefault(_dom, set()).add(_norm)
+        # HEAD = the first token the adjudicator's OWN name law compares on
+        # (stopwords and legal-form suffixes already removed — 'The Boeing
+        # Company' heads on 'boeing', not on 'the').
+        _tk = _ea_name_tokens(_nm, entity_type=entity_type)
+        _head = _tk[0] if _tk else ""
+        if _head:
+            domain_heads.setdefault(_dom, set()).add(_head)
+            domain_head_rows.setdefault(_dom, Counter())[_head] += 1
+            domain_rows[_dom] += 1
+    if not domain_names:
         return None
+    family = set()
+    for _dom, _heads in domain_heads.items():
+        if not _heads:
+            continue
+        _top, _n = domain_head_rows[_dom].most_common(1)[0]
+        # the head must be the DOMAIN LABEL itself (dish.com / 'dish'),
+        # and carry a majority of the domain's rows. 'weknowdish.com'
+        # hosting 'Dish ...' rows fails the label test — it is a dealer
+        # storefront, kept un-demoted by its head COUNT, never exempted.
+        _label = _dom.split(".")[0]
+        if _n * 2 >= domain_rows[_dom] and _top == _label:
+            family.add(_dom)
     return {
-        "domain_name_counts": {d: len(s) for d, s in domain_name_sets.items()},
+        "domain_name_counts": {d: len(s) for d, s in domain_names.items()},
+        "domain_head_counts": {d: len(s) for d, s in domain_heads.items()},
+        "domain_family_domains": sorted(family),
         "aggregator_min_holders": int(_mcfg_default("aggregator_min_holders")),
     }
+
+
+def _aggregator_stats(
+    records: list[dict[str, Any]], entity_type: str = "company"
+) -> dict[str, Any] | None:
+    """The band-decider/repair view of the domain law (P2-4): heads + family
+    exemption, built with the adjudicator's own name resolver — the demotion
+    table must be computed over the labels the laws actually see."""
+    return _domain_corpus_stats(records, _ea_name_of, entity_type)
 
 
 def _resolve_core(
@@ -420,27 +466,13 @@ def _resolve_core(
     corpus = _corpus_evidence(
         records, record_cache, [(r1, r2) for _a, _b, r1, r2 in candidate_pairs]
     )
-    # FIX-01/FIX-07 corpus frequency hook: registrable domain -> number of
-    # DISTINCT normalized names it hosts. A domain shared by many holders is
-    # dealer/aggregator infrastructure, never one organization's identity —
-    # the scorer's deterministic-domain rule and the band decider both demote
-    # on it. Built from this run's own records; no allowlist involved.
-    domain_name_sets: dict[str, set[str]] = {}
-    for _rec in records:
-        _dom, _path = registrable_site(_rec)
-        if not _dom:
-            continue
-        _nm = _record_name(_rec, record_cache)
-        if _nm:
-            domain_name_sets.setdefault(_dom, set()).add(_normalize(_nm))
-    corpus_stats: dict[str, Any] | None = None
-    if domain_name_sets:
-        corpus_stats = {
-            "domain_name_counts": {d: len(s) for d, s in domain_name_sets.items()},
-            "aggregator_min_holders": int(
-                mcfg.get("aggregator_min_holders") or _mcfg_default("aggregator_min_holders")
-            ),
-        }
+    # FIX-01/FIX-07/P2-4 domain corpus law — the same heads + family-
+    # exemption table the repair uses (one builder, no divergence).
+    corpus_stats: dict[str, Any] | None = _domain_corpus_stats(records, _ea_name_of)
+    if corpus_stats is not None:
+        corpus_stats["aggregator_min_holders"] = int(
+            mcfg.get("aggregator_min_holders") or _mcfg_default("aggregator_min_holders")
+        )
     match_model, fitted_vectors = _fit_match_model(
         records,
         candidate_pairs,
@@ -1043,6 +1075,36 @@ async def resolve_entities_impl(
                     exc,
                 )
 
+    # P2-4 (round 2): SITE co-membership is a CANDIDATE source, never a
+    # merge. Token blocking + WNP pruning is lossy on exactly the pairs the
+    # domain laws adjudicate — the Boeing keep-group probe lost 19 of its 36
+    # pairs before scoring, because node-mean pruning favours rare-word
+    # blocks over the brand block. Group records by registrable site and
+    # feed every within-group pair as an extra candidate (unioned, deduped,
+    # never a replacement); the LAWS then decide pair by pair, demoted
+    # included. Directory-size groups are skipped: their members co-block
+    # through tokens anyway and their identity is demoted wholesale.
+    _site_groups: dict[str, list[str]] = {}
+    for _rec in records:
+        _dom, _ = registrable_site(_rec)
+        if _dom:
+            _site_groups.setdefault(_dom, []).append(_record_id(_rec))
+    _site_pairs: list[tuple[str, str]] = []
+    for _ids in _site_groups.values():
+        _uniq = sorted(set(_ids))
+        if len(_uniq) < 2 or len(_uniq) > _LARGE_COMPONENT_THRESHOLD:
+            continue
+        for _i, _a in enumerate(_uniq):
+            _site_pairs.extend((_a, _b) for _b in _uniq[_i + 1 :])
+    if _site_pairs:
+        extra_candidate_pairs = (extra_candidate_pairs or []) + _site_pairs
+        logger.info(
+            "Entity '%s': site co-membership proposed %d candidate pair(s), "
+            "unioned with blocking/trigram sources.",
+            entity_type,
+            len(_site_pairs),
+        )
+
     # ── Steps 1+2: Blocking + probabilistic scoring ────────────────────
     # Part 1.5 B.3: this used to be inline here, as 3 separate async spans
     # (blocking / fit_model / scoring) yielding every 1,000 pairs so a
@@ -1432,7 +1494,7 @@ def rebuild_band_clusters(
     confident = {k: w for k, w in edge_weight.items() if w >= auto_match}
     kept_edges = _wnp_prune(confident)
     corpus = _corpus_evidence(list(records_by_id.values()))
-    gate_stats = _aggregator_stats(list(records_by_id.values()))
+    gate_stats = _aggregator_stats(list(records_by_id.values()), entity_type)
     rebuilt: list[dict[str, Any]] = []
     for root in sorted(members_of):
         members = sorted(members_of[root])
@@ -4089,7 +4151,7 @@ async def _build_clusters(
     )
     # The repair's merge verdicts need the same aggregator demotion the
     # scorer and the band decider see (built from this run's own records).
-    repair_stats = _aggregator_stats(records)
+    repair_stats = _aggregator_stats(records, entity_type)
     auto_matched_count = 0
     auto_excluded_count = 0
     borderline_count = 0

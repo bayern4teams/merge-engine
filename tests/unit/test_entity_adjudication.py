@@ -459,7 +459,7 @@ def test_b1_no_shared_field_at_all_separates():
 
 
 def test_aggregator_frequency_hook_downgrades_same_domain_proposal_to_human():
-    stats = {"domain_name_counts": {"directvdealer.com": 29}}
+    stats = {"domain_head_counts": {"directvdealer.com": 29}}
     base = decide_pair(
         "company",
         {"name": "Satellite Services", "website": "directvdealer.com"},
