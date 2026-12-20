@@ -914,6 +914,9 @@ BASELINE = {
                 "_PROCESS_POOL_MIN_RECORDS",
                 "_REF_FIELD_HINTS",
                 "_SIMILARITY_CACHE_SIZE",
+                "_SITE_CANDIDATE_MAX_GROUP",  # 512 — cost bound for the P2-4
+                # site co-membership candidate SOURCE (pairs are candidates,
+                # never merges); a bound on work, not a tuned decision bar.
                 "_STRICTNESS",
                 "_SURROGATE_KEY_HINTS",
                 "_UNIQUE_IDENTITY_HINTS",

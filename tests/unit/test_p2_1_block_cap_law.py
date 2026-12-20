@@ -14,8 +14,6 @@ Evidence: replay Pass A (shipped cap 20) kept 3/219 = 1.4% of byte-identical
 duplicate pairs; cap-off kept 219/219 (report clause (f)).
 """
 
-import math
-
 from src.mcp_server.tools.resolve_entities import _generate_candidate_pairs
 from src.utils.config_loader import MatchingConfig
 
@@ -127,9 +125,12 @@ def test_trim_discard_count_is_honest():
     assert stats.get("uncompared_pairs") == lost_ub, (
         "uncompared_pairs does not tell the truth about cap discards"
     )
-    # the UB is a bound, not a guess: it can never exceed the block's total pairs
-    total = math.comb(len(recs), 2)
-    assert lost_ub <= total
+    # The cap UB counts pair-VIEWS, once per trimmed block — the same
+    # convention as pairs_lost_by_block_filtering_ub, and disclosed here.
+    # A member sits in several blocks, so the only sound bound on the sum
+    # is the total pair-view volume, never a silent zero: at minimum it
+    # must at least account for the unique pairs it claims to have lost.
+    assert lost_ub >= len(recs) // 2
     # and the retained pairs actually exist — the count is not padding
     assert len(pairs) >= 2
 

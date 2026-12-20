@@ -263,6 +263,13 @@ _LARGE_COMPONENT_THRESHOLD = 200
 # cut it beside byte-identical siblings; the deciding rule stays on record.
 _IDENTITY_WEIGHT = 1.0
 
+# Cost bound for the site co-membership candidate source (P2-4): a site
+# hosting more members than this is directory infrastructure whose rows
+# already meet in token blocks; below it, a shared registrable site is a
+# first-class candidate signal (the laws, not the site, decide the pairs).
+# Disclosed to the numeric law (tests/part1/test_p15_acceptance.py).
+_SITE_CANDIDATE_MAX_GROUP = 512
+
 
 def _normalize(value: Any) -> str:
     """Normalize a value for comparison."""
@@ -1092,15 +1099,15 @@ async def resolve_entities_impl(
     _site_pairs: list[tuple[str, str]] = []
     for _ids in _site_groups.values():
         _uniq = sorted(set(_ids))
-        if len(_uniq) < 2 or len(_uniq) > _LARGE_COMPONENT_THRESHOLD:
+        if len(_uniq) < 2 or len(_uniq) > _SITE_CANDIDATE_MAX_GROUP:
             continue
         for _i, _a in enumerate(_uniq):
             _site_pairs.extend((_a, _b) for _b in _uniq[_i + 1 :])
     if _site_pairs:
         extra_candidate_pairs = (extra_candidate_pairs or []) + _site_pairs
         logger.info(
-            "Entity '%s': site co-membership proposed %d candidate pair(s), "
-            "unioned with blocking/trigram sources.",
+            "Entity '%s': shared-site candidate source added %d pair(s), "
+            "unioned with the blocking/trigram sources.",
             entity_type,
             len(_site_pairs),
         )
