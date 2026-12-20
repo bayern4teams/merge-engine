@@ -25,9 +25,14 @@ from src.mcp_server.tools import resolve_cache as RC
 from src.mcp_server.tools.resolve_entities import resolve_entities_impl
 from src.utils.config_loader import MatchingConfig
 
+
 # Deterministic offline path: no resolve cache reads/writes anywhere.
-RC.get = lambda *a, **k: None
-RC.put = lambda *a, **k: None
+# Per-test monkeypatch (NOT module scope — a module-level assignment would
+# leak a dead cache into every later test in the process; docs/LESSONS).
+@pytest.fixture(autouse=True)
+def _no_resolve_cache(monkeypatch):
+    monkeypatch.setattr(RC, "get", lambda *a, **k: None)
+    monkeypatch.setattr(RC, "put", lambda *a, **k: None)
 
 
 def _run(entity, records, field_mapping=None):

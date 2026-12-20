@@ -576,7 +576,6 @@ against the owner's original — then it is trust damage.
 ## Include every NEW test file in orchestrator sweep lists (2026-12 fix wave)
 
 A targeted sweep of 27 curated files passed while the full suite still caught 3 failures in tests/unit/test_fix_mapping_slice_2026_12.py — a test file a subagent had just created and that no sweep list named yet. When integrating a slice, discover new test files from the diff (git diff --name-only BASE -- tests) and add them to the sweep; curation drifts faster than the tree changes.
-\n
 
 ## Resolve-cache returns OLD-CODE results after you change laws (2026-12 round-2)
 
@@ -587,3 +586,15 @@ clusters, and the probe numbers looked like a law that "did not take". Set
 MERGE_ENGINE_DISABLE_RESOLVE_CACHE=1 for every forensics/probe/replay process,
 and treat an unchanged replay metric over a code change as cache until proven
 otherwise. Same trap class as the D13 golden: measure the code, not the cache.
+
+## Module-scope monkeypatch is process pollution (2026-12 round-2)
+
+A new E2E test stubbed the resolve cache with module-level assignments
+(`RC.get = lambda: None` at import). Every test collected after it in the
+same process silently saw a dead cache — two cache unit tests failed in the
+full suite while passing alone, and the failing pair moved with collection
+order. Suite-level "isolation" bugs wear the same face as real regressions.
+Never reassign shared singletons at module import in a test file; use an
+autouse `monkeypatch` fixture so the patch is taken back, and when a test
+fails in-suite but not alone, diff the FIRST failing collection prefix, do
+not "investigate the code under test".
