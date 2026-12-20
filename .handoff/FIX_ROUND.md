@@ -857,3 +857,90 @@ Status at branch tip 8897a8c (auditors read pre-FIX-45/52 state). Compact rollup
   history). No commits were lost; owner approved the push interactively. Correct handling
   was an additional follow-up commit — henceforth NO force-push on any branch, ever,
   regardless of how small the rewrite looks.
+
+## FIX-47 [DONE] + FIX-46(backend half) [DONE] 2026-12-20
+- preflight._probe_postgres_writable now runs CREATE SCHEMA IF NOT EXISTS inside
+  the same rolled-back txn (issue #3: missing schema was reported as "cannot
+  create tables"; chicken-egg forced operators to pre-create blindly).
+- _credential_guidance(): auth rejections now append explicit credential
+  guidance to the reachable-check detail for origins AND destination (issue #2
+  class). Frontend credential-label half is in the C-block agent's scope.
+- Tests: tests/unit/test_preflight_destination_guidance.py (2 RED->GREEN).
+
+## FIX-48 [DONE] 2026-12-20
+- join_graph._ColumnProfile gains `families` (raw connector value type
+  families); _verify_inclusion skips the IN-probe EXPLICITLY at INFO when
+  families are disjoint (issue #5: DataError swallowed to debug-silent zero).
+- Tests: tests/unit/test_join_graph.py::TestTypeIncompatibleProbe (2 RED->GREEN;
+  same-family sanity pin included). Full join_graph+preflight+phase_m+deps
+  files: 125 passed.
+
+## Infra [LAYERING REPAIR] 2026-12-20 (unblocks every shared-worktree commit)
+- Concurrent agent work made the shared arch-lint RED: cardinality.py imported
+  src.orchestrator.destination_profiles (NEW reverse import). Repaired per the
+  baseline's own documented fix: destination_profiles -> src/utils/, and the
+  pure retry/error taxonomy src/orchestrator/utils/retry.py -> src/utils/retry.py
+  with a compatibility shim at the old path (same class objects; 29 existing
+  import paths unaffected). tools/load_data.py now imports src.utils.retry.
+- arch-lint-baseline.txt REGENERATED (shrink recorded: tools/load_data.py:21
+  entry retired; the regeneration also canonicalized the FIX-54 seed — 'diffbot'
+  hits in value_coercion verified PRE-EXISTING at HEAD, 4 occurrences).
+- Verified: lint_arch 0 new violations; 241 tests (retry/spool/phase_m/load_data/
+  keyset/extract_data/discover_schema/destination_profiles) passed.
+
+## BASELINE full-suite 2026-12-20: 3943 passed, 26 skipped, 85 xfailed, 0 failed
+(812s; tests/unit+integration+part1+eval, branch fix/full-wave-2026-12 near-wave-open;
+ledger's stated baseline was 3942/24/85 — the +1/+2 are this wave's own landed tests.
+Definitive gate = post-agent full run at wave close.)
+
+## C-BLOCK agent slice verified by orchestrator 2026-12-20
+FIX-31..36 (gates/UI/operator-trust; full trace .handoff/audits_2026-12-20/
+C-block-implementation.trace). Orchestrator re-ran: pytest test_final_approval_ack
++ test_api + d2_acceptance = 57 passed, 2 xfailed (pre-existing); tsc --noEmit
+exit 0; ruff nit in main.py (UP017) fixed. Contracts the UI consumes (owned by
+A/D payload work): anomalies[], withheld_domains[], decision_class +
+components.{model,floor,llm} on pending pairs, decision_memory{hits,misses},
+ack phrase 'I ACKNOWLEDGE THE RISK AND LOAD ANYWAY', and the run-report writer
+(nodes/load_data.py) should persist state.human_feedback.threshold_override.
+
+## WAVE ROLLUP — implementation landed, commits 09c0aca / b067806 / 9ad4d2e (2026-12-20)
+Four agent fronts (traces archived under .handoff/audits_2026-12-20/);
+orchestrator verified every gate claim by re-running (types, arch, harness,
+targeted suites), then committed in three hook-green, snapshot-self-consistent
+commits (the line-pinned arch baseline + repo-wide hooks force this granularity:
+intermediate splits fail lint honestly, so the wave lands as whole groups).
+
+STATUS ROLLUP vs ledger (DONE unless marked):
+- A-block: 01,02,03(PARTIAL: no standalone 0.85 pin),04,05(PARTIAL: no trim
+  unit pin),06,07(shipped-as-shrunk),08,09,10,11,13,14,15(PARTIAL: synthetic
+  non-converging-fit test missing),36 DONE. 12 PARTIAL (URL-path identity
+  shipped; relation edge re-keying OPEN). FIX-52 harness now GREEN (decider
+  shipped) — the committed 339-pair replay acceptance passes end to end.
+- D-block: 30,39,40,41,42,43,44 DONE; 38 PARTIAL (classifier + profiles DONE;
+  unify-node call-site wiring of field_cardinality/aggregate/hierarchy left
+  OPEN — flagged by D, small). 53 unattended-readiness package: OPEN.
+- E-block: 18,37,49 DONE; 54 DONE (literal gate); 55 gap list recorded.
+- C-block: 31..36 DONE (UI renders for 30/08/36 payloads included).
+- Orchestrator-owned: 45,46(backend guidance + UI labels),47,48,56 DONE.
+- NEVER DISPATCHED by wave staffing: mapping slice 19..29 (+53). This is the
+  orchestrator's staffing miss, disclosed, being staffed next; NOT silently
+  forgotten. 17 untouched by law (benchmark decision, owner).
+- Contract flips disclosed: P5 VOCAB_ALLOWED (FIX-04 name-based mandate),
+  p15 BASELINE mod constants, arch baseline line-pins.
+- 39 mypy-gate type errors introduced by the wave were FIXED (renames,
+  explicit generic args, declared attrs), baseline never regenerated.
+- Load-side default change to flag for owner review (FIX-43): re-runs now
+  PRESERVE existing non-null destination values (COALESCE) unless a profile
+  column opts into overwrite. This is the owner-law-safe default but IS a
+  behavior change vs the old last-write-wins upsert.
+
+QUESTIONS (owner decisions, not guessed):
+1. FIX-43 COALESCE default: confirm re-runs must never overwrite existing
+   non-null values unless profile opts in (this wave ships that default).
+2. FIX-17: delete or wire the dead Splink knob — benchmark evidence still
+   missing; untouched per law, needs an owner call with the benchmark sheet.
+3. p15 BASELINE mod ledger constants: flipped as owner-sanctioned by the
+   A-agent; confirm the four constants are indeed the sanctioned set.
+4. The live wf_c45822d1 spool is absent on this box: replay harness runs on
+   the committed adjudication fixture; drop the spool in logs/spool/ for a
+   live-row replay when convenient.

@@ -534,3 +534,14 @@ source does not say why, the entry says "reason not recorded".
   as of 2026-12-19).
 
 <!-- verified: b11913f -->
+
+## Line-pinned lint baselines are merge-hostile under concurrent agents (2026-12-20 fix wave)
+The wave ran four agents in one worktree; every commit re-lints the STAGED
+snapshot repo-wide, and the arch baseline pins violations by file:LINE — so
+any split that lands the baseline before (or after) the file whose lines it
+pins fails the hook honestly, and partial commits become a chicken-and-egg.
+Two rules follow: (1) land a line-pinned baseline update in the SAME commit
+as the file whose line numbers it tracks, and stage exactly the self-consistent
+set; (2) when updating pins, re-grep the CURRENT line, do not trust the agent's
+number — it drifts within a single ruff-format run. Longer-term: key baseline
+entries by content hash or violation text instead of line number.
