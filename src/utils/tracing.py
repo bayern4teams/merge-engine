@@ -103,12 +103,18 @@ async def span(name: str, **attributes: Any) -> AsyncIterator[Any]:
     when tracing is active, or a no-op stand-in otherwise — so every call
     site can call ``.update(...)`` unconditionally.
 
-    A true no-op when ``LANGFUSE_PUBLIC_KEY`` is unset. Any failure while
+    A true no-op when ``LANGFUSE_PUBLIC_KEY`` is unset or the explicit off
+    switch ``LANGFUSE_ENABLED=false`` is set (FIX-37 — same gate as
+    ``src.llm.tracing``'s, re-read from env here rather than imported
+    specifically so this module never reaches upward into ``src.llm``).
+    Any failure while
     tracing (no ambient graph run, callback setup error) is swallowed and
     logged at DEBUG, never allowed to break the caller — matching
     ``src.llm.tracing``'s "tracing never blocks or breaks a merge run" rule.
     """
-    if not os.environ.get("LANGFUSE_PUBLIC_KEY"):
+    if not os.environ.get("LANGFUSE_PUBLIC_KEY") or os.environ.get(
+        "LANGFUSE_ENABLED", ""
+    ).strip().lower() in ("0", "false", "no", "off", "disable", "disabled"):
         yield _NULL_OBSERVATION
         return
 

@@ -163,6 +163,12 @@ def _probe_postgres_writable(cfg: dict[str, Any]) -> None:
     try:
         conn.autocommit = False
         with conn.cursor() as cur:
+            # Issue #3 (chicken-egg): a schema that was never created is not a
+            # missing PRIVILEGE. CREATE SCHEMA IF NOT EXISTS runs inside the
+            # same rolled-back transaction, so the probe exercises exactly the
+            # CREATE-TABLE-in-target-schema permission a load needs while the
+            # destination stays untouched afterwards.
+            cur.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
             cur.execute(f'CREATE TABLE "{schema}"."{_PROBE_TABLE}" (id integer)')
             cur.execute(f'INSERT INTO "{schema}"."{_PROBE_TABLE}" (id) VALUES (1)')
         conn.rollback()
@@ -257,6 +263,32 @@ def _check_disk_space() -> _Check:
     return _Check("disk space", True, f"{free_mb} MB free")
 
 
+_AUTH_REJECTION_MARKERS = (
+    "password authentication failed",
+    "no password supplied",
+    "invalid password",
+    "invalid authorization specification",  # SQL Server family
+    "authentication failed",
+)
+
+
+def _credential_guidance(exc: BaseException) -> str:
+    """Issue #2: an auth rejection must SAY it is a credential problem.
+
+    Operators were reading 'PermanentError: ... password authentication
+    failed' as a server outage and mixing up destination credentials with an
+    origin's. The guidance is generic — it never names a specific system.
+    """
+    text = f"{type(exc).__name__}: {exc}".lower()
+    if any(marker in text for marker in _AUTH_REJECTION_MARKERS):
+        return (
+            " — the server REJECTED these credentials (authentication failed). "
+            "Check THIS connection's own username/password: every origin and "
+            "the destination authenticate independently of each other."
+        )
+    return ""
+
+
 async def preflight(state: dict[str, Any]) -> dict[str, Any]:
     """Validate everything the run depends on, before it depends on it.
 
@@ -315,7 +347,7 @@ async def preflight(state: dict[str, Any]) -> dict[str, Any]:
                 _Check(
                     label,
                     False,
-                    f"{type(classified).__name__}: {classified}",
+                    f"{type(classified).__name__}: {classified}{_credential_guidance(exc)}",
                 )
             )
 
@@ -331,7 +363,7 @@ async def preflight(state: dict[str, Any]) -> dict[str, Any]:
                 _Check(
                     "destination reachable",
                     False,
-                    f"{type(classified).__name__}: {classified}",
+                    f"{type(classified).__name__}: {classified}{_credential_guidance(exc)}",
                 )
             )
         else:

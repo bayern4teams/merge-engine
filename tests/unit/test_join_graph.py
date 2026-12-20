@@ -1149,3 +1149,43 @@ class TestAboveTheSampleCap:
         # Without profile_column (MongoDB) a truncated non-PK column's uniqueness
         # is unknown, so it is not admitted as a parent: a documented ceiling.
         assert got == ({("lnk", "ref", "ent", "bk")} if with_profile else set())
+
+
+class TestTypeIncompatibleProbe:
+    """FIX-48 (issue #5): a datetime-typed child column probed against a text
+    parent used to raise a connector DataError that the debug-level swallow
+    turned into a silent zero — the edge died without one honest word."""
+
+    async def test_temporal_child_vs_text_parent_skips_probe_explicitly(self, caplog) -> None:
+        import datetime as dt
+        import logging
+
+        child_vals = (dt.datetime(2020, 1, 1), dt.datetime(2021, 5, 2))
+        parent_vals = ("2020-01-01T00:00:00", "2021-05-02T00:00:00", "2022-03-03T00:00:00")
+        profiles = {("c", "x"): _make_profile(child_vals, False)}
+        pp = _make_profile(parent_vals, True)
+        profiles[("p", "y")] = replace(pp, distinct=99999)
+        conn = AsyncMock()
+        cand = _EdgeCandidate("c", "x", "p", "y")
+
+        with caplog.at_level(logging.INFO):
+            result = await _verify_inclusion(conn, cand, profiles, 500)
+
+        assert result is None
+        conn.sample_distinct_values.assert_not_called()
+        assert "incompatible" in caplog.text.lower()
+
+    async def test_same_family_probe_still_runs(self) -> None:
+        parent_vals = list(range(0, 2000, 7))
+        pp = _make_profile(tuple(parent_vals), True)
+        profiles = {
+            ("c", "x"): _make_profile(tuple(parent_vals[:10]), False),
+            ("p", "y"): replace(pp, distinct=len(parent_vals)),
+        }
+        conn = AsyncMock()
+        conn.sample_distinct_values = AsyncMock(
+            side_effect=lambda t, c, limit=500, filter_values=None: list(filter_values or [])
+        )
+        cand = _EdgeCandidate("c", "x", "p", "y")
+        assert await _verify_inclusion(conn, cand, profiles, 500) == 1.0
+        conn.sample_distinct_values.assert_called_once()

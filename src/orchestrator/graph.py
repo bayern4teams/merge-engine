@@ -1067,6 +1067,11 @@ def _load_llm_config(config_path: str | None) -> dict[str, Any]:
             "structured_output": cfg.llm.structured_output,
             "entity_resolution_enabled": cfg.llm.entity_resolution_enabled,
             "field_mapping_enabled": cfg.llm.field_mapping_enabled,
+            # REALUSER#6: these were the whitelist's omission — documented in
+            # config.yaml but never forwarded, so every workflow LLM call ran
+            # the client's 60s/2 defaults no matter what the file said.
+            "timeout": cfg.llm.timeout,
+            "max_retries": cfg.llm.max_retries,
             "persistent_cache_enabled": cfg.llm.persistent_cache_enabled,
             "persistent_cache_ttl_days": cfg.llm.persistent_cache_ttl_days,
             "persistent_cache_max_rows": cfg.llm.persistent_cache_max_rows,
@@ -1082,6 +1087,11 @@ def _load_llm_config(config_path: str | None) -> dict[str, Any]:
             "structured_output": True,
             "entity_resolution_enabled": True,
             "field_mapping_enabled": True,
+            # Mirrors the LLMConfig defaults; the client would apply the same
+            # values anyway (REALUSER#6 note: keep this branch consistent with
+            # the parsed branch so the two can never disagree on 60s vs 180s).
+            "timeout": 60.0,
+            "max_retries": 2,
             "persistent_cache_enabled": True,
             "persistent_cache_ttl_days": 30,
             "persistent_cache_max_rows": 50_000,

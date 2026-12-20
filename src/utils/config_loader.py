@@ -89,6 +89,12 @@ class LLMConfig(BaseModel):
     # LLM fallback for borderline entity pairs / unmappable fields.
     entity_resolution_enabled: bool = True
     field_mapping_enabled: bool = True
+    # Issue REALUSER#6: these keys existed in config.yaml but were never
+    # parsed or forwarded, so workflow LLM calls always ran client defaults
+    # (60 s / 2 retries) — fatal on a congested shared inference host where
+    # the dependency-analysis prompt legitimately needs minutes.
+    timeout: float = 60.0
+    max_retries: int = 2
     # Phase A5: the durable second cache layer underneath the always-on
     # in-memory one (src/llm/cache_store.py) -- see that module's docstring.
     persistent_cache_enabled: bool = True
@@ -161,6 +167,22 @@ class MatchingConfig(BaseModel):
     # this only *proposes* candidate pairs; scoring is unchanged.
     trigram_similarity_threshold: float = 0.6
 
+    # FIX-05 (2026-12 wave): candidate blocks larger than this are trimmed to
+    # their most distinctive members before pair generation (giant junk blocks
+    # were quadratic). 0 disables the trim. Default matches the tool-side cap.
+    block_max_size: int = 20
+    # FIX-06: minimum average pairwise linkage a cluster must keep; components
+    # held together by weaker links are split. 0.90 is the module's own
+    # _MIN_COHESION bar — the key exists so it can actually be tuned/OFFed.
+    min_cohesion: float = 0.90
+    # FIX-13: floor below which the LLM's "not a match" vote discards a pair.
+    # Unset (None) preserves the historical behavior (the pair's band floor).
+    llm_veto_floor: float | None = None
+    # FIX-01/FIX-07: a registrable domain hosting at least this many DISTINCT
+    # normalized names is treated as shared infrastructure (aggregator/dealer
+    # hosts), not as identity. Corpus-frequency driven; no name lists.
+    aggregator_min_holders: int = 5
+
 
 class EmbeddingConfig(BaseModel):
     """Configuration for the embedding endpoint (report §2.22, P22).
@@ -225,6 +247,73 @@ class Config(BaseModel):
     # keep loading, and nothing in the current pipeline reads them yet.
     embedding: EmbeddingConfig | None = None
     reranker: RerankerConfig | None = None
+
+
+# ---------------------------------------------------------------------------
+# Unknown-key strictness (FIX-18 / learnings #36)
+# ---------------------------------------------------------------------------
+
+# Top-level sections that are deliberately NOT modelled here but are consumed
+# raw by their real reader; calling them "unknown" would be a false alarm:
+#   splink  -> src/mcp_server/tools/splink_workbench.py (load_raw_config_dict)
+_RAW_CONSUMED_SECTIONS = frozenset({"splink"})
+
+
+def _model_field_names(model: type[BaseModel]) -> set[str]:
+    """Names a section may legally use: field names AND validation aliases
+    (e.g. ``schema`` for ``schema_name``) — the set Pydantic itself validates
+    against, so the warning can never disagree with validation."""
+    names: set[str] = set()
+    for name, info in model.model_fields.items():
+        names.add(name)
+        if info.alias:
+            names.add(info.alias)
+        if info.validation_alias and isinstance(info.validation_alias, str):
+            names.add(info.validation_alias)
+    return names
+
+
+def _section_model(annotation: Any) -> type[BaseModel] | None:
+    """Unwrap ``Section`` / ``Section | None`` annotations to the model class."""
+    candidates = list(getattr(annotation, "__args__", (annotation,)))
+    for cand in candidates:
+        if isinstance(cand, type) and issubclass(cand, BaseModel):
+            return cand
+    return None
+
+
+def _warn_unknown_config_keys(config_data: dict[str, Any]) -> None:
+    """Warn, by name, about every config key Pydantic is about to silently
+    ignore — the dead-key class REALUSER#6 proved is expensive to find later.
+    Warning, not raising: a stale key must cost an operator a log line, never
+    a downed app."""
+    fields = Config.model_fields
+    unknown_sections = [
+        key for key in config_data if key not in fields and key not in _RAW_CONSUMED_SECTIONS
+    ]
+    if unknown_sections:
+        logger.warning(
+            "config.yaml has unknown top-level section(s): %s — they are "
+            "IGNORED (dead keys). Remove them, or model them in "
+            "src/utils/config_loader.py.",
+            ", ".join(sorted(unknown_sections)),
+        )
+    for section, value in config_data.items():
+        info = fields.get(section)
+        if info is None or not isinstance(value, dict):
+            continue
+        model = _section_model(info.annotation)
+        if model is None:
+            continue
+        known = _model_field_names(model)
+        unknown = sorted(k for k in value if k not in known)
+        if unknown:
+            logger.warning(
+                "config.yaml section '%s' has unknown key(s): %s — they are "
+                "IGNORED (dead keys). Check the spelling, or remove them.",
+                section,
+                ", ".join(unknown),
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -340,6 +429,14 @@ def load_config(
     per-machine setting never requires editing the tracked file. ``${ENV_VAR}``
     placeholders are then resolved.
 
+    Unknown keys are LOUD (FIX-18): Pydantic's default ``extra='ignore'`` used
+    to swallow them silently, which is how ``llm.timeout``/``llm.max_retries``
+    sat as dead keys for a whole incident while config.yaml documented them as
+    live (REALUSER#6, learnings #36). Validation stays lenient — a typo in a
+    stale overlay from another machine must not brick the app — but every
+    unknown key under a known section, and every unknown top-level section not
+    deliberately consumed raw, gets a warning naming it.
+
     Parameters
     ----------
     config_path : str, optional
@@ -366,6 +463,8 @@ def load_config(
 
     # Resolve environment variables
     config_data = _resolve_env_vars(config_data)
+
+    _warn_unknown_config_keys(config_data)
 
     return Config(**config_data)
 

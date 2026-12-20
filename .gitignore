@@ -40,6 +40,7 @@ env/
 config/*
 !config/config.yaml
 !config/consistency_rules.yaml
+!config/destination_profiles/
 
 # Logs
 logs/

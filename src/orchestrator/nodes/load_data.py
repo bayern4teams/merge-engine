@@ -313,6 +313,9 @@ def build_reconciliation_report(
         "errors": list(errors),
         "load_failed_entities": list(failed_entities or []),
         "dropped_inferred_entities": dropped_inferred_entities,
+        # FIX-33 (wave): a typed-ack override that walked past a would-fail gate
+        # must be part of the permanent run record, not just the API response.
+        "operator_override": (state.get("human_feedback") or {}).get("threshold_override"),
         "families_requested": families_requested,
         "families_loaded": families_loaded,
         "completeness_pct": (
@@ -568,6 +571,168 @@ def _out_of_contract_coverage_entities(
     return {}
 
 
+def _resolve_destination_profile(state: dict[str, Any] | None, destination: Any) -> dict | None:
+    """The matching declarative destination profile (FIX-38/39/40/43 all key
+    off this), or None. A pinned ``state["destination_profile"]`` (a saved
+    run profile) wins; otherwise the declarative YAML under
+    ``config/destination_profiles/`` (override dir via env) is matched on
+    the live destination's identity. A malformed profile file RAISES —
+    silently ignoring a profile is the FIX-18 failure mode this wave exists
+    to end."""
+    pinned = (state or {}).get("destination_profile")
+    if isinstance(pinned, dict) and pinned:
+        return pinned
+    from src.utils import destination_profiles as _dprof
+
+    cfg = destination if isinstance(destination, dict) else None
+    if cfg is None and destination is not None:
+        cfg = {
+            "host": getattr(destination, "host", None),
+            "database": getattr(destination, "database", None),
+            "schema": getattr(destination, "schema_name", None)
+            or getattr(destination, "schema", None),
+            "type": getattr(destination, "type", None),
+        }
+    if not cfg:
+        return None
+    path = os.environ.get("MERGE_ENGINE_DESTINATION_PROFILES") or None
+    profiles = _dprof.load_destination_profiles(path)
+    return _dprof.profile_for_destination_config(profiles, cfg)
+
+
+def _withheld_truth_table(state: dict[str, Any]) -> dict[str, Any]:
+    """FIX-30: the per-entity withheld-domains TRUTH TABLE.
+
+    Today 59% of a real run's source data reached the destination as zero
+    rows, and the only trace lived buried in an exemptions dict. Every
+    entity now states up front: how many rows could not be written, how
+    many fields were withheld, WHY (reason class), and the percent — with a
+    fully-withheld entity flagged, never silent.
+
+    Row truth: a row is withheld when NONE of its mapped source fields
+    carries a value (nothing writable survives the mapping for that row) —
+    or the entity has no mapping at all, in which case every row is
+    withheld. Destination defects (P17) add their unprojectable-row counts
+    on top. Field truth: the mapper's own ``unmapped_fields`` per entity,
+    classified by the refusal text into ``no_home`` / ``alias_miss`` /
+    ``contract_refusal`` / ``other``.
+    """
+    out: dict[str, Any] = {}
+    unmapped_all: dict[str, Any] = state.get("unmapped_fields") or {}
+    mappings_all: dict[str, Any] = state.get("field_mappings") or {}
+    defects_all = state.get("destination_defects") or []
+    defects_by_entity: dict[str, list[dict[str, Any]]] = {}
+    for d in defects_all:
+        if isinstance(d, dict) and d.get("entity"):
+            defects_by_entity.setdefault(str(d["entity"]), []).append(d)
+    entities = (
+        set(unmapped_all)
+        | set(mappings_all)
+        | set(state.get("extracted_data") or {})
+        | set(defects_by_entity)
+    )
+    for entity in sorted(entities):
+        rows = collection_records(state.get("extracted_data") or {}, entity)
+        mapped = list((mappings_all.get(entity) or {}).keys())
+        unmapped = unmapped_all.get(entity) or []
+        reasons: dict[str, int] = {"no_home": 0, "alias_miss": 0, "contract_refusal": 0, "other": 0}
+        for item in unmapped:
+            reason = str((item or {}).get("reason") or "").lower()
+            if "no matching destination column" in reason:
+                reasons["no_home"] += 1
+            elif "destination schema is authoritative" in reason or "incompatible" in reason:
+                reasons["contract_refusal"] += 1
+            elif "ambiguous" in reason or "alias" in reason:
+                reasons["alias_miss"] += 1
+            else:
+                reasons["other"] += 1
+        defect_rows = sum(
+            int(d.get("unprojectable_rows") or 0) for d in defects_by_entity.get(entity, [])
+        )
+        withheld = 0
+        for rec in rows:
+            if not mapped or not any(
+                rec.get(f) is not None and str(rec.get(f)).strip() != "" for f in mapped
+            ):
+                withheld += 1
+        withheld = max(withheld, min(defect_rows, len(rows)))
+        pct = round(100.0 * withheld / len(rows), 2) if rows else 0.0
+        entry: dict[str, Any] = {
+            "rows": len(rows),
+            "rows_withheld": withheld,
+            "fields_mapped": len(mapped),
+            "fields_withheld": len(unmapped),
+            "percent_withheld": pct,
+            "reasons": {k: v for k, v in reasons.items() if v},
+            "fully_withheld": bool(rows) and withheld == len(rows),
+        }
+        if defect_rows:
+            entry["unprojectable_rows"] = defect_rows
+        out[entity] = entry
+    return out
+
+
+def _cardinality_report(state: dict[str, Any]) -> dict[str, Any]:
+    """FIX-44: the per-run cardinality/DQ report attached to the pre-load
+    gate — per-entity discard counts (single-class collapse), fan-out
+    ratios, withheld-by-cap lists, truncation names, and the named
+    ``hierarchy candidate collapsed`` fallbacks. Every value the merge
+    pipeline touched is visible HERE, per owner law.
+
+    Measured from the unified records' own artifacts (``_conflicts``,
+    ``_multivalue``, ``_aggregate_truncated``, ``_data_quality_flags``) —
+    the same objects the load executes, so the report cannot drift from
+    what will actually be written."""
+    from src.utils.destination_profiles import DEFAULT_FAN_OUT_CAP, fan_out_cap
+
+    profile = _resolve_destination_profile(state, state.get("destination"))
+    cap = fan_out_cap(profile, DEFAULT_FAN_OUT_CAP)
+    unified_all = state.get("unified_entities") or {}
+    per_entity: dict[str, Any] = {}
+    named_drops: dict[str, list[str]] = {}
+    for entity in sorted(unified_all):
+        records = collection_records(unified_all, entity, kind="unified")
+        fields: dict[str, dict[str, Any]] = {}
+        flags: list[str] = []
+        fan_values = 0
+        for rec in records:
+            for c in rec.get("_conflicts") or []:
+                f = str(c.get("field"))
+                dropped = max(len(c.get("values") or []) - 1, 0)
+                fields.setdefault(f, {"values_dropped_single": 0})
+                fields[f]["values_dropped_single"] += dropped
+            for f, entries in (rec.get("_multivalue") or {}).items():
+                n = len(entries or [])
+                fan_values += n
+                st = fields.setdefault(
+                    f, {"fan_out_max": 0, "fan_out_values": 0, "withheld_by_cap": 0}
+                )
+                st["fan_out_values"] += n
+                st["fan_out_max"] = max(st["fan_out_max"], n)
+                st["withheld_by_cap"] += max(n - cap, 0)
+            for f, t in (rec.get("_aggregate_truncated") or {}).items():
+                st = fields.setdefault(f, {"truncated_segments": 0, "truncated_unions": 0})
+                st["truncated_segments"] += int(t.get("dropped_segments") or 0)
+                st["truncated_unions"] += 1
+            flags.extend(str(x) for x in rec.get("_data_quality_flags") or [])
+        per_entity[entity] = {
+            "fields": fields,
+            "fan_out_ratio": round(fan_values / max(len(records), 1), 3),
+            "fan_out_cap": cap,
+            "flags": sorted(set(flags)),
+        }
+        drops = sorted(
+            f
+            for f, st in fields.items()
+            if st.get("values_dropped_single")
+            or st.get("withheld_by_cap")
+            or st.get("truncated_segments")
+        )
+        if drops:
+            named_drops[entity] = drops
+    return {"per_entity": per_entity, "named_drops": named_drops}
+
+
 def pre_load_gate(
     state: dict[str, Any], confirmed: Any = None, contract_tables: list[str] | None = None
 ) -> dict[str, Any]:
@@ -727,7 +892,19 @@ def pre_load_gate(
         )
         for name in proposed
     }
+    # FIX-30: the withheld-domains truth table is rendered FIRST — before the
+    # invariant dict, before the exemptions — because it is the payload's
+    # headline: how much of the run's own data will NOT reach the
+    # destination, per entity, with a reason class and a percent. A fully
+    # withheld entity is flagged here, never silent, never buried in
+    # coverage_exempt. FIX-44: the cardinality/DQ report rides alongside it
+    # (discard counts, fan-out ratios, withheld-by-cap, truncation names).
+    withheld = _withheld_truth_table(state)
+    cardinality = _cardinality_report(state)
     return {
+        "withheld_domains": withheld,
+        "entities_fully_withheld": sorted(e for e, w in withheld.items() if w["fully_withheld"]),
+        "cardinality_report": cardinality,
         "invariants": invariants,
         "entities_at_worst": worst,
         "entities_violating": violating,
@@ -862,6 +1039,16 @@ def destination_schema_defects(
 def _write_run_report(report: dict[str, Any]) -> str | None:
     """Write the reconciliation report to logs/run_reports/<run_id>.json."""
     run_id = report.get("run_id") or "unknown_run"
+    # FIX-37 (wave): an operator must never read a clean report while tracing
+    # silently failed all season. The Langfuse fail-fast handler exposes its
+    # degraded status; stamp it onto EVERY report so the run record tells the
+    # truth even when nobody was watching the logs.
+    try:
+        from src.llm.tracing import tracing_status
+
+        report = {**report, "tracing": tracing_status()}
+    except Exception:  # reporting must never break the load path
+        pass
     try:
         _RUN_REPORTS_DIR.mkdir(parents=True, exist_ok=True)
         path = _RUN_REPORTS_DIR / f"{run_id}.json"
@@ -1105,21 +1292,17 @@ async def load_data_node(state: dict[str, Any]) -> dict[str, Any]:
                 # wrote, and one er_field_history row per survivorship loss —
                 # same transaction, so a rolled-back load leaves no side
                 # effects behind (the entity-map rule, one layer up).
+                er_loaded: dict[str, list[str]] = {}
+                er_conflicts: dict[str, list[tuple[str, list[dict[str, Any]]]]] = {}
+                for loaded_entity in load_results:
+                    records = collection_records(unified_entities, loaded_entity, kind="unified")
+                    er_loaded[loaded_entity] = [str(r.get("id")) for r in records if r.get("id")]
+                    er_conflicts[loaded_entity] = [
+                        (str(r.get("id")), r.get("_conflicts") or [])
+                        for r in records
+                        if r.get("id") and r.get("_conflicts")
+                    ]
                 if not dry_run:
-                    er_loaded: dict[str, list[str]] = {}
-                    er_conflicts: dict[str, list[tuple[str, list[dict[str, Any]]]]] = {}
-                    for loaded_entity in load_results:
-                        records = collection_records(
-                            unified_entities, loaded_entity, kind="unified"
-                        )
-                        er_loaded[loaded_entity] = [
-                            str(r.get("id")) for r in records if r.get("id")
-                        ]
-                        er_conflicts[loaded_entity] = [
-                            (str(r.get("id")), r.get("_conflicts") or [])
-                            for r in records
-                            if r.get("id") and r.get("_conflicts")
-                        ]
                     write_load_side_effects(
                         load_connector,
                         str(state.get("run_id") or ""),
@@ -1127,6 +1310,25 @@ async def load_data_node(state: dict[str, Any]) -> dict[str, Any]:
                         er_loaded,
                         er_conflicts,
                     )
+                # FIX-42: the loser ledger must survive on EVERY destination
+                # type, not only Postgres (which has er_field_history). The
+                # same entries the Postgres hook writes are spooled for every
+                # run, so a ClickHouse/mongo run keeps its survivorship
+                # losers durably too. Best-effort: a spool failure must never
+                # roll back a good load.
+                try:
+                    from src.orchestrator.er_hooks import write_field_history_ledger
+                    from src.orchestrator.spool import RunSpool
+
+                    spooled = write_field_history_ledger(
+                        RunSpool(str(state.get("run_id") or "")),
+                        str(state.get("run_id") or ""),
+                        er_conflicts,
+                    )
+                    if spooled:
+                        logger.info("Spooled %d field-history loser rows (FIX-42)", spooled)
+                except Exception as exc:
+                    logger.warning("Could not spool field-history ledger: %s", exc)
             else:
                 # Raising is what triggers the rollback: everything written
                 # in this transaction, including earlier entities, is undone.
@@ -1279,6 +1481,20 @@ async def _load_all_entities(
     # table and reused across entities that point at the same parent.
     cluster_lookup_by_table: dict[str, dict[str, str]] = {}
 
+    # FIX-38/39/40/43: fan-out caps, hierarchy parent links and per-column
+    # overwrite policy all key off the declarative destination profile —
+    # never off destination names hardcoded in this module (owner law). A
+    # malformed profile raises HERE, before any write: guessing semantics
+    # past a broken declaration is the failure mode this wave exists to end.
+    from src.utils.destination_profiles import (
+        column_overwrite_policy,
+        fan_out_cap,
+        parent_link_for,
+    )
+
+    profile = _resolve_destination_profile(state, destination)
+    fan_cap = fan_out_cap(profile)
+
     # Resolved once for every entity up front, not as each is loaded — a
     # child can be loaded before its parent (company before industry, per
     # extraction order), so FK resolution must be able to look up ANY
@@ -1331,6 +1547,17 @@ async def _load_all_entities(
         # twice, nulling every renamed column).
         logger.debug("Prepared %d load records for entity '%s'", len(records), entity_type)
 
+        # Per-column overwrite policy from the profile: only the columns the
+        # profile opted into 'overwrite' are replaced on conflict; everything
+        # else is COALESCE-preserved by the connector (FIX-43 safe default —
+        # we never send 'preserve' entries because preserving is the loader's
+        # no-argument behavior).
+        overwrite_cols: dict[str, str] = {}
+        for info in (mapping or {}).values():
+            col = info.get("dest_column") if isinstance(info, dict) else None
+            if col and column_overwrite_policy(profile, dest_table, col) == "overwrite":
+                overwrite_cols[col] = "overwrite"
+
         try:
             logger.debug("Calling load_data_impl for entity '%s'", entity_type)
             result = await load_data_impl(
@@ -1343,6 +1570,9 @@ async def _load_all_entities(
                 foreign_keys=foreign_keys,
                 cluster_lookup_by_table=cluster_lookup_by_table,
                 other_primary_tables=set(entity_type_by_dest_table) - {dest_table},
+                fan_out_cap=fan_cap,
+                parent_link=parent_link_for(profile, dest_table),
+                column_overwrite_policies=overwrite_cols or None,
             )
             logger.debug("load_data_impl result: %s", json.dumps(result, default=str)[:300])
 

@@ -271,15 +271,41 @@ class _ColumnProfile:
     # parent; None = not established (no such connector method, or it failed).
     unique: bool | None = None
     distinct: int | None = None
+    # Families of the RAW Python types the connector returned (see
+    # _value_families). Issue #5 (FIX-48): probing a temporal column with text
+    # filter values (or any cross-family comparison) raises a connector
+    # DataError that the old debug-level swallow turned into a silent zero —
+    # an edge dying without one honest word. Disjoint families now skip the
+    # probe EXPLICITLY.
+    families: frozenset[str] = frozenset()
+
+
+def _value_families(raw: tuple[Any, ...]) -> frozenset[str]:
+    import datetime as dt
+    from decimal import Decimal
+
+    def family(v: Any) -> str:
+        if isinstance(v, (dt.date, dt.time)):  # datetime is a date subclass
+            return "temporal"
+        if isinstance(v, bool):
+            return "numeric"  # drivers hand bools where ints live; keep one family
+        if isinstance(v, (int, float, Decimal)):
+            return "numeric"
+        if isinstance(v, str):
+            return "text"
+        return "other"
+
+    return frozenset(family(v) for v in raw)
 
 
 def _make_profile(raw: tuple[Any, ...], saturated: bool) -> _ColumnProfile:
     norm = frozenset(normalize_val(v) for v in raw)
+    families = _value_families(raw)
     try:
         ints = [int(v) for v in norm]
     except ValueError:
-        return _ColumnProfile(raw, norm, saturated, False, min(norm), max(norm))
-    return _ColumnProfile(raw, norm, saturated, True, min(ints), max(ints))
+        return _ColumnProfile(raw, norm, saturated, False, min(norm), max(norm), families=families)
+    return _ColumnProfile(raw, norm, saturated, True, min(ints), max(ints), families=families)
 
 
 def _binomial_cdf(k: int, n: int, p: float) -> float:
@@ -501,6 +527,26 @@ async def _verify_inclusion(
     chance = _chance(child, parent)
     if chance >= 1:
         return None  # nothing can exceed full coincidence: skip the query
+    if (
+        child.families
+        and parent.families
+        and not child.families & parent.families
+        and "other" not in (child.families | parent.families)
+    ):
+        # FIX-48 (issue #5): the comparison can never match across type
+        # families, and the real connector answers the IN-probe with a
+        # DataError. Say so at INFO and skip — never a silent zero.
+        logger.info(
+            "Inclusion probe %s.%s -> %s.%s skipped: sampled value types are "
+            "incompatible (%s vs %s)",
+            candidate.child_table,
+            candidate.child_column,
+            candidate.parent_table,
+            candidate.parent_column,
+            "/".join(sorted(child.families)),
+            "/".join(sorted(parent.families)),
+        )
+        return None
     if not parent.saturated:
         overlap = len(child.norm & parent.norm) / len(child.norm)
     else:

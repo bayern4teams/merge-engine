@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from typing import Any
 
 import psycopg2.extras  # type: ignore[import-untyped]  # psycopg2 ships no type stubs
@@ -237,6 +238,93 @@ def hold_load_write_lock(connector: Any) -> bool:
 
 # ── hook 3: after the entity map saved (same transaction) ─────────────────
 
+# Survivorship rule -> the durable reason label. FIX-42: the reason used to
+# be a hardcoded HIGHER_PRIORITY_SOURCE for EVERY loss, which lied whenever
+# the winner was decided by e.g. numeric_max or longest. The unify node
+# records the real rule in each conflict record's ``winning_rule``; the
+# ledger now carries it. ``priority`` keeps the historical label because it
+# IS "higher priority source"; a missing rule (older runs' artifacts)
+# degrades to that label rather than inventing one.
+_RULE_REASON_LABELS = {"priority": "HIGHER_PRIORITY_SOURCE"}
+
+
+def field_history_reason(conflict: dict[str, Any]) -> str:
+    """The durable reason for one survivorship loss = the ACTUAL winning
+    rule (uppercased), or the historical label when no rule was recorded."""
+    rule = conflict.get("winning_rule")
+    if not rule:
+        return "HIGHER_PRIORITY_SOURCE"
+    return _RULE_REASON_LABELS.get(str(rule), str(rule).upper())
+
+
+def build_field_history_entries(
+    conflicts_by_type: dict[str, list[tuple[str, list[dict[str, Any]]]]],
+    table_for_type: Callable[[str], str] | None = None,
+) -> list[dict[str, Any]]:
+    """One entry per losing value, destination-agnostic (FIX-42).
+
+    This is the durable loser ledger's single builder: the Postgres hook
+    turns the same entries into ``er_field_history`` rows inside the load
+    transaction, and the load node writes them into the RUN SPOOL for every
+    destination type, so ClickHouse/mongo runs keep their losers too — the
+    ledger no longer lives only in Postgres.
+    """
+    if table_for_type is None:
+
+        def _identity_table(t: str) -> str:
+            return t
+
+        table_for_type = _identity_table
+
+    entries: list[dict[str, Any]] = []
+    for entity_type, clusters in conflicts_by_type.items():
+        table_name = table_for_type(entity_type)
+        for cluster_id, conflicts in clusters:
+            for c in conflicts:
+                winner = c.get("selected_value")
+                for loser in c.get("values") or []:
+                    if loser.get("origin") == c.get("selected_origin"):
+                        continue
+                    entries.append(
+                        {
+                            "entity_type": table_name,
+                            "id": cluster_id,
+                            "field": c.get("field"),
+                            "old": None,
+                            "new": json.dumps(winner, default=str),
+                            "source": loser.get("origin"),
+                            "reason": field_history_reason(c),
+                            "attempted": json.dumps(loser.get("value"), default=str),
+                        }
+                    )
+    return entries
+
+
+def write_field_history_ledger(
+    spool: Any,
+    run_id: str,
+    conflicts_by_type: dict[str, list[tuple[str, list[dict[str, Any]]]]],
+    table_for_type: Callable[[str], str] | None = None,
+) -> int:
+    """Spool the full loser ledger (destination-agnostic durability, FIX-42).
+
+    Takes any object with ``put_records(kind, entity_type, records)`` (the
+    RunSpool protocol); the load node calls it best-effort on every run, so
+    a survivorship loss is recoverable from the run's spool even when the
+    destination is ClickHouse and has no ``er_field_history``."""
+    entries = build_field_history_entries(conflicts_by_type, table_for_type)
+    if not entries:
+        return 0
+    by_type: dict[str, list[dict[str, Any]]] = {}
+    for e in entries:
+        row = dict(e)
+        row["run_id"] = run_id
+        by_type.setdefault(e["entity_type"], []).append(row)
+    total = 0
+    for entity_type, rows in by_type.items():
+        total += int(spool.put_records("field_history", entity_type, rows))
+    return total
+
 
 def snapshot_entity_map(connector: Any) -> dict[tuple[str, str], str]:
     """(entity_type, record_id) -> cluster_id before this run's map save.
@@ -350,32 +438,25 @@ def write_load_side_effects(
             )
         stats["versions"] += len(ids)
 
-    # -- er_field_history: survivorship losses (P21k, D-64). One row per
-    # value that lost the conflict, reason HIGHER_PRIORITY_SOURCE, with the
-    # surviving value as `new` and the loser as `attempted`. Conflicts are
-    # only the contested fields, so volume is bounded by disagreement, not
-    # by rows x columns.
-    history_rows: list[tuple[Any, ...]] = []
-    for entity_type, clusters in conflicts_by_type.items():
-        table_name = _table_for_type(connector, entity_type)
-        for cluster_id, conflicts in clusters:
-            for c in conflicts:
-                winner = c.get("selected_value")
-                for loser in c.get("values") or []:
-                    if loser.get("origin") == c.get("selected_origin"):
-                        continue
-                    history_rows.append(
-                        (
-                            table_name,
-                            cluster_id,
-                            c.get("field"),
-                            json.dumps(winner, default=str),
-                            loser.get("origin"),
-                            "HIGHER_PRIORITY_SOURCE",
-                            json.dumps(loser.get("value"), default=str),
-                            run_id,
-                        )
-                    )
+    # -- er_field_history: survivorship losses (P21k, D-64, FIX-42). One row
+    # per value that lost the conflict, the ACTUAL winning survivorship rule
+    # as the reason (was hardcoded HIGHER_PRIORITY_SOURCE — which lied for
+    # every numeric_max/longest/recency win), with the surviving value as
+    # `new` and the loser as `attempted`. Conflicts are only the contested
+    # fields, so volume is bounded by disagreement, not by rows x columns.
+    history_rows = [
+        (
+            e["entity_type"],
+            e["id"],
+            e["field"],
+            e["new"],
+            e["source"],
+            e["reason"],
+            e["attempted"],
+            run_id,
+        )
+        for e in build_field_history_entries(conflicts_by_type, _table_for_type_curry(connector))
+    ]
     if history_rows:
         with conn.cursor() as cur:
             psycopg2.extras.execute_batch(
@@ -403,6 +484,17 @@ def _table_for_type(connector: Any, entity_type: str) -> str:
         return resolved or entity_type
     except Exception:
         return entity_type
+
+
+def _table_for_type_curry(connector: Any) -> Callable[[str], str]:
+    """``entity_type -> destination table name`` bound to one connector, so
+    the destination-agnostic ledger builder can share the Postgres hook's
+    naming rule."""
+
+    def _fn(entity_type: str) -> str:
+        return _table_for_type(connector, entity_type)
+
+    return _fn
 
 
 # ── er_model refresh (P21g-3, after commit) ───────────────────────────────
@@ -444,10 +536,13 @@ def persist_er_models(state: dict[str, Any], models: dict[str, dict[str, Any]]) 
 
 __all__ = [
     "ENRICHMENT_ORIGIN",
+    "build_field_history_entries",
     "ensure_enrichment_origin",
+    "field_history_reason",
     "hold_load_write_lock",
     "inject_enrichment_records",
     "persist_er_models",
     "snapshot_entity_map",
+    "write_field_history_ledger",
     "write_load_side_effects",
 ]

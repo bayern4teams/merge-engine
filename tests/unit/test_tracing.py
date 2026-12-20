@@ -60,11 +60,17 @@ def _reset_tracing_singleton():
     tracing_mod._initialized = False
     tracing_mod._last_attempt_monotonic = 0.0
     tracing_mod._no_key_at_startup = False
+    # FIX-37 globals: without these, _connect_failures accumulates across
+    # tests and the new attempt cap trips mid-class.
+    tracing_mod._connect_failures = 0
+    tracing_mod._connect_gave_up = False
     yield
     tracing_mod._handler = None
     tracing_mod._initialized = False
     tracing_mod._last_attempt_monotonic = 0.0
     tracing_mod._no_key_at_startup = False
+    tracing_mod._connect_failures = 0
+    tracing_mod._connect_gave_up = False
 
 
 class TestTraceConfigInheritance:

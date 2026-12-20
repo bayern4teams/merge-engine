@@ -24,6 +24,39 @@ from src.utils.value_coercion import coerce_value
 logger = logging.getLogger("merge-engine.connectors.postgresql_destination")
 
 
+def _conflict_update_clause(
+    table_name: str,
+    target_columns: list[str],
+    upsert_key: str,
+    column_policies: dict[str, str] | None = None,
+) -> str:
+    """The ``DO UPDATE SET`` clause for an upsert (FIX-43).
+
+    Per column, one of:
+
+    * ``"col" = EXCLUDED."col"``            — only for columns the
+      destination profile opted into (``overwrite``) and for the loader's
+      own ``_``-prefixed provenance metadata, which must describe the run
+      that last wrote the row;
+    * ``"col" = COALESCE("table"."col", EXCLUDED."col")`` — the safe
+      default: the destination's existing value wins, a fresh value only
+      fills a NULL. A later run can never null out or clobber what an
+      earlier run set (the hazard DECISION §22 recorded for the re-run/
+      6-schema wave; owner law: unmerged is better than merged).
+
+    The conflict key itself is never in the SET list."""
+    parts: list[str] = []
+    policies = column_policies or {}
+    for col in target_columns:
+        if col == upsert_key:
+            continue
+        if str(col).startswith("_") or policies.get(col) == "overwrite":
+            parts.append(f'"{col}" = EXCLUDED."{col}"')
+        else:
+            parts.append(f'"{col}" = COALESCE("{table_name}"."{col}", EXCLUDED."{col}")')
+    return ", ".join(parts)
+
+
 def _coerce_to_column_type(
     value: Any, column_type: str, stats: dict[str, int] | None = None
 ) -> Any:
@@ -233,7 +266,7 @@ class PostgreSQLDestinationConnector:
             # Get column info
             cursor.execute(
                 """
-                SELECT column_name, data_type, is_nullable
+                SELECT column_name, data_type, is_nullable, character_maximum_length
                 FROM information_schema.columns
                 WHERE table_schema = %s AND table_name = %s
                 ORDER BY ordinal_position;
@@ -245,6 +278,11 @@ class PostgreSQLDestinationConnector:
                     "name": row[0],
                     "type": self._normalize_type(row[1]),
                     "nullable": row[2] == "YES",
+                    # FIX-38 S1: length limits for aggregate caps (None =
+                    # unbounded/non-text; int-coerced so mocked/str backends
+                    # behave like real psycopg2). One extra SELECT column,
+                    # old shape otherwise unchanged.
+                    "length": int(row[3]) if len(row) > 3 and row[3] is not None else None,
                 }
                 for row in cursor.fetchall()
             ]
@@ -299,6 +337,57 @@ class PostgreSQLDestinationConnector:
                 (self._schema, table_name),
             )
             return {row[0]: row[1] for row in cursor.fetchall()}
+        finally:
+            cursor.close()
+
+    def get_unique_constraints(self, table_name: str) -> list[list[str]]:
+        """Every UNIQUE constraint on the table as its column list.
+
+        FIX-38 S1: the arbiter between "set home" (a junction table may hold
+        N rows per parent) and "satellite" (a UNIQUE scoped to the parent FK
+        plus a value column means at most one row per parent — never a set).
+        The only genuinely new read the cardinality design needed
+        (information_schema already had PK/FK)."""
+        conn = self._ensure_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                """
+                SELECT tc.constraint_name,
+                       array_agg(kcu.column_name ORDER BY kcu.ordinal_position)
+                FROM information_schema.table_constraints tc
+                JOIN information_schema.key_column_usage kcu
+                    ON tc.constraint_name = kcu.constraint_name
+                    AND tc.table_schema = kcu.table_schema
+                WHERE tc.constraint_type = 'UNIQUE'
+                    AND tc.table_schema = %s
+                    AND tc.table_name = %s
+                GROUP BY tc.constraint_name;
+            """,
+                (self._schema, table_name),
+            )
+            return [list(row[1]) for row in cursor.fetchall()]
+        finally:
+            cursor.close()
+
+    def get_enum_values(self, type_name: str) -> list[str]:
+        """Labels of a Postgres enum TYPE, in declaration order (closes the
+        G-10 introspection gap: an enum-aware mapper/guard can now ask the
+        destination what its domain actually allows)."""
+        conn = self._ensure_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                """
+                SELECT e.enumlabel
+                FROM pg_type t
+                JOIN pg_enum e ON e.enumtypid = t.oid
+                WHERE t.typname = %s
+                ORDER BY e.enumsortorder
+            """,
+                (type_name,),
+            )
+            return [row[0] for row in cursor.fetchall()]
         finally:
             cursor.close()
 
@@ -740,6 +829,7 @@ class PostgreSQLDestinationConnector:
         records: list[dict[str, Any]],
         mapping: dict[str, Any] | None = None,
         upsert_key: str = "id",
+        column_policies: dict[str, str] | None = None,
     ) -> dict[str, int]:
         """Upsert records into a PostgreSQL table.
 
@@ -755,6 +845,13 @@ class PostgreSQLDestinationConnector:
             Field mapping used to transform record keys before writing.
         upsert_key : str
             Column to use as the conflict key (default "id").
+        column_policies : dict, optional
+            ``{column: "overwrite"}`` from the destination profile (FIX-43).
+            Columns NOT listed preserve the existing destination value:
+            ``col = COALESCE(table.col, EXCLUDED.col)`` — a re-run can fill
+            NULLs but never clobbers or nulls what an earlier run wrote
+            (owner law: unmerged is better than merged). Provenance metadata
+            (``_``-prefixed) always takes the fresh run.
 
         Returns
         -------
@@ -790,7 +887,7 @@ class PostgreSQLDestinationConnector:
 
         quoted_columns = ", ".join(f'"{c}"' for c in target_columns)
         placeholders = ", ".join(f"%({c})s" for c in target_columns)
-        updates = ", ".join(f'"{c}" = EXCLUDED."{c}"' for c in target_columns if c != upsert_key)
+        updates = _conflict_update_clause(table_name, target_columns, upsert_key, column_policies)
         conflict_action = f"DO UPDATE SET {updates}" if updates else "DO NOTHING"
 
         # xmax = 0 → freshly inserted row; xmax != 0 → updated row.
@@ -879,7 +976,9 @@ class PostgreSQLDestinationConnector:
         target_columns = list(records[0].keys())
         quoted_columns = ", ".join(f'"{c}"' for c in target_columns)
         placeholders = ", ".join(f":{c}" for c in target_columns)
-        updates = ", ".join(f'"{c}" = EXCLUDED."{c}"' for c in target_columns if c != upsert_key)
+        # same COALESCE-preserving default as load_batch (FIX-43): the bulk
+        # path is not a licence to overwrite what an earlier run wrote.
+        updates = _conflict_update_clause(table_name, target_columns, upsert_key)
 
         sql = f"""
             INSERT INTO "{self._schema}"."{table_name}" ({quoted_columns})

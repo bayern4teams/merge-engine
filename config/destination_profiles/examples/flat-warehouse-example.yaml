@@ -1,0 +1,16 @@
+# Example destination profile — flat warehouse shape, FICTIONAL ("northwind-lite").
+# Demonstrates the no-parent-home destination: NO parent_link block means a
+# hierarchy candidate can never split — the run flags
+# "hierarchy candidate collapsed (no parent link home)" instead of writing a
+# silent fat entity.
+destination_profiles:
+  - name: flat-warehouse-example
+    match:
+      database: northwind_lite
+    field_cardinality:
+      order_line: multi
+      warehouse_note: union
+    fan_out_cap: 20
+    aggregate_cap: 2000
+    overwrite_policy:
+      default: preserve

@@ -84,6 +84,117 @@ _last_attempt_monotonic: float = 0.0
 # present but whose stack was unreachable gets the bounded retry below.
 _no_key_at_startup = False
 
+# FIX-37 (live incident): the bounded retry above turned into a warning every
+# 60 s for the REST OF THE DAY while the run continued untraced — loud noise
+# for nobody, and the run report never learned the run was untraced. Three
+# changes, all inside get_trace_handler():
+#   1. explicit off switch: LANGFUSE_ENABLED=false disables tracing cleanly
+#      (one INFO, zero connection attempts, never "degraded");
+#   2. bounded attempts: after LANGFUSE_MAX_CONNECT_ATTEMPTS failed attempts
+#      (default 3; 0 = fail-fast on the first refusal) tracing gives up
+#      PERMANENTLY for the process — one WARNING on the first failure, DEBUG
+#      for the quiet retries, one final WARNING at give-up;
+#   3. tracing_status(): the flag the run report can surface so "completed
+#      UNTRACED" is visible instead of a silent 24 h of refused connections.
+_connect_failures = 0
+_connect_gave_up = False
+_OFF_SWITCH_VALUES = frozenset({"0", "false", "no", "off", "disable", "disabled"})
+_DEFAULT_MAX_CONNECT_ATTEMPTS = 3
+
+
+def _max_connect_attempts() -> int:
+    raw = os.environ.get("LANGFUSE_MAX_CONNECT_ATTEMPTS")
+    if raw is None:
+        return _DEFAULT_MAX_CONNECT_ATTEMPTS
+    try:
+        return int(raw)
+    except ValueError:
+        logger.warning(
+            "LANGFUSE_MAX_CONNECT_ATTEMPTS=%r is not an integer — using the default %d.",
+            raw,
+            _DEFAULT_MAX_CONNECT_ATTEMPTS,
+        )
+        return _DEFAULT_MAX_CONNECT_ATTEMPTS
+
+
+def _explicitly_disabled() -> bool:
+    return os.environ.get("LANGFUSE_ENABLED", "").strip().lower() in _OFF_SWITCH_VALUES
+
+
+def _record_connection_failure(detail: str) -> None:
+    """One loud warning per failure lifecycle, never one per retry tick.
+
+    The old behaviour (WARNING on every failed attempt, forever) trained
+    everyone to ignore the log line while the real problem — the run never
+    being traced — stayed invisible.
+    """
+    global _connect_failures, _connect_gave_up
+    _connect_failures += 1
+    cap = _max_connect_attempts()
+    if _connect_failures >= cap:
+        _connect_gave_up = True
+        logger.warning(
+            "Langfuse tracing PERMANENTLY DISABLED for this process after %d failed "
+            "connection attempt(s) (%s, host=%s) — this run continues UNTRACED. "
+            "Start the stack (`docker compose -f docker/langfuse-compose.yml "
+            "--env-file docker/langfuse.env up -d`) and restart to re-enable, or "
+            "declare the off switch explicitly with LANGFUSE_ENABLED=false.",
+            _connect_failures,
+            detail,
+            os.environ.get("LANGFUSE_HOST"),
+        )
+    elif _connect_failures == 1:
+        logger.warning(
+            "Langfuse unreachable (%s, host=%s) — tracing disabled for now; retrying "
+            "every %.0fs, up to %d attempts, then permanently for this process. "
+            "Until it connects, THIS RUN IS UNTRACED. Is the stack up? "
+            "`docker compose -f docker/langfuse-compose.yml --env-file "
+            "docker/langfuse.env up -d`",
+            detail,
+            os.environ.get("LANGFUSE_HOST"),
+            _RETRY_INTERVAL_SECONDS,
+            cap,
+        )
+    else:
+        logger.debug("Langfuse retry failed (%s) — attempt %d/%d.", detail, _connect_failures, cap)
+
+
+def tracing_status() -> dict[str, Any]:
+    """Machine-readable tracing state for the run report (FIX-37).
+
+    ``degraded`` is the run-report flag: Langfuse WAS configured (public key
+    present, off switch not set) but never connected — a completed run with
+    ``degraded=True`` completed UNTRACED and must not look fully instrumented.
+    """
+    if _handler is not None:
+        return {
+            "enabled": True,
+            "degraded": False,
+            "connection_failures": _connect_failures,
+            "reason": "tracing active",
+        }
+    if _explicitly_disabled():
+        return {
+            "enabled": False,
+            "degraded": False,
+            "connection_failures": _connect_failures,
+            "reason": "explicitly disabled via LANGFUSE_ENABLED",
+        }
+    if _connect_failures:
+        return {
+            "enabled": False,
+            "degraded": True,
+            "connection_failures": _connect_failures,
+            "reason": f"Langfuse configured but unreachable ({_connect_failures} failed attempt(s))",
+        }
+    return {
+        "enabled": False,
+        "degraded": False,
+        "connection_failures": 0,
+        "reason": "LANGFUSE_PUBLIC_KEY not set — tracing not configured",
+    }
+
+
 # Part 1.5 C.6: `_initialized` used to be a permanent one-shot latch — if
 # the app started before the Langfuse stack (docker compose up not yet
 # finished, or not yet started at all), the FIRST auth_check failure
@@ -103,15 +214,28 @@ def get_trace_handler() -> Any:
     """Return the shared Langfuse callback handler, or ``None`` if disabled.
 
     Lazily initialized and cached once a handler is successfully created.
-    Returns ``None`` when no public key is configured (stable — never
-    retried) or when the local Langfuse stack can't be authenticated
-    against (retried at most once per ``_RETRY_INTERVAL_SECONDS``) —
+    Disabled — permanently, with a single loud warning each — when:
+    the explicit off switch ``LANGFUSE_ENABLED=false`` is set, no public key
+    is configured, or ``LANGFUSE_MAX_CONNECT_ATTEMPTS`` (default 3) connection
+    attempts have failed (FIX-37: the pre-fix unbounded 60 s retry loop warned
+    all day without the run ever learning it was untraced). A key that is
+    present but whose stack is momentarily unreachable still retries on the
+    bounded ``_RETRY_INTERVAL_SECONDS`` schedule within the attempt cap —
     tracing never blocks or breaks a merge run either way.
     """
     global _handler, _initialized, _last_attempt_monotonic, _no_key_at_startup
     if _initialized and _handler is not None:
         return _handler
-    if _no_key_at_startup:
+    if _no_key_at_startup or _connect_gave_up:
+        return None
+
+    if _explicitly_disabled():
+        logger.info(
+            "Langfuse tracing disabled (LANGFUSE_ENABLED=false) — explicit off "
+            "switch, no connection attempted; run-report flag: tracing_status()."
+        )
+        _initialized = True
+        _no_key_at_startup = True
         return None
 
     if not _initialized and not os.environ.get("LANGFUSE_PUBLIC_KEY"):
@@ -124,7 +248,7 @@ def get_trace_handler() -> Any:
         now = time.monotonic()
         if now - _last_attempt_monotonic < _RETRY_INTERVAL_SECONDS:
             return None
-        logger.info("Retrying Langfuse connection (previous attempt failed).")
+        logger.debug("Retrying Langfuse connection (previous attempt failed).")
     _initialized = True
     _last_attempt_monotonic = time.monotonic()
 
@@ -134,13 +258,7 @@ def get_trace_handler() -> Any:
 
         client = get_client()  # reads LANGFUSE_PUBLIC_KEY/SECRET_KEY/HOST
         if not client.auth_check():
-            logger.warning(
-                "Langfuse auth_check failed (host=%s) — tracing disabled for now "
-                "(retrying every %.0fs). Is the stack up? `docker compose -f "
-                "docker/langfuse-compose.yml --env-file docker/langfuse.env up -d`",
-                os.environ.get("LANGFUSE_HOST"),
-                _RETRY_INTERVAL_SECONDS,
-            )
+            _record_connection_failure("auth_check failed")
             _handler = None
             return None
 
@@ -150,12 +268,7 @@ def get_trace_handler() -> Any:
             os.environ.get("LANGFUSE_HOST"),
         )
     except Exception as exc:  # never let tracing setup crash the app
-        logger.warning(
-            "Langfuse tracing setup failed (%s) — continuing untraced for now "
-            "(retrying every %.0fs).",
-            exc,
-            _RETRY_INTERVAL_SECONDS,
-        )
+        _record_connection_failure(f"setup failed: {exc}")
         _handler = None
 
     return _handler

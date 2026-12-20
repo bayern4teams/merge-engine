@@ -1,0 +1,38 @@
+# Example destination profile — FICTIONAL destination ("acme_knowledgebase").
+# This file is DATA, not configuration: copy it, rename the match block to
+# your destination's coordinates, and drop the copy in
+# config/destination_profiles/. Nothing in src/ reads this file by name.
+#
+# Every destination-specific merge semantic lives here and ONLY here
+# (owner law: the engine stays destination-agnostic).
+destination_profiles:
+  - name: acme-hub-example
+    match:
+      database: acme_knowledgebase # fictional destination database
+      schema: core
+    # S3 declarations (highest precedence for the cardinality classifier):
+    # table OR table.column -> single | multi | aggregate | union.
+    field_cardinality:
+      contact_channel: multi # junction set: N rows per parent
+      social_profile: multi
+      organization.description: union # combine all member texts (else longest)
+    normalization: v1 # phone/email/url fold registry version
+    # Hierarchy home (root + branches). Needed ONLY when the destination
+    # has no FK-constrained self-parent column; with one, structure
+    # detection enables it with zero config.
+    parent_link:
+      table: organization
+      column: parent_organization_id
+      branch_home: # optional; absent = branches are plain child rows
+        table: organization_location
+        discriminator: location_type
+    fan_out_cap: 50 # per-parent distinct values before the anomaly FLAG fires
+    aggregate_cap: null # null = the destination column's own length limit
+    # Re-run overwrite hazard: default preserve (a later run never clobbers
+    # nor nulls what an earlier run wrote); opt columns in to overwrite.
+    overwrite_policy:
+      default: preserve
+      columns:
+        organization.website: overwrite
+      tables:
+        sync_stamp: overwrite
