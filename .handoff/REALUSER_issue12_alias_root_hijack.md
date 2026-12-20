@@ -24,3 +24,9 @@ Found: 2026-12-20, run `wf_757fb7c8` (owner-driven rerun on the merged tip `03d2
 
 ## Owner context
 Owner deliberately re-runs against the correct 12-table mirror for this validation phase; the 44-table product contract is a FUTURE test worth doing after this fix (it already paid for itself once by exposing this bug).
+
+## AMENDED 2026-12-20 15:13 — bug is ALWAYS-ON + NON-DETERMINISTIC (run wf_d917f2c7)
+Owner re-ran; destination was still the same product contract (32 base tables — mirror not restored). Hijack repeated (roots company_alias/person_alias, company/person absent). NEW finding: tree node names DIFFERED between the two runs on byte-identical inputs —
+- 14:55: company_technographic / company_financial / company_investor / company_employee_category
+- 15:13: technographics / finance / investor / employee_category (company_investor node absent entirely)
+=> dependency-tree identity is LLM-whim non-deterministic on a wide destination contract, not merely alias-hijacked. Edge count was right this time (12), roots still wrong. Fix 1 must therefore produce DETERMINISTIC source-canonical keys independent of LLM output and destination contract breadth. Replay/profile/ledger keying assumes stable entity identity — this violates it at the gate.
