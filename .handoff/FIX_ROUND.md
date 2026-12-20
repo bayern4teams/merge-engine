@@ -788,3 +788,22 @@ No suite re-run (evidence FROZEN per ruling 7). No code change. Doc + ledger onl
   RED (declaration check failed pre-fix) -> GREEN (2 passed): pandas in
   pyproject AND generated requirements; _bulk_insert(2000 rows) engages the
   batch path with no fallback warning.
+
+## FIX-52 [HARNESS BUILT — ACCEPTANCE PENDING A/D BLOCKS] 2026-12-20 (wave 2)
+- EVIDENCE NOTE (unchanged, see wave header): logs/spool/wf_c45822d1.duckdb is NOT
+  on this machine; the harness is built on the owner-reviewed adjudication sheet
+  (committed) instead of the live spool. If the owner re-supplies the spool, the
+  harness expectations apply to it unchanged.
+- scripts/build_replay_golden.py -> tests/eval/fixtures/replay_c458.json:
+  339 adjudicated pairs (301 separate / 15 merge / 23 human = sheet B.0 exactly),
+  26 cluster verdicts, 15 forensics mechanism cases with field values.
+- scripts/replay_c458_acceptance.py: pair-level replay through the planned
+  deterministic decider (src/mcp_server/tools/entity_adjudication.decide_pair —
+  R1/R2/R3 per adjudication sheet §C). Today: RED by construction (module absent;
+  exit 1, harness proves the gate exists, not that it passes).
+- tests/eval/test_replay_c458.py: hard pytest gate, SKIPs while decider unshipped,
+  becomes acceptance gate the moment FIX-09..12 land.
+- Cluster-split replay clause ("26 megaclusters split per adjudication", DISH
+  stays TWO): pair-granularity expectations are encoded via the 339 pairs +
+  mechanism pins; full cluster-replay on the live spool stays pending on the
+  missing artifact (QUESTIONS Q1).
