@@ -191,6 +191,16 @@ multi-website / 32 multi-foundingdate / union desc 8.7k chars).
 54. [OPEN] FIX-55 learnings #1-#42 cross-check: skim each learning title; if its defect has no ledger
     item, add it (prevents silent coverage gaps in this wave).
 
+56. [OPEN] FIX-56 p16 giant-cluster cost gate is borderline-red (owner-ruled class):
+   test_r2_giant_cluster_cost_is_near_linear_past_ten_thousand_names XPASSes strict on fast runners —
+   ratio measured 27.8x vs threshold 20x locally, only 1.4x margin; fail/pass/fail/fail today. ROOT
+   ISSUE: wall-clock assert is machine-speed-dependent, not machine-invariant. OWNER LAW: do NOT just
+   raise the ratio number (threshold changes = owner call, L1). Deterministic rework options (from
+   LESSONS p16 entry, endorsed by prompt-4 agent): count str.find/parse operations instead of time, OR
+   fit the exponent from three sizes instead of one ratio, OR raise n-scale until the quadratic term
+   dominates. Acceptance: the test cannot pass/fail based on runner speed.
+   Also: while FIX-01..05 reduce actual cluster cost, re-check this gate afterwards.
+
 ## Fixer contract
 - New branch from `feat/part1-fixes` AFTER the 4 repo-setup agent prompts (1-4) have merged (owner
   runs them first); suggested name: `fix/full-wave-2026-12`. Grouped clean commits,
