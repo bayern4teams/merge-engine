@@ -22,6 +22,11 @@ Checks:
 4. House style: every file directly under src/orchestrator/nodes/ (except
    __init__.py) must log both "ENTER <name>" and "EXIT <name>" via
    logger.debug.
+5. No destination/source-specific string literals in src/ (FIX-54, owner law
+   D-6: "app should completely be general, not database specific"). Banned
+   product names + schema-qualified-name patterns live in the data-driven
+   registry scripts/lint_arch_tokens.yaml; pre-existing hits ride the
+   baseline like everything else, a NEW one fails the gate.
 
 Findings are checked against arch-lint-baseline.txt, the same ratchet used
 for mypy-baseline.txt: a NEW violation fails the check; an existing,
@@ -35,12 +40,16 @@ Usage: python scripts/lint_arch.py
 from __future__ import annotations
 
 import ast
+import re
 import sys
 from pathlib import Path
+
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 BASELINE_PATH = ROOT / "arch-lint-baseline.txt"
+TOKENS_PATH = ROOT / "scripts" / "lint_arch_tokens.yaml"
 
 # ── Layering ────────────────────────────────────────────────────────────
 
@@ -252,12 +261,97 @@ def load_baseline() -> set[str]:
     }
 
 
+# ── FIX-54: no destination/source-specific string literals in src/ ───────
+#
+# Owner law D-6 ("app should completely be general, not database specific";
+# FIX_MASTER_LEDGER) previously lived only in prose, and destination/source
+# product names leaked into literals anyway. Error strings here deliberately
+# carry NO line number: the ratchet matches the full string against the
+# baseline, and a line-numbered key would silently "grow" the baseline every
+# time an unrelated edit shifts a line — the file+name key stays stable and
+# the fix is per-file anyway (grep the token in the named file).
+
+
+def load_token_registry(
+    registry_path: Path = TOKENS_PATH,
+) -> tuple[list[tuple[str, re.Pattern[str]]], list[re.Pattern[str]]]:
+    """Load the data-driven registry; a missing/empty registry is a hard
+    error — an empty list would silently pass every literal and reopen the
+    gate it is supposed to enforce."""
+    if not registry_path.exists():
+        raise FileNotFoundError(
+            f"FIX-54 token registry missing at {registry_path} — the "
+            "destination/source-literal gate would silently pass everything."
+        )
+    data = yaml.safe_load(registry_path.read_text(encoding="utf-8")) or {}
+    tokens = [str(t).lower() for t in (data.get("tokens") or [])]
+    patterns = [str(p) for p in (data.get("schema_qualified_patterns") or [])]
+    if not tokens or not patterns:
+        raise ValueError(
+            f"FIX-54 token registry {registry_path} must define non-empty "
+            "'tokens' and 'schema_qualified_patterns'."
+        )
+    # Non-alphanumeric boundaries (not \\b): `mobin_schema_v8` must trip the
+    # `mobin` token too — underscore is \\w and would hide it behind \\b.
+    token_res = [
+        (name, re.compile(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])", re.IGNORECASE))
+        for name in tokens
+    ]
+    qual_res = [re.compile(p) for p in patterns]
+    return token_res, qual_res
+
+
+def check_no_destination_specific_literals(
+    errors: list[str],
+    src_dir: Path = SRC,
+    registry_path: Path = TOKENS_PATH,
+) -> None:
+    token_res, qual_res = load_token_registry(registry_path)
+    for py_file in sorted(src_dir.rglob("*.py")):
+        try:
+            display = py_file.relative_to(ROOT)
+        except ValueError:
+            display = py_file
+        tree = ast.parse(py_file.read_text(encoding="utf-8"))
+        flagged: set[str] = set()
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
+                continue
+            text = node.value
+            for name, rx in token_res:
+                if name in flagged or not rx.search(text):
+                    continue
+                flagged.add(name)
+                errors.append(
+                    f"{display}: rule 'no destination/source-specific string "
+                    f"literal in src/ (FIX-54/D-6: product names belong in "
+                    f"config/profiles/, not in code)' - banned token '{name}' "
+                    f"appears in a string literal in this file. Fix: grep "
+                    f"'{name}' in this file and move the name into a "
+                    f"destination/source profile read from config."
+                )
+            for rx in qual_res:
+                m = rx.search(text)
+                if m is None or m.group(0) in flagged:
+                    continue
+                flagged.add(m.group(0))
+                errors.append(
+                    f"{display}: rule 'no destination/source-specific string "
+                    f"literal in src/ (FIX-54/D-6: product names belong in "
+                    f"config/profiles/, not in code)' - schema-qualified name "
+                    f"'{m.group(0)}' baked into a string literal. Fix: take "
+                    f"the schema/table identity from the destination profile "
+                    f"or connection config, never a literal."
+                )
+
+
 def main() -> int:
     errors: list[str] = []
     check_layering(errors)
     check_no_new_module_mutable_state(errors)
     check_no_module_scope_compile(errors)
     check_node_enter_exit_logging(errors)
+    check_no_destination_specific_literals(errors)
 
     baseline = load_baseline()
     new_errors = [e for e in errors if e not in baseline]

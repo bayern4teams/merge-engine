@@ -8,6 +8,7 @@ They use LangGraph's interrupt mechanism.
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any
 
 from src.orchestrator.nodes.load_data import (
@@ -225,6 +226,149 @@ def _auto_match_stats(state: dict[str, Any]) -> dict[str, int]:
     }
 
 
+def _cluster_anomaly_rows(
+    entity_type: str,
+    clusters: list[dict[str, Any]],
+    records_by_id: dict[str, dict[str, Any]],
+    stats: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """FIX-08: the anomaly table the matches gate opens with.
+
+    Review must START from anomalies, not scroll to them: every multi-record
+    cluster of this entity, largest share first, with the mechanism labels
+    that built it (evidence methods + the §C adjudication rules recorded on
+    the run) and the flag state from the same label-free quality signals the
+    pre-load gate computes. Share uses the pre-load definition —
+    ``(size-1) / (clustered-1)`` — so the two gates' numbers agree.
+
+    Display-only: nothing here steers the engine, so it carries no decision
+    threshold of its own.
+    """
+    from src.mcp_server.tools.cluster_quality import quality_signals
+
+    multi = [c for c in clusters or [] if len(c.get("record_ids") or []) > 1]
+    if not multi:
+        return []
+    names = {
+        rid: str((records_by_id.get(rid) or {}).get("name") or "") or None
+        for rid in (r for c in clusters or [] for r in (c.get("record_ids") or []))
+    }
+    flagged = set(quality_signals(clusters or [], names).get("flagged_clusters") or [])
+    clustered = sum(len(c.get("record_ids") or []) for c in clusters or [])
+    adjudications = stats.get("pair_adjudications") or {}
+    rows: list[dict[str, Any]] = []
+    for cluster in multi:
+        record_ids = [str(r) for r in cluster.get("record_ids") or []]
+        evidence_pairs = (cluster.get("match_evidence") or {}).get("pairs") or []
+        methods = sorted(
+            {
+                str(p.get("method") or "").strip()
+                for p in evidence_pairs
+                if str(p.get("method") or "").strip()
+            }
+        )
+        members = set(record_ids)
+        rules = sorted(
+            {
+                str(v.get("rule") or "")
+                for k, v in adjudications.items()
+                if isinstance(v, dict)
+                and v.get("rule")
+                and (
+                    (
+                        isinstance(k, (list, tuple))
+                        and len(k) == 2
+                        and k[0] in members
+                        and k[1] in members
+                    )
+                    or (
+                        isinstance(k, str)
+                        and "|" in k
+                        and k.split("|", 1)[0] in members
+                        and k.split("|", 1)[1] in members
+                    )
+                )
+            }
+        )
+        linkages = [
+            p.get("confidence")
+            for p in evidence_pairs
+            if isinstance(p.get("confidence"), (int, float))
+        ]
+        size = len(record_ids)
+        rows.append(
+            {
+                "entity_type": entity_type,
+                "cluster_id": cluster.get("cluster_id", ""),
+                "size": size,
+                "share": (size - 1) / (clustered - 1) if clustered > 1 else 0.0,
+                "avg_linkage": (sum(linkages) / len(linkages)) if linkages else None,
+                "mechanisms": methods,
+                "adjudication_rules": rules,
+                "flagged": str(cluster.get("cluster_id") or "") in flagged,
+            }
+        )
+    rows.sort(key=lambda r: (-r["size"], r["cluster_id"]))
+    return rows
+
+
+def _invalidate_pending_after_splits(
+    materialised: dict[str, list[dict[str, Any]]],
+    decisions: list[dict[str, Any]],
+    resolution_stats: dict[str, Any],
+) -> dict[str, Any]:
+    """FIX-14: a split makes pending band pairs about the old cluster moot.
+
+    ``resolution_stats[entity]['pending_merge_candidates']`` is the source of
+    truth the gate and unify read. When a reviewer splits a cluster, every
+    pending pair touching a member of that cluster is either already settled
+    (both sides landed in one new partition) or now crosses a boundary the
+    reviewer drew — either way it must be invalidated at the source, never
+    re-offered. The per-entity count lands on the stats as
+    ``pending_invalidated_by_splits`` so the next payload shows the bookkeeping.
+    """
+    from src.orchestrator.utils.cluster_edits import _KEEP, _SPLIT
+
+    by_cid: dict[str, dict[str, Any]] = {}
+    for entry in decisions or []:
+        if isinstance(entry, dict) and str(entry.get("cluster_id") or "").strip():
+            by_cid[str(entry["cluster_id"]).strip()] = entry
+    if not by_cid:
+        return resolution_stats or {}
+
+    new_stats: dict[str, Any] = dict(resolution_stats or {})
+    for entity_type, clusters in (materialised or {}).items():
+        touched: set[str] = set()
+        for cluster in clusters or []:
+            decision = by_cid.get(str(cluster.get("cluster_id") or "").strip())
+            if decision is None:
+                continue
+            action = str(decision.get("action") or "").strip().lower()
+            if action in _SPLIT or action not in _KEEP:
+                # unknown actions split too (cluster_edits' non-recoverable-merge rule)
+                touched.update(str(r) for r in cluster.get("record_ids") or [])
+        stats = new_stats.get(entity_type)
+        if not isinstance(stats, dict) or not touched:
+            continue
+        candidates = stats.get("pending_merge_candidates") or []
+        survivors, dropped = [], 0
+        for pair in candidates:
+            ids = {str(r) for r in pair.get("record_ids") or []}
+            if ids & touched:
+                dropped += 1
+            else:
+                survivors.append(pair)
+        if dropped:
+            new_stats[entity_type] = {
+                **stats,
+                "pending_merge_candidates": survivors,
+                "pending_invalidated_by_splits": (
+                    int(stats.get("pending_invalidated_by_splits") or 0) + dropped
+                ),
+            }
+    return new_stats
+
+
 def _build_matches_interrupt(state: dict[str, Any]) -> dict[str, Any]:
     """The payload the match gate shows. Shared with the workflow manager
     (Phase 2.1 of the fix-bugs follow-up plan) — this node's own body used
@@ -328,6 +472,56 @@ def _build_matches_interrupt(state: dict[str, Any]) -> dict[str, Any]:
         if stats.get("band_summary")
     }
 
+    # FIX-08: the anomaly table — review starts here, at the clusters most
+    # likely wrong (size, share, avg linkage, mechanisms), not at page 10.
+    cluster_anomalies: list[dict[str, Any]] = []
+    for entity_type in entity_clusters:
+        clusters = clusters_for(state, entity_type)
+        multi_ids = [
+            rid for c in clusters if len(c.get("record_ids") or []) > 1 for rid in c["record_ids"]
+        ]
+        if not multi_ids:
+            continue
+        records_by_id = entity_records_by_id(state, entity_type, multi_ids)
+        cluster_anomalies.extend(
+            _cluster_anomaly_rows(
+                entity_type,
+                clusters,
+                records_by_id,
+                (state.get("resolution_stats") or {}).get(entity_type) or {},
+            )
+        )
+    cluster_anomalies.sort(key=lambda r: (-r["size"], r["entity_type"], r["cluster_id"]))
+
+    # FIX-14: pending pairs invalidated by applied cluster splits, at the
+    # source of truth — surfaced so the reviewer sees the bookkeeping.
+    invalidated_by_splits = {
+        entity_type: int(stats["pending_invalidated_by_splits"])
+        for entity_type, stats in (state.get("resolution_stats") or {}).items()
+        if isinstance(stats, dict) and stats.get("pending_invalidated_by_splits")
+    }
+
+    # FIX-36: decision memory bookkeeping (opt-in; default off). Hits are the
+    # pairs a previous run's human already answered, applied without asking;
+    # misses are the band pairs still pending for THIS gate. The block is
+    # present only when memory is enabled, so an off run shows nothing.
+    memory_enabled = bool(
+        state.get("decision_memory_path") or os.environ.get("MERGE_ENGINE_DECISION_MEMORY")
+    )
+    decision_memory: dict[str, Any] | None = None
+    if memory_enabled:
+        hits = sum(
+            int((stats or {}).get("decisions_from_memory") or 0)
+            for stats in (state.get("resolution_stats") or {}).values()
+            if isinstance(stats, dict)
+        )
+        misses = sum(
+            len((stats or {}).get("pending_merge_candidates") or [])
+            for stats in (state.get("resolution_stats") or {}).values()
+            if isinstance(stats, dict)
+        )
+        decision_memory = {"enabled": True, "hits": hits, "misses": misses}
+
     # F4 (I-10): entities whose scores did NOT come from a fitted match
     # model (degenerate fit discarded, or too little data to fit at all).
     # The reviewer of this gate must see that a fallback scored the pairs —
@@ -365,6 +559,9 @@ def _build_matches_interrupt(state: dict[str, Any]) -> dict[str, Any]:
             else "",
             "band_summary": band_summary,
             "scoring_fallbacks": scoring_fallbacks,
+            "cluster_anomalies": cluster_anomalies,
+            "pending_invalidated_by_splits": invalidated_by_splits,
+            "decision_memory": decision_memory,
         },
     }
 
@@ -405,6 +602,15 @@ async def human_review_matches(state: dict[str, Any]) -> dict[str, Any]:
         rebuilt, stats, split_pairs = apply_cluster_decisions(
             materialised, human_feedback["cluster_decisions"]
         )
+        # FIX-14: pairs pending in the review band that touched a split
+        # cluster are moot at the source of truth now — invalidate them before
+        # anything downstream (gate rebuild, unify, next payload) can re-offer
+        # them as merge candidates for members the reviewer just pulled apart.
+        resolution_stats = _invalidate_pending_after_splits(
+            materialised,
+            human_feedback["cluster_decisions"],
+            state.get("resolution_stats") or {},
+        )
         rebuilt = {
             e: store_clusters(
                 run_id,
@@ -416,7 +622,7 @@ async def human_review_matches(state: dict[str, Any]) -> dict[str, Any]:
             for e, cs in rebuilt.items()
         }
         logger.info("Cluster decisions applied: %s", stats)
-        return {
+        update = {
             "entity_clusters": rebuilt,
             # Phase 7.2: preserved so a human split is queryable in
             # merge_engine_merge_audit like any other merge decision, instead
@@ -425,6 +631,9 @@ async def human_review_matches(state: dict[str, Any]) -> dict[str, Any]:
             # this to the existing accumulated list.
             "human_split_pairs": split_pairs,
         }
+        if resolution_stats != (state.get("resolution_stats") or {}):
+            update["resolution_stats"] = resolution_stats
+        return update
 
     logger.debug("Interrupting at human_review_matches checkpoint")
     logger.debug("EXIT human_review_matches (interrupt)")

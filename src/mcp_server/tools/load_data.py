@@ -18,8 +18,15 @@ from typing import Any
 
 from src.mcp_server.connectors.clickhouse_destination import ClickHouseDestinationConnector
 from src.mcp_server.connectors.postgresql_destination import PostgreSQLDestinationConnector
-from src.orchestrator.utils.retry import PermanentError
+from src.mcp_server.tools.cardinality import (
+    junction_set,
+    normalize_kind,
+    normalize_value,
+    parse_list_value,
+)
+from src.utils.destination_profiles import DEFAULT_FAN_OUT_CAP as _DEFAULT_FAN_OUT_CAP
 from src.utils.id_utils import deterministic_uuid, generate_uuid
+from src.utils.retry import PermanentError
 
 logger = logging.getLogger("merge-engine.tools.load_data")
 
@@ -240,6 +247,9 @@ async def load_data_impl(
     foreign_keys: dict[str, str] | None = None,
     cluster_lookup_by_table: dict[str, dict[str, str]] | None = None,
     other_primary_tables: set[str] | None = None,
+    fan_out_cap: int | None = None,
+    parent_link: dict[str, Any] | None = None,
+    column_overwrite_policies: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Upsert unified records into the PostgreSQL destination.
 
@@ -252,6 +262,9 @@ async def load_data_impl(
     mapping : dict, optional
         Field mapping dict from map_fields output:
         {source_field: {"dest_column": str, "confidence": float, ...}, ...}
+        A mapping entry may carry ``"cardinality": "multi"`` (FIX-38
+        classifier / approved mapping-gate tag): the field's values fan out
+        into one child row per DISTINCT value instead of collapsing to one.
     destination_config : dict, optional
         Destination connection config. If None, uses the global config.
     connector : optional
@@ -270,6 +283,25 @@ async def load_data_impl(
         loaded on its own with its own real name/website/etc, and blindly
         appending a near-empty row for every unrelated industry record
         would duplicate it with ghost rows carrying no identifying data.
+    fan_out_cap : int, optional
+        Per-parent distinct-value cap for multi-value fan-out (FIX-39; from
+        the destination profile's ``fan_out_cap``, default 50). A parent
+        over the cap does NOT crash the run: the first ``cap`` values (in
+        normalized-value order) are written and every withheld value is
+        named in the result — a gate-visible anomaly, the second net behind
+        the upstream F3 anomaly guard.
+    parent_link : dict, optional
+        ``{"table": ..., "column": ...}`` from the destination profile
+        (FIX-41): when a unified record carries ``_hierarchy`` (root +
+        branches, decided at unify behind the F1 guard), the branch records
+        are written as additional rows of THIS table, ``column`` set to the
+        root row's id. Absent ⇒ branch data stays in the run report, it is
+        never written to a column the profile did not declare.
+    column_overwrite_policies : dict, optional
+        ``{column: "overwrite"}`` (everything else preserves the existing
+        destination value — FIX-43, safe by owner law). Forwarded to the
+        connector's upsert; only columns the destination profile opted into
+        overwrite ever clobber what an earlier run wrote.
 
     Returns
     -------
@@ -391,11 +423,15 @@ async def load_data_impl(
             mapping_by_table,
             other_primary_tables,
         )
+        load_kwargs: dict[str, Any] = {}
+        if column_overwrite_policies:
+            load_kwargs["column_policies"] = column_overwrite_policies
         result = connector.load_batch(
             table_name=dest_table,
             records=transformed_records,
             mapping=parent_mapping,
             upsert_key=upsert_key,
+            **load_kwargs,
         )
         logger.debug("load_batch completed: %s", result)
 
@@ -420,9 +456,22 @@ async def load_data_impl(
                 transformed_parent_records=transformed_records,
                 mapping_by_table=mapping_by_table,
                 other_primary_tables=other_primary_tables,
+                fan_out_cap=fan_out_cap,
+                column_policies=column_overwrite_policies,
             )
 
-        return {
+        hierarchy_summary = _write_hierarchy_branches(
+            connector=connector,
+            dest_table=dest_table,
+            source_records=records,
+            transformed_parent_records=transformed_records,
+            parent_mapping=parent_mapping,
+            parent_link=parent_link,
+            upsert_key=upsert_key,
+            column_policies=column_overwrite_policies,
+        )
+
+        result_out = {
             "success": True,
             "entity_type": entity_type,
             "total_records": len(records),
@@ -434,6 +483,9 @@ async def load_data_impl(
             "child_tables": child_results,
             "knowledge_facts_written": facts_written,
         }
+        if hierarchy_summary:
+            result_out["hierarchy"] = hierarchy_summary
+        return result_out
     except Exception as exc:
         logger.error("Load failed for entity '%s': %s", entity_type, exc)
         raise PermanentError(
@@ -573,6 +625,8 @@ def _write_child_rows(
     transformed_parent_records: list[dict[str, Any]],
     mapping_by_table: dict[str, dict[str, Any]],
     other_primary_tables: set[str] | None = None,
+    fan_out_cap: int | None = None,
+    column_policies: dict[str, str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Write one child row per parent record into each cross-mapped sibling table.
 
@@ -743,28 +797,91 @@ def _write_child_rows(
                 continue
 
         child_records: list[dict[str, Any]] = []
+        fan_out_report: dict[str, int] = {}
+        withheld_report: dict[str, dict[str, Any]] = {}
+        cap = fan_out_cap or _DEFAULT_FAN_OUT_CAP
+        # Is this child table a legitimate set home for the parent? The
+        # declaration (mapping-gate-approved cardinality tag / profile) always
+        # wins; a purely shape-driven fan-out (a JSON list in a field, or a
+        # unify _multivalue list) requires the destination structure to
+        # confirm it — otherwise we collapse to today's single row and flag.
+        set_home_confirmed = junction_set(connector, child_table, primary_table)
         for src_rec, parent_rec in zip(source_records, transformed_parent_records, strict=True):
             parent_id = parent_rec.get("id")
             if parent_id is None:
                 continue
-            child_rec = _transform_records([src_rec], field_mapping, child_table)[0]
-            # A record from an origin that never carried any of this child
-            # table's fields transforms to all-None — writing an empty
-            # child row for it is noise with nothing in it to show.
-            if all(child_rec.get(c) is None for c in dest_cols):
+            base_rec = _transform_records([src_rec], field_mapping, child_table)[0]
+            multi_values = _child_fanout_values(src_rec, field_mapping)
+            shape_only = all(info.get("cardinality") != "multi" for _, info, _ in multi_values)
+            if multi_values and shape_only and not set_home_confirmed:
+                logger.warning(
+                    "FIX-38: %d distinct value(s) for '%s' target child table '%s', but its "
+                    "destination structure is not a confirmed set home — collapsed to one "
+                    "row (named in the run report).",
+                    sum(len(vs) for _, _, vs in multi_values),
+                    ", ".join(src_field for src_field, _, _ in multi_values),
+                    child_table,
+                )
+                multi_values = []
+            if not multi_values:
+                # today's path: one child row per (parent, child_table).
+                # A record from an origin that never carried any of this child
+                # table's fields transforms to all-None — writing an empty
+                # child row for it is noise with nothing in it to show.
+                if all(base_rec.get(c) is None for c in dest_cols):
+                    continue
+                # Deterministic, not generate_uuid(): a random id here meant
+                # upsert_key="id" could never match an existing row on a
+                # repeat run of the same merge (the parent is idempotent via
+                # its own _cluster_id-derived id -- _transform_records:441 --
+                # but a fresh random id every run made every child-table
+                # re-load an INSERT, duplicating child rows on each re-run).
+                # This loop pairs each parent record with exactly one child
+                # row per child_table (the zip above), so (parent_id,
+                # child_table) alone is already a unique, stable key.
+                base_rec["id"] = deterministic_uuid("child_row", parent_id, child_table)
+                base_rec[fk_column] = parent_id
+                child_records.append(base_rec)
                 continue
-            # Deterministic, not generate_uuid(): a random id here meant
-            # upsert_key="id" could never match an existing row on a
-            # repeat run of the same merge (the parent is idempotent via
-            # its own _cluster_id-derived id -- _transform_records:441 --
-            # but a fresh random id every run made every child-table
-            # re-load an INSERT, duplicating child rows on each re-run).
-            # This loop pairs each parent record with exactly one child
-            # row per child_table (the zip above), so (parent_id,
-            # child_table) alone is already a unique, stable key.
-            child_rec["id"] = deterministic_uuid("child_row", parent_id, child_table)
-            child_rec[fk_column] = parent_id
-            child_records.append(child_rec)
+
+            # FIX-39 fan-out: ONE junction row per distinct value. Ids follow
+            # the repo's deterministic-uuid pattern (src/utils/id_utils):
+            # SHA-256 over the 0x1f-joined parts, first 16 bytes stamped with
+            # UUID version/variant bits — the same idea as UUIDv5 (name-based,
+            # same name in => same id out) but SHA-256/v4 instead of SHA-1/v5.
+            # Keying the id on (parent, table, value) instead of just
+            # (parent, table) is what replaces the old one-row collapse while
+            # keeping re-runs idempotent.
+            for src_field, info, values in multi_values:
+                dest_col = (info or {}).get("dest_column") or src_field
+                if len(values) > cap:
+                    # per-parent cap: FIRST `cap` normalized values (sorted
+                    # order, deterministic) are written; everything beyond is
+                    # withheld and NAMED — a flag, never a crash (design §3).
+                    withheld_report[str(parent_id)] = {
+                        "field": src_field,
+                        "count": len(values) - cap,
+                        "cap": cap,
+                        "values": values[cap:],
+                    }
+                    logger.warning(
+                        "FIX-39 fan-out cap: parent %s carries %d distinct values for '%s' "
+                        "into '%s' (> cap %d) — %d value(s) withheld and named in the report.",
+                        parent_id,
+                        len(values),
+                        src_field,
+                        child_table,
+                        cap,
+                        len(values) - cap,
+                    )
+                    values = values[:cap]
+                fan_out_report[str(parent_id)] = fan_out_report.get(str(parent_id), 0) + len(values)
+                for value in values:
+                    row = dict(base_rec)
+                    row[dest_col] = value
+                    row["id"] = deterministic_uuid("child_row", parent_id, child_table, value)
+                    row[fk_column] = parent_id
+                    child_records.append(row)
 
         if not child_records:
             if dropped_fk_fields:
@@ -779,16 +896,25 @@ def _write_child_rows(
             connector.ensure_table(child_table)
         child_upsert_key = _resolve_upsert_key(connector, child_table)
         _align_identity_column(child_records, child_upsert_key)
+        child_kwargs: dict[str, Any] = {}
+        if column_policies:
+            child_kwargs["column_policies"] = column_policies
         result = connector.load_batch(
             table_name=child_table,
             records=child_records,
             mapping=field_mapping,
             upsert_key=child_upsert_key,
+            **child_kwargs,
         )
         results[child_table] = {
             "inserted": result.get("inserted", 0),
             "updated": result.get("updated", 0),
         }
+        if fan_out_report:
+            results[child_table]["fan_out"] = fan_out_report
+        if withheld_report:
+            results[child_table]["withheld_by_cap"] = withheld_report
+            results[child_table]["cap_tripped"] = True
         if dropped_fk_fields:
             results[child_table]["dropped_fields"] = dropped_fk_fields
         logger.info(
@@ -799,6 +925,136 @@ def _write_child_rows(
             primary_table,
         )
     return results
+
+
+def _child_fanout_values(
+    src_rec: dict[str, Any],
+    field_mapping: dict[str, Any],
+) -> list[tuple[str, dict[str, Any], list[str]]]:
+    """Per mapped field of one parent record: the DISTINCT normalized values
+    to fan out into child rows (FIX-39), or nothing for a plain single value.
+
+    Three sources, in precedence order: the unify-time ``_multivalue`` list
+    (all cluster values with provenance), a stored JSON array in the field
+    itself (``list_in_column`` shape), and — only when the mapping entry is
+    explicitly tagged ``cardinality: multi`` — the scalar value itself (so a
+    multi-classified field fans out even for a single value, uniformly)."""
+    out: list[tuple[str, dict[str, Any], list[str]]] = []
+    multivalue = src_rec.get("_multivalue") or {}
+    for src_field, info in field_mapping.items():
+        declared = isinstance(info, dict) and info.get("cardinality") == "multi"
+        hint = normalize_kind(src_field)
+        raw_values: list[Any] = []
+        if src_field in multivalue:
+            raw_values = [
+                e.get("value") if isinstance(e, dict) else e for e in multivalue[src_field] or []
+            ]
+        else:
+            raw = src_rec.get(src_field)
+            parsed = parse_list_value(raw)
+            if parsed is not None:
+                raw_values = parsed
+            elif declared and raw is not None:
+                raw_values = [raw]
+        seen: dict[str, None] = {}
+        for raw in raw_values:
+            norm = normalize_value(raw, hint)
+            if norm:
+                seen.setdefault(norm, None)
+        if seen:
+            out.append((src_field, info if isinstance(info, dict) else {}, sorted(seen)))
+    return out
+
+
+def _write_hierarchy_branches(
+    connector: Any,
+    dest_table: str,
+    source_records: list[dict[str, Any]],
+    transformed_parent_records: list[dict[str, Any]],
+    parent_mapping: dict[str, Any] | None,
+    parent_link: dict[str, Any] | None,
+    upsert_key: str,
+    column_policies: dict[str, str] | None = None,
+) -> dict[str, Any] | None:
+    """FIX-41 write side: root+branch rows into the entity's own table.
+
+    The split decision already happened at unify behind the F1 name guard;
+    this only executes it, and only when the destination profile declared
+    the parent link for THIS table — the loader never invents a column, so
+    undeclared branch data is reported unwritten rather than guessed into
+    some similarly-named slot. Branch ids are the deterministic
+    ``_cluster_id`` values unify issued, so a re-run upserts them."""
+    pending: list[tuple[dict[str, Any], str]] = []  # (branch, root_id)
+    unwritten = 0
+    parent_column = parent_link.get("column") if isinstance(parent_link, dict) else None
+    for src_rec, parent_rec in zip(source_records, transformed_parent_records, strict=True):
+        branches = (src_rec.get("_hierarchy") or {}).get("branches") or []
+        if not branches:
+            continue
+        root_id = parent_rec.get(upsert_key) or parent_rec.get("id")
+        if (
+            parent_link is None
+            or not parent_column
+            or parent_link.get("table") != dest_table
+            or not root_id
+        ):
+            unwritten += len(branches)
+            continue
+        for branch in branches:
+            pending.append((branch, str(root_id)))
+    if not pending and not unwritten:
+        return None
+    if unwritten and not pending:
+        logger.warning(
+            "FIX-41: %d hierarchy branch row(s) for '%s' have no declared parent link "
+            "(destination profile parent_link) — NOT written (loader never invents "
+            "columns); see the cardinality report.",
+            unwritten,
+            dest_table,
+        )
+        return {
+            "branches_written": 0,
+            "branches_unwritten": unwritten,
+            "reason": "no parent link declared in destination profile",
+        }
+
+    branch_records: list[dict[str, Any]] = []
+    if not parent_column:  # unreachable when pending is non-empty; type guard
+        return None
+    for branch, root_id in pending:
+        raw = {k: v for k, v in branch.items() if not str(k).startswith("_")}
+        t_rec = _transform_records([raw], parent_mapping, dest_table)[0]
+        t_rec["id"] = branch["_cluster_id"]
+        # set AFTER transform: the parent link is the loader's own resolved
+        # value, never a mapped origin value.
+        t_rec[parent_column] = root_id
+        branch_records.append(t_rec)
+    _align_identity_column(branch_records, upsert_key)
+    kwargs: dict[str, Any] = {}
+    if column_policies:
+        kwargs["column_policies"] = column_policies
+    result = connector.load_batch(
+        table_name=dest_table,
+        records=branch_records,
+        mapping=parent_mapping,
+        upsert_key=upsert_key,
+        **kwargs,
+    )
+    logger.info(
+        "FIX-41: wrote %d hierarchy branch row(s) into '%s' via parent link '%s'.",
+        len(branch_records),
+        dest_table,
+        parent_column,
+    )
+    summary = {
+        "branches_written": len(branch_records),
+        "roots": len({r[parent_column] for r in branch_records}),
+        "inserted": result.get("inserted", 0),
+        "updated": result.get("updated", 0),
+    }
+    if unwritten:
+        summary["branches_unwritten"] = unwritten
+    return summary
 
 
 def _get_destination_connector(

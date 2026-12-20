@@ -44,7 +44,15 @@ FUNC = "_generate_candidate_pairs"
 PC_FLOOR = 0.90
 RR_FLOOR = 0.76
 PROVENANCE_PREFIX = "_"
-VOCAB_ALLOWED: set[str] = set()
+VOCAB_ALLOWED: set[str] = {
+    # FIX-04 (owner fix wave, 2026-12): the provenance/metadata column-name
+    # vocabulary is an intentional, minimal narrowing of P5's
+    # never-read-names contract — timestamp/confidence/run-id VALUES co-block
+    # every record written in one ETL second (live c458 evidence). Read via
+    # str(key).casefold() only, so test_1d's opaque-key oracle still holds,
+    # and test_1c's hint-blanking (tuple, *_HINTS) restores the old behavior.
+    "_PROVENANCE_KEY_HINTS",
+}
 LEGACY_NAME_HELPERS = {
     "_blockable_fields",
     "_pick_blocking_field",

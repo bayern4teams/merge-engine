@@ -885,6 +885,13 @@ BASELINE = {
                 "RecordCache",
                 "_AUTO_EXCLUDE",
                 "_AUTO_MATCH",
+                # FIX wave 2026-12 (owner ledger, explicitly whitelisted per
+                # this test's own clause): the lead's numbers, config-
+                # overridable, NOT corpus-derivable quantities.
+                "_DEGENERATE_RULE_CAP",  # 0.85 — FIX-03 owner law ceiling
+                "_EM_CONVERGENCE_TOL",  # 5e-3 — FIX-15 monitor epsilon
+                "_MAX_ADJUDICATION_RECORDS",  # 500 — FIX-09 payload detail cap
+                "_AGGREGATOR_MIN_HOLDERS_DEFAULT",  # 5 — FIX-01 demotion bar
                 "_CANONICAL_FIELD_HINTS",
                 "_DETERMINISTIC_ID_HINTS",
                 "_DOMAIN_FIELD_HINTS",

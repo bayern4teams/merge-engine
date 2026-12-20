@@ -1,0 +1,38 @@
+# FIX-54 / D-6 token registry for scripts/lint_arch.py's
+# "no destination/source-specific string literal in src/" rule.
+#
+# Owner law (FIX_MASTER_LEDGER, binding): "app should completely be general,
+# not database specific" — destination/source specifics live in declarative
+# profiles (config/profiles/), never in src/. This rule makes that law a
+# build failure instead of a suggestion.
+#
+# Tokens are matched case-insensitively inside STRING LITERALS (docstrings
+# included — they ship with the package), with non-alphanumeric boundaries so
+# `mobin_schema_v8` is caught as well as `mobin`. Pre-existing hits ride
+# arch-lint-baseline.txt; a NEW one fails `make lint`.
+#
+# Add a token when a new destination/source product name shows up anywhere in
+# product code or its docs — keep names here lower-case.
+tokens:
+  # destination product/schema names
+  - mobin            # destination owner clone (mobin_schema_v8, v8_* schemas)
+  - final_db         # the owner's destination database shorthand
+  # origin/source product names
+  - diffbot
+  - zoominfo
+  - linkedin
+  # benchmark/sample-database names (source identity too — see .handoff run notes)
+  - chinook
+  - pagila
+  - gleif
+
+# Heuristic catch for schema-qualified table references baked into literals
+# ("<origin/destination schema>.<table>"), the leak shape that survives
+# token-list gaps because the schema is a generated family name.
+schema_qualified_patterns:
+  # anything shaped like a versioned destination schema: *_schema_vN.table
+  - '\b[a-z][a-z0-9]*_schema_v\d+\.[a-z_]\w*\b'
+  # the mobin destination's v8_* schema family: v8_something.table
+  - '\bv8_[a-z0-9_]+\.[a-z_]\w*\b'
+  # dated benchmark schema: name_YYYYMMDD-ish or _vN suffixed with dot access
+  - '\b[a-z][a-z0-9]{2,}_(v\d+|test)\.[a-z_]\w*\b'

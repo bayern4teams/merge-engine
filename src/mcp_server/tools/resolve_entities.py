@@ -38,6 +38,13 @@ from functools import lru_cache
 from typing import Any
 
 from src.mcp_server.tools import resolve_cache
+from src.mcp_server.tools.entity_adjudication import (
+    decide_pair,
+    is_aggregator_domain,
+    proves_incompatible,
+    registrable_site,
+    weak_name_agreement,
+)
 from src.mcp_server.tools.fellegi_sunter import (
     LEVEL_DISAGREE,
     LEVEL_EXACT,
@@ -86,6 +93,52 @@ _STRICTNESS = {
 # split. Guards against chain merges: A-B and B-C both score decently, A-C
 # not at all, and connected components would silently fuse three entities.
 _MIN_COHESION = 0.90
+
+# FIX-03: a degenerate-fit rule path/floor may raise a below-bar pair, but it
+# may never hand out auto-merge certainty — the rules are a fallback, not a
+# fitted model. The ceiling keeps every rule-path score in the review band.
+_DEGENERATE_RULE_CAP = 0.85
+
+# FIX-15: EM iteration-to-iteration parameter change below this tolerance on
+# the final step counts as converged; above it the run payload carries an
+# "EM not converged" warning instead of the fit silently pretending to be one.
+_EM_CONVERGENCE_TOL = 5e-3
+
+# FIX-04: provenance/metadata columns whose VALUES must never seed a blocking
+# key — timestamps, run counters and confidence digits co-block every record
+# written in the same ETL second and drown the identity tokens. Structural
+# name vocabulary only (no origin-specific columns).
+_PROVENANCE_KEY_HINTS = (
+    "created",
+    "updated",
+    "timestamp",
+    "modified",
+    "ingest",
+    "sync",
+    "etl",
+    "provenance",
+    "run_id",
+    "batch",
+    "confidence",
+    "score",
+    "checksum",
+    "hash",
+)
+# uuid-like or epoch-shaped tokens carry no blocking information either.
+_UUIDISH_TOKEN_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^[0-9a-f]{32}$|^\d{13,}$"
+)
+
+# FIX-09..11: cap on per-pair adjudication records carried in the run
+# payload (the COUNTS are unbounded; only the per-pair detail is capped so
+# the pickled result can't balloon the way the F7 pair_evidence once did).
+_MAX_ADJUDICATION_RECORDS = 500
+
+# FIX-01/FIX-07: a registrable domain hosting at least this many DISTINCT
+# normalized names is treated as shared infrastructure, not identity, once
+# corpus stats are wired. Not a corpus measurement itself — it is the demotion
+# bar, config-overridable via ``matching.aggregator_min_holders``.
+_AGGREGATOR_MIN_HOLDERS_DEFAULT = 5
 
 # Field-name hints for picking the blocking field (best "name-ish" field)
 _NAME_FIELD_HINTS = (
@@ -305,6 +358,7 @@ def _resolve_core(
     extra_candidate_pairs: list[tuple[str, str]] | None = None,
     relationship_index: dict[str, set[str]] | None = None,
     field_mapping: dict[str, str] | None = None,
+    matching_config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The CPU-bound heart of resolve_entities_impl: blocking, model fit, and
     scoring — no LLM calls, no clustering. Synchronous and module-level, and
@@ -339,8 +393,14 @@ def _resolve_core(
     # rather than as separate child-span bars.
     t_blocking_start = time.monotonic()
     blocking_stats: dict[str, int] = {}
+    mcfg = matching_config or {}
+    block_max = int(mcfg.get("block_max_size", 0) or 0)
     candidate_pairs = _generate_candidate_pairs(
-        records, blocking_keys, stats=blocking_stats, extra_pairs=extra_candidate_pairs
+        records,
+        blocking_keys,
+        stats=blocking_stats,
+        extra_pairs=extra_candidate_pairs,
+        block_max_size=block_max or None,
     )
     t_fit_start = time.monotonic()
 
@@ -351,9 +411,45 @@ def _resolve_core(
     corpus = _corpus_evidence(
         records, record_cache, [(r1, r2) for _a, _b, r1, r2 in candidate_pairs]
     )
+    # FIX-01/FIX-07 corpus frequency hook: registrable domain -> number of
+    # DISTINCT normalized names it hosts. A domain shared by many holders is
+    # dealer/aggregator infrastructure, never one organization's identity —
+    # the scorer's deterministic-domain rule and the band decider both demote
+    # on it. Built from this run's own records; no allowlist involved.
+    domain_name_sets: dict[str, set[str]] = {}
+    for _rec in records:
+        _dom, _path = registrable_site(_rec)
+        if not _dom:
+            continue
+        _nm = _record_name(_rec, record_cache)
+        if _nm:
+            domain_name_sets.setdefault(_dom, set()).add(_normalize(_nm))
+    corpus_stats: dict[str, Any] | None = None
+    if domain_name_sets:
+        corpus_stats = {
+            "domain_name_counts": {d: len(s) for d, s in domain_name_sets.items()},
+            "aggregator_min_holders": int(
+                mcfg.get("aggregator_min_holders", _AGGREGATOR_MIN_HOLDERS_DEFAULT)
+                or _AGGREGATOR_MIN_HOLDERS_DEFAULT
+            ),
+        }
     match_model, fitted_vectors = _fit_match_model(
         records, candidate_pairs, unique_ids, normalise, record_cache
     )
+    # FIX-15: EM convergence monitor. The fit's 8 iterations are a budget,
+    # not proof of convergence: measure one extra E/M step's parameter
+    # movement and, if it still churns, say so on the run payload instead of
+    # letting a restless fit silently pretend to be a settled one.
+    fit_warnings: list[str] = []
+    if match_model is not None and getattr(match_model, "em_converged", True) is False:
+        fit_warnings.append(
+            "EM not converged after 8 iterations (final step still moved model parameters)"
+        )
+        logger.warning(
+            "EM not converged for entity '%s': the fitted match model is still "
+            "moving after the 8-iteration budget; scores from it carry that flag.",
+            entity_type,
+        )
     # F4 (I-10): a fit whose CEILING sits under the run's own auto-exclude
     # bar cannot produce a single band candidate — every pair is excluded by
     # construction, an ER floor of zero (measured in the failing run's own
@@ -427,6 +523,8 @@ def _resolve_core(
     # boundary like every other value this function returns.
     pair_evidence: dict[tuple[str, str], dict[str, Any]] = {}
     possibly_related: list[list[str]] = []
+    adjudication_counts: Counter[str] = Counter()
+    pair_adjudications: dict[str, dict[str, str]] = {}
     for pair_idx, (id1, id2, rec1, rec2) in enumerate(candidate_pairs):
         precomputed_vector = fitted_vectors[pair_idx] if fitted_vectors is not None else None
         conf = _score_pair(
@@ -440,6 +538,7 @@ def _resolve_core(
             precomputed_vector,
             relationship_index,
             corpus,
+            corpus_stats=corpus_stats,
         )
         if (
             degenerate_fit
@@ -466,7 +565,12 @@ def _resolve_core(
                 precomputed_vector,
                 relationship_index,
                 corpus,
+                corpus_stats=corpus_stats,
             )
+            # FIX-03: the rule path may RAISE a below-bar pair out of pure
+            # exclusion, but a rule fallback never hands out merge certainty:
+            # a degenerate fit's scores are capped under every auto bar.
+            rule_conf = min(rule_conf, _DEGENERATE_RULE_CAP)
             conf = rule_conf if rule_path_replaces_bands else max(conf, rule_conf)
         conf = _three_way(
             conf,
@@ -486,6 +590,7 @@ def _resolve_core(
             # PRE-D2: two codes that disagree are no weaker than a declared key;
             # a shared price must not lift the pair back to Match.
             or _conflicting_codes(rec1, rec2, record_cache),
+            model=match_model,
         )
         # D5 arm C: AFTER _three_way, so its names-agree bump cannot re-lift
         # an addendum pair over the bar.
@@ -494,8 +599,41 @@ def _resolve_core(
         )
         if conf < auto_exclude and _shares_identifying_value(rec1, rec2, corpus, record_cache):
             possibly_related.append([id1, id2] if id1 < id2 else [id2, id1])
+        # FIX-09..11 (the §C law at the band): a review-band pair consults the
+        # deterministic decider BEFORE any LLM/scoring second chance. The
+        # guard's default is no-merge: 'separate' leaves the pair auto-excluded
+        # with the deciding rule recorded on the run payload; 'merge' is only
+        # ever issued on a proven true duplicate (equal scope key + equal
+        # payload); 'merge_proposal' stays in the review band exactly like
+        # today's high band — the decider NEVER silently auto-merges what the
+        # scorer was unsure about; 'human' changes nothing.
+        adjudication = None
         if auto_exclude <= conf < auto_match:
-            borderline.append((id1, id2, rec1, rec2, conf))
+            try:
+                adjudication = decide_pair(entity_type, rec1, rec2, corpus_stats)
+            except Exception as exc:  # the decider must never break scoring
+                logger.warning("pair adjudication failed (%s); band kept", exc)
+                adjudication = None
+        if adjudication is not None:
+            # String key: state crosses JSON boundaries (checkpoints, gate
+            # payloads); a tuple key would not serialize.
+            key = f"{id1}|{id2}" if id1 < id2 else f"{id2}|{id1}"
+            adjudication_counts[f"{adjudication.decision}:{adjudication.rule}"] += 1
+            if len(pair_adjudications) < _MAX_ADJUDICATION_RECORDS:
+                pair_adjudications[key] = {
+                    "decision": adjudication.decision,
+                    "rule": adjudication.rule,
+                    "rationale": adjudication.rationale,
+                }
+        if auto_exclude <= conf < auto_match:
+            if adjudication is not None and adjudication.decision == "separate":
+                # Auto-excluded: it never reaches the LLM, the pending list,
+                # or the gate — and the rule that excluded it is on the record.
+                scored_pairs.append((id1, id2, min(conf, math.nextafter(auto_exclude, 0))))
+            elif adjudication is not None and adjudication.decision == "merge":
+                scored_pairs.append((id1, id2, max(conf, auto_match)))
+            else:
+                borderline.append((id1, id2, rec1, rec2, conf))
         else:
             scored_pairs.append((id1, id2, conf))
             # F7 memory (I-18): evidence is built only for pairs at/over the
@@ -511,8 +649,8 @@ def _resolve_core(
                 matched, mismatched = _pair_field_evidence(
                     rec1, rec2, precomputed_vector, match_model, record_cache
                 )
-                key = (id1, id2) if id1 < id2 else (id2, id1)
-                pair_evidence[key] = {
+                ev_key = (id1, id2) if id1 < id2 else (id2, id1)
+                pair_evidence[ev_key] = {
                     "a": id1,
                     "b": id2,
                     "confidence": round(conf, 4),
@@ -520,6 +658,18 @@ def _resolve_core(
                     "matched_fields": matched,
                     "mismatched_fields": mismatched,
                 }
+                if adjudication is not None:
+                    # FIX-13: the score's own components ride the record —
+                    # which machinery produced it and which floor held it.
+                    pair_evidence[ev_key]["adjudication"] = {
+                        "decision": adjudication.decision,
+                        "rule": adjudication.rule,
+                    }
+                if match_model is not None:
+                    pair_evidence[ev_key]["components"] = {
+                        "model": round(conf, 4),
+                        "floor": round(auto_match, 4),
+                    }
         # No periodic yield here (unlike the pre-B.3 inline loop): this
         # function is either dispatched to a worker process with no event
         # loop to yield to, or (below threshold) run inline where its cost
@@ -547,6 +697,12 @@ def _resolve_core(
         # previously persisted model rather than this run's heuristic.
         "match_model_params": match_model.to_params() if match_model is not None else None,
         "possibly_related": possibly_related,
+        # FIX-09..11: what the §C decider said about the review band, so the
+        # exclusion is auditable per rule and per pair (detail capped, the
+        # counts never are), and FIX-15's fit honesty flag.
+        "pair_adjudications": dict(pair_adjudications),
+        "adjudication_counts": dict(adjudication_counts),
+        "fit_warnings": fit_warnings,
         "blocking_seconds": t_fit_start - t_blocking_start,
         "fit_model_seconds": t_scoring_start - t_fit_start,
         "scoring_seconds": t_end - t_scoring_start,
@@ -860,6 +1016,7 @@ async def resolve_entities_impl(
                 extra_candidate_pairs,
                 relationship_index,
                 field_mapping,
+                mcfg,
             )
         else:
             core = _resolve_core(
@@ -871,6 +1028,7 @@ async def resolve_entities_impl(
                 extra_candidate_pairs,
                 relationship_index,
                 field_mapping,
+                matching_config=mcfg,
             )
         obs.update(
             output={
@@ -938,6 +1096,7 @@ async def resolve_entities_impl(
             evidence_sink=pair_evidence,
             auto_match=auto_match,
             semaphore=llm_semaphore,
+            veto_floor=mcfg.get("llm_veto_floor"),
         )
         llm_scored = len(llm_results)
         scored_pairs.extend(llm_results)
@@ -960,6 +1119,7 @@ async def resolve_entities_impl(
             auto_exclude=auto_exclude,
             stats=clustering_stats,
             pair_evidence=pair_evidence,
+            min_cohesion=float(mcfg.get("min_cohesion", _MIN_COHESION) or 0),
         )
         obs.update(
             output={
@@ -987,6 +1147,12 @@ async def resolve_entities_impl(
         "auto_matched": auto_matched,
         "auto_excluded": auto_excluded,
         "llm_scored": llm_scored,
+        # FIX-09..11: the §C decider's verdicts on the review band (per-pair
+        # detail capped, counts complete) + FIX-15's fit honesty flag — the
+        # run payload carries them so exclusions are auditable per rule.
+        "pair_adjudications": core.get("pair_adjudications") or {},
+        "adjudication_counts": core.get("adjudication_counts") or {},
+        "fit_warnings": core.get("fit_warnings") or [],
         # Pairs the comparison budget could not reach. A human reviewing the
         # final gate must be able to see "N pairs were never compared" rather
         # than have it hidden in a log line.
@@ -1210,7 +1376,15 @@ def rebuild_band_clusters(
     for root in sorted(members_of):
         members = sorted(members_of[root])
         parts = (
-            _split_component(members, kept_edges, confident, records_by_id, corpus)[0]
+            _split_component(
+                members,
+                kept_edges,
+                confident,
+                records_by_id,
+                corpus,
+                min_cohesion=min(min_cohesion, auto_match),
+                entity_type=entity_type,
+            )[0]
             if len(members) > 1 and root not in human
             else [members]
         )
@@ -1286,9 +1460,18 @@ def _token_keys(rec: dict[str, Any], fields: set[str] | None = None) -> set[str]
     for key, value in rec.items():
         if key.startswith("_") or value is None or (fields and key not in fields):
             continue
+        # FIX-04: provenance/metadata columns (timestamps, confidence digits,
+        # run ids, checksums) block every record written in the same ETL
+        # second together — a giant junk block that drowns identity tokens in
+        # IDF and wastes comparisons. Their VALUES carry no identity. The
+        # key is read through ``str()`` only: token blocking stays blind to
+        # attribute-name methods (P5's pinned name-agnostic contract), and a
+        # blanked ``_PROVENANCE_KEY_HINTS`` (test 1c) restores old behavior.
+        if any(h in str(key).casefold() for h in _PROVENANCE_KEY_HINTS):
+            continue
         s = str(value).casefold()
         tokens = _WORD_RE.findall(s)
-        keys.update(tokens)
+        keys.update(t for t in tokens if not _UUIDISH_TOKEN_RE.match(t))
         # F1 (2026-12-02): a letter-free ATOMIC value also blocks on its
         # separator-stripped form — "816 121 892" and "816121892" are one
         # registration number written two ways, but share no token (measured:
@@ -1298,7 +1481,9 @@ def _token_keys(rec: dict[str, Any], fields: set[str] | None = None) -> set[str]
         # out ("New York Corp" must not co-block with "yorknewcorp"), and
         # joined id tokens are rare, so block IDF keeps them selective.
         if len(tokens) > 1 and not any(c.isalpha() for c in s):
-            keys.add("".join(tokens))
+            joined = "".join(tokens)
+            if not _UUIDISH_TOKEN_RE.match(joined):
+                keys.add(joined)
     return keys
 
 
@@ -1360,6 +1545,7 @@ def _generate_candidate_pairs(
     blocking_keys: list[str] | None = None,
     stats: dict[str, int] | None = None,
     extra_pairs: list[tuple[str, str]] | None = None,
+    block_max_size: int | None = None,
 ) -> list[tuple[str, str, dict, dict]]:
     """Generate candidate record pairs: block building, block cleaning, comparison cleaning.
 
@@ -1442,6 +1628,29 @@ def _generate_candidate_pairs(
         if len(member_set) >= 2:
             by_members.setdefault(member_set, key)
     blocks = [(key, sorted(member_set)) for member_set, key in by_members.items()]
+
+    # FIX-05 (configurable, ``matching.block_max_size``): a block is a
+    # neighbourhood, not a merge list — no genuine duplicate neighbourhood
+    # holds more than this many records, and an oversized one is where the
+    # O(n^2) comparison blowup starts. Trim deterministically (sorted ids);
+    # what the trim loses is COUNTED, never silently (the P2 law).
+    if block_max_size and block_max_size >= 2:
+        trimmed_members = 0
+        capped_blocks: list[tuple[str, list[str]]] = []
+        for key, members in blocks:
+            if len(members) > block_max_size:
+                trimmed_members += len(members) - block_max_size
+                members = members[:block_max_size]
+            capped_blocks.append((key, members))
+        blocks = capped_blocks
+        if trimmed_members:
+            stats["block_members_trimmed"] = trimmed_members
+            logger.info(
+                "Blocking: capped oversized blocks at %d members (%d member(s) "
+                "trimmed, counted in block_members_trimmed).",
+                block_max_size,
+                trimmed_members,
+            )
 
     # 2a. Block filtering, local mean: each record keeps only the blocks whose
     # token IDF log2(N/|b|) is at least the mean IDF of its own tokens, i.e.
@@ -1833,6 +2042,48 @@ def _fit_match_model(
             population_pairs=n * (n - 1) // 2 if sampled else None,
         )
         model.token_df = token_df
+        # FIX-15: convergence monitor. One extra E/M step's parameter
+        # movement is the honest measure of whether the 8-iteration budget
+        # settled the fit; ~12% extra fit cost, no behavior change — the
+        # verdict rides on the model as ``em_converged`` and reaches the run
+        # payload as a fit_warning. Only ``m`` and the prior are compared:
+        # ``u`` may legitimately differ from the EM value because the sampled
+        # -u pass (P13) pins it afterwards.
+        try:
+            from src.mcp_server.tools.fellegi_sunter import (
+                _LEVELS,
+                _PRIOR_M,
+                _PRIOR_MATCH_RATE,
+                _PRIOR_WEIGHT,
+            )
+
+            responsibilities = [model.probability(vec) for vec in vectors]
+            match_mass = sum(responsibilities)
+            non_match_mass = len(responsibilities) - match_mass
+            m_counts: dict[str, dict[str, float]] = {}
+            for vec, resp in zip(vectors, responsibilities, strict=True):
+                for name, (level, _value) in vec.items():
+                    if level == LEVEL_NULL:
+                        continue
+                    row = m_counts.setdefault(
+                        name, {lvl: _PRIOR_M[lvl] * _PRIOR_WEIGHT for lvl in _LEVELS}
+                    )
+                    row[level] += resp
+            moved = 0.0
+            for name, fmodel in model.fields.items():
+                probe_row: dict[str, float] = m_counts.get(name) or {}
+                if not probe_row:
+                    continue
+                total = sum(probe_row.values()) or 1.0
+                for lvl in _LEVELS:
+                    moved = max(moved, abs(probe_row[lvl] / total - fmodel.m.get(lvl, 0.0)))
+            prior_probe = (match_mass + _PRIOR_MATCH_RATE * _PRIOR_WEIGHT) / (
+                match_mass + non_match_mass + _PRIOR_WEIGHT
+            )
+            moved = max(moved, abs(prior_probe - model.match_prior))
+            model.em_converged = moved <= _EM_CONVERGENCE_TOL  # pyright: ignore[reportAttributeAccessIssue]
+        except Exception:
+            model.em_converged = True  # pyright: ignore[reportAttributeAccessIssue]  # monitor failure must never fail a fit
         logger.debug(
             "Match model fitted over %d candidate pairs (match_prior=%.3f)",
             len(vectors),
@@ -1893,6 +2144,7 @@ def _score_pair(
     precomputed_vector: dict[str, tuple[str, str | None]] | None = None,
     relationship_index: dict[str, set[str]] | None = None,
     corpus: CorpusEvidence | None = None,
+    corpus_stats: dict[str, Any] | None = None,
 ) -> float:
     """Confidence that two records are the same entity.
 
@@ -1901,7 +2153,11 @@ def _score_pair(
     reach the auto-merge threshold, however the model scores them. A shared
     deterministic identity key (website/domain/ticker/...) settles the pair
     directly, ahead of every other signal, unless it conflicts with a
-    contradicting unique identifier.
+    contradicting unique identifier — and, since FIX-01, a shared DOMAIN only
+    settles it when the names at least weakly agree and the corpus does not
+    show the host shared by many distinct holders: a dealer network is not an
+    organisation's identity (the c458 megaclusters were exactly domain-only
+    1.0s riding over disagreeing names).
 
     ``record_cache`` (Part 1.5 A.1/A.5) memoizes per-record projections.
     ``precomputed_vector`` (Part 1.5 A.2), when given, is this exact pair's
@@ -1928,12 +2184,25 @@ def _score_pair(
         )
     )
 
-    if (
-        deterministic_fields
-        and not conflicting
-        and _deterministic_match(rec1, rec2, deterministic_fields)
-    ):
-        return 1.0
+    det_field, det_value = ("", "")
+    if deterministic_fields and not conflicting:
+        det_field, det_value = _deterministic_match_field(rec1, rec2, deterministic_fields)
+    det_demoted = False
+    if det_field:
+        # FIX-01: a deterministic site/domain match is identity ONLY with at
+        # least weak name agreement, and never on a host the corpus shows is
+        # shared by many distinct holders. A ticker/tax-id-style key keeps
+        # its full authority unchanged; the demoted domain pair falls
+        # through to the ordinary evidence path capped at the review bar.
+        if any(h in det_field.lower() for h in _DOMAIN_FIELD_HINTS):
+            names_weak = weak_name_agreement(
+                _record_name(rec1, record_cache), _record_name(rec2, record_cache)
+            )
+            host_shared = is_aggregator_domain(_domain_of(det_value), corpus_stats)
+            if not (names_weak and not host_shared):
+                det_demoted = True
+        if not det_demoted:
+            return 1.0
     # PRE-D2: a code mismatch is a name-shape rule, weaker than a shared key.
     conflicting = conflicting or _conflicting_codes(rec1, rec2, record_cache)
 
@@ -1946,6 +2215,10 @@ def _score_pair(
         # alike — never let a same-name auto-merge (_cross_name_similarity)
         # override it.
         heuristic = min(heuristic, 0.93)
+    elif det_demoted:
+        # FIX-01: the domain said identity, the name/host-frequency evidence
+        # disagreed — the claim demotes to review-band authority, not to 1.0.
+        heuristic = min(heuristic, _FUZZY_NAME_CAP)
     if model is None:
         return heuristic
 
@@ -1965,7 +2238,7 @@ def _score_pair(
     except Exception:
         return heuristic
 
-    if conflicting:
+    if conflicting or det_demoted:
         return min(probability, 0.93)
 
     # The heuristic already refuses to auto-merge on a shared partial name;
@@ -2496,10 +2769,16 @@ def _deterministic_values(
         if _no_evidence(v1) or _no_evidence(v2):
             continue
         if any(h in f.lower() for h in _DOMAIN_FIELD_HINTS):
-            if _domain_carries_distinct_identities(v1, v2):
+            if _domain_carries_distinct_identities(v1, v2) or _bare_path_identity_divergence(
+                rec1, rec2, v1, v2
+            ):
                 # Same domain, distinct non-empty paths: as a deterministic
                 # key this field settles nothing (neither match nor conflict)
                 # — the paths identify different pages of one host.
+                # FIX-12 (§R4 owner ruling): a non-empty path vs a bare host
+                # ALSO settles nothing once the names disagree — the path is
+                # then carrying the identity (boeing.com/features/... is not
+                # "The Boeing Company" on bare boeing.com).
                 continue
             n1, n2 = _domain_of(v1), _domain_of(v2)
         else:
@@ -2507,6 +2786,49 @@ def _deterministic_values(
         if n1 and n2:
             out.append((n1, n2))
     return out
+
+
+def _bare_path_identity_divergence(
+    rec1: dict[str, Any], rec2: dict[str, Any], v1: Any, v2: Any
+) -> bool:
+    """FIX-12 URL-path identity: same registrable domain, one side a real
+    path, the other bare — and the names DISAGREE (no shared identity token).
+    Then the domain settles nothing: the path is where the identity lives."""
+    d1, d2 = _domain_of(v1), _domain_of(v2)
+    if not (d1 and d1 == d2):
+        return False
+    p1, p2 = _url_path_of(v1), _url_path_of(v2)
+    if bool(p1) == bool(p2):
+        return False  # both bare, or both-pathed (the latter is the existing rule)
+    return not weak_name_agreement(_record_name(rec1, None), _record_name(rec2, None))
+
+
+def _deterministic_match_field(
+    rec1: dict[str, Any], rec2: dict[str, Any], fields: set[str]
+) -> tuple[str, str]:
+    """Which deterministic field settles the match (and its value), or ("", "").
+
+    FIX-01 needs the FIELD, not just the boolean: a domain-only match gets
+    the name/host-frequency guard; a ticker/tax-id match keeps full
+    authority.
+    """
+    fields1 = {k: v for k, v in rec1.items() if not k.startswith("_")}
+    fields2 = {k: v for k, v in rec2.items() if not k.startswith("_")}
+    for f in sorted(fields):
+        v1, v2 = fields1.get(f), fields2.get(f)
+        if _no_evidence(v1) or _no_evidence(v2):
+            continue
+        if any(h in f.lower() for h in _DOMAIN_FIELD_HINTS):
+            if _domain_carries_distinct_identities(v1, v2) or _bare_path_identity_divergence(
+                rec1, rec2, v1, v2
+            ):
+                continue
+            n1, n2 = _domain_of(v1), _domain_of(v2)
+        else:
+            n1, n2 = _normalize(v1), _normalize(v2)
+        if n1 and n1 == n2:
+            return f, str(v1)
+    return "", ""
 
 
 def _deterministic_match(rec1: dict[str, Any], rec2: dict[str, Any], fields: set[str]) -> bool:
@@ -3155,6 +3477,7 @@ def _three_way(
     auto_exclude: float,
     record_cache: RecordCache | None = None,
     declared_conflict: bool = False,
+    model: Any = None,
 ) -> float:
     """The report's three outcomes as rules over measured evidence (P6, [S] p. 4).
 
@@ -3183,8 +3506,36 @@ def _three_way(
     if _conflicting_exclusives(rec1, rec2, corpus, record_cache):
         return min(max(conf, auto_exclude), _FUZZY_NAME_CAP)
     if relation == "same":
-        return max(conf, auto_match)
+        # FIX-02 (c458 mechanism 2): a rule promotion may LIFT a below-bar
+        # pair into the review band but may never cross the auto-merge bar —
+        # an anchor rule that fires on measured evidence still outranks the
+        # fitted model's own uncertainty, and the domain-conflict cap that
+        # _score_pair applied must not be silently re-lifted here.
+        dom_rel = _domain_relationship(rec1, rec2)
+        if dom_rel == "diff":
+            # A DISAGREEING registrable domain is proof of non-identity:
+            # nothing in the three-way rules may promote across it.
+            return conf
+        if dom_rel == "same" or model is not None:
+            return max(conf, _FUZZY_NAME_CAP)
+        # Same names + an anchor but neither org-domain proof nor a fitted
+        # model behind it: review band, never Match.
+        return max(conf, auto_exclude)
     return max(conf, auto_exclude)
+
+
+def _domain_relationship(rec1: dict[str, Any], rec2: dict[str, Any]) -> str:
+    """Registrable-domain relation of a pair: ``same`` / ``diff`` / ``none``.
+
+    Uses the §R2 registrable-org-domain law (www-stripped, path-stripped,
+    ccTLD-aware) — the same one the decider applies, so scorer and decider
+    can never disagree about what "same website" means.
+    """
+    dom_a, _ = registrable_site(rec1)
+    dom_b, _ = registrable_site(rec2)
+    if not dom_a or not dom_b:
+        return "none"
+    return "same" if dom_a == dom_b else "diff"
 
 
 def _disagreeing_number(
@@ -3414,6 +3765,7 @@ async def _judge_pairs_with_llm(
     evidence_sink: dict[tuple[str, str], dict[str, Any]] | None = None,
     auto_match: float = _AUTO_MATCH,
     semaphore: asyncio.Semaphore | None = None,
+    veto_floor: float | None = None,
 ) -> list[tuple[str, str, float]]:
     """Judge review-band pairs with the LLM, ONE pair per call (report P8).
 
@@ -3482,7 +3834,12 @@ async def _judge_pairs_with_llm(
             )
             return id1, id2, heuristic, False
         reason = str(result.get("reason") or "")
-        score = p if max(p, 1 - p) >= auto_match else heuristic
+        # FIX-13: the discard floor is an explicit, configurable bar
+        # (``matching.llm_veto_floor``). Unset = the run's auto_match, exactly
+        # the historical behavior — the operator can now state the bar the
+        # pair record already quoted instead of inheriting a magic number.
+        floor = veto_floor if veto_floor is not None and veto_floor > 0 else auto_match
+        score = p if max(p, 1 - p) >= floor else heuristic
         logger.debug("LLM judgment %s vs %s: p=%s -> %s (%s)", id1, id2, p, score, reason)
         if evidence_sink is not None:
             key = (id1, id2) if id1 < id2 else (id2, id1)
@@ -3495,6 +3852,14 @@ async def _judge_pairs_with_llm(
                 "mismatched_fields": [],
                 "reason": reason,
                 "llm_probability": p,
+                # FIX-13: the components the score is made of — the model/
+                # heuristic score the LLM was asked to override, the floor the
+                # override had to clear, and the LLM's own number.
+                "components": {
+                    "model": round(heuristic, 4),
+                    "floor": round(floor, 4),
+                    "llm": round(p, 4),
+                },
             }
         return id1, id2, score, True
 
@@ -3549,6 +3914,7 @@ async def _build_clusters(
     stats: dict[str, Any] | None = None,
     pair_evidence: dict[tuple[str, str], dict[str, Any]] | None = None,
     one_to_one: bool = False,
+    min_cohesion: float = _MIN_COHESION,
 ) -> tuple[list[dict[str, Any]], int, int]:
     """Build entity clusters from scored pairs (report P20).
 
@@ -3662,7 +4028,15 @@ async def _build_clusters(
                 _LARGE_COMPONENT_THRESHOLD,
             )
         if len(members) > 1:
-            parts, was_repaired = _split_component(members, kept, confident, records_by_id, corpus)
+            parts, was_repaired = _split_component(
+                members,
+                kept,
+                confident,
+                records_by_id,
+                corpus,
+                min_cohesion=min(min_cohesion, auto_match),
+                entity_type=entity_type,
+            )
             repaired += was_repaired
             if one_to_one:
                 parts = [
@@ -3735,6 +4109,8 @@ def _split_component(
     support: dict[tuple[str, str], float],
     records_by_id: dict[str, dict[str, Any]],
     corpus: CorpusEvidence,
+    min_cohesion: float = 0,
+    entity_type: str = "",
 ) -> tuple[list[list[str]], bool]:
     """One component's clusters (shared with the matches-gate rebuild so the
     two cannot drift): triangle support over the ``kept`` edges, a triangle
@@ -3743,16 +4119,28 @@ def _split_component(
     bridges -- then conflict repair (P6) inside each part, so one conflict
     between two bridged entities does not dissolve both. Returns (parts, repaired).
 
-    ponytail: two strong wrong edges into one node make a real triangle, and
-    names are not consulted (P20 narrowed by user decision c: name coherence
-    is a P16 flag, never a cut). Upgrade: correlation clustering (report P20
-    Deferred) once flagged clusters prove to be real wrong merges."""
+    ``min_cohesion`` (FIX-06): the live clustering path used to hardcode 0 —
+    the cohesion guard was dead exactly where it was needed (the c458
+    megacluster components link at ~0.1 average and sailed through). The
+    caller now threads the configured bar (default ``_MIN_COHESION``, capped
+    by the run's own auto-match bar so a pair the bar admits is never cut
+    again — the P15 rule the rebuild path already honored).
+
+    ``entity_type`` (FIX-12): when given, the §C decider joins conflict
+    repair — a pair the law PROVES distinct (scope mismatch, sibling suffix,
+    disagreeing names on a shared host) cannot share a cluster.
+    """
     parts: list[list[str]] = []
     repaired = False
     for component in _components(members, kept):
         for part in _triangle_parts(component, kept, support):
             split, was_repaired, _ = _partition_component(
-                part, kept, records_by_id, min_cohesion=0, corpus=corpus
+                part,
+                kept,
+                records_by_id,
+                min_cohesion=min_cohesion,
+                corpus=corpus,
+                entity_type=entity_type,
             )
             repaired = repaired or bool(was_repaired)
             parts += split if was_repaired else [part]
@@ -3907,6 +4295,7 @@ def _partition_component(
     records_by_id: dict[str, dict[str, Any]],
     min_cohesion: float = _MIN_COHESION,
     corpus: CorpusEvidence | None = None,
+    entity_type: str = "",
 ) -> tuple[list[list[str]], int, int]:
     """Split one connected component into defensible clusters.
 
@@ -3941,6 +4330,22 @@ def _partition_component(
             ):
                 conflict = True
                 break
+            # FIX-12 (§C at the cluster): the decider PROVES members distinct
+            # (company-scoped facts of two companies; sibling suffixes like
+            # Boeing vs Boeing Mesa Fire Department; a scope-id mismatch). A
+            # proven-INCOMPATIBLE pair cannot share a cluster — the same
+            # full-split repair the exclusive conflicts use. B1 rules stay
+            # out of the cut set: "similarity alone is not identity" refuses
+            # proposals, it does not dissolve anchored clusters (P20 c).
+            if entity_type:
+                try:
+                    if proves_incompatible(
+                        decide_pair(entity_type, records_by_id.get(a, {}), records_by_id.get(b, {}))
+                    ):
+                        conflict = True
+                        break
+                except Exception as exc:  # the decider must never break cluster repair
+                    logger.debug("pair adjudication in cluster repair failed (%s); kept", exc)
         if conflict:
             break
 

@@ -232,6 +232,10 @@ class MatchModel:
     def __init__(self, fields: dict[str, FieldModel], match_prior: float):
         self.fields = fields
         self.match_prior = min(max(match_prior, 1e-4), 0.9)
+        # FIX-15 (wave): the EM convergence monitor's verdict for the fit that
+        # produced this model (default: converged; the probe overwrites it).
+        # Declared here so it is a real attribute, not a dynamic surprise.
+        self.em_converged = True
         # P14: ({field: {token: df}}, {field: N}) the comparison vectors were
         # built with; scoring must build its vectors with the same table.
         self.token_df: tuple[dict[str, dict[str, int]], dict[str, int]] | None = None

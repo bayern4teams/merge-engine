@@ -26,16 +26,18 @@ def main() -> int:
     lint_arch.check_no_new_module_mutable_state(errors)
     lint_arch.check_no_module_scope_compile(errors)
     lint_arch.check_node_enter_exit_logging(errors)
+    lint_arch.check_no_destination_specific_literals(errors)
 
     BASELINE_PATH.write_text(
         "# GENERATED FILE - regenerate with: python scripts/update_arch_lint_baseline.py\n"
         "# This baseline may only shrink. A PR that grows it needs a reason in\n"
-        "# its description, not a silent bump. All remaining entries are the\n"
+        "# its description, not a silent bump. Pre-FIX-54 entries are the\n"
         "# same reverse-import case: relocating src/orchestrator/utils/*\n"
         "# pure-utility modules (retry, retry_hints, entity_aliases) down into\n"
         "# src/utils/ so src/mcp_server/* no longer reaches upward for them.\n"
-        + "\n".join(sorted(errors))
-        + "\n",
+        "# FIX-54 entries (no line numbers: file+token keyed) are pre-existing\n"
+        "# destination/source product names in src/ string literals, to be\n"
+        "# generalized into config/profiles/ per D-6.\n" + "\n".join(sorted(errors)) + "\n",
         encoding="utf-8",
     )
     print(f"Wrote {len(errors)} baseline entries to {BASELINE_PATH}")
