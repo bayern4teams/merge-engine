@@ -212,6 +212,81 @@ def test_r2_no_website_either_side_is_human_not_merge():
     assert d.decision == "human"
 
 
+def test_r2_brand_second_domain_merges_retailer_never():
+    def rec(name, site):
+        return {"name": name, "website": site}
+
+    # The brand's own second host (owned label + name spelled) merges…
+    d = decide_pair(
+        "company",
+        rec("Satdish Network", "https://satdish.example"),
+        rec("Satdish Network", "https://www.satdish-network.example"),
+    )
+    assert d.decision == "merge"
+    assert d.rule == "R2-brand-domains"
+    # …while the retailer on a front-loaded domain NEVER does (worst merge).
+    r = decide_pair(
+        "company",
+        rec("Satdish Network", "https://satdish.example"),
+        rec("Satdish Network", "https://weknowsatdish.example"),
+    )
+    assert r.decision == "separate"
+    assert r.rule == "R2-domain-diff"
+    # Two firms of one trade each suffix the shared generic name into their
+    # own host: both name-derived, neither bare — the pinned separate class.
+    t = decide_pair(
+        "company",
+        rec("Satellite Services", "satelliteservicesofdaytona.com"),
+        rec("Satellite Services", "satelliteservicesllc.com"),
+    )
+    assert t.decision == "separate"
+
+
+def test_r2_name_in_domain_admits_empty_website_keep_row():
+    d = decide_pair(
+        "company",
+        {"name": "General Dynamics", "website": "generaldynamics.com"},
+        {"name": "GENERAL DYNAMICS", "website": ""},
+    )
+    assert d.decision == "merge"
+    assert d.rule == "R2-name-in-domain"
+    # The admit is name-exactness of the HOST, not vibes: a bare name with
+    # no site against an unrelated host stays proof-asymmetric.
+    r = decide_pair(
+        "company",
+        {"name": "Acme Consulting", "website": "piecafe.com"},
+        {"name": "Acme Consulting", "website": ""},
+    )
+    assert r.decision == "separate"
+    assert r.rule == "R2-domain-one-sided"
+
+
+def test_r3_family_shared_head_beside_B1_name_disagree():
+    # Sibling divisions on one non-aggregator host keep together (C7).
+    d = decide_pair(
+        "company",
+        {"name": "Boeing Commercial Airplane", "website": "boeing.com/x"},
+        {"name": "Boeing Satellite Systems", "website": "boeing.com/y"},
+    )
+    assert d.decision == "merge"
+    assert d.rule == "R3-family-shared-head"
+    # A differently-headed entity on the same host still gets no identity.
+    r = decide_pair(
+        "company",
+        {"name": "Empire Satellite", "website": "directv.com/d"},
+        {"name": "Star Satellite", "website": "directv.com/e"},
+    )
+    assert r.decision == "separate"
+    assert r.rule == "B1-name-disagree"
+    # Numbered branches of the shared head separate (roman guard).
+    n = decide_pair(
+        "company",
+        {"name": "Boeing Division II", "website": "boeing.com/a"},
+        {"name": "Boeing Division I", "website": "boeing.com/b"},
+    )
+    assert n.decision == "separate"
+
+
 def test_r3_org_unit_suffix_separates_boeing_mesa():
     # boeing_mesa mechanism pin — SUPERSEDED by sheet C7 (binding): at
     # company granularity the owner keeps ALL nine boeing.com rows together,
