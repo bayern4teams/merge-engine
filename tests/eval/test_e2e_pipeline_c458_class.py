@@ -228,6 +228,41 @@ def test_decider_rule_for_label_column_pair_is_not_unnamed():
     assert d_diff.rule != "B1-unnamed"
 
 
+def test_brand_vs_fund_extension_is_never_automerged():
+    """Sheet P159..P180 (binding, NEEDS-HUMAN x22: 'owner decides ONCE'):
+    'Brand' vs 'Brand Ventures' rows — even with byte-identical summaries —
+    are brand vs fund arm, plausibly distinct legal entities. The fix for
+    name-blindness must NOT auto-merge them; the law must SEE the pair and
+    answer human."""
+    from src.mcp_server.tools.entity_adjudication import decide_pair
+
+    brand = {
+        "investmentid": "inv-0001",
+        "investorcompanyid": "co-aaaa",
+        "surfaceform": "Accelerator One",
+        "summary": "Startup accelerator",
+        "types": '["OrganizationInvestor"]',
+    }
+    fund = {
+        "investmentid": "inv-0002",
+        "investorcompanyid": "co-bbbb",
+        "surfaceform": "Accelerator One Ventures",
+        "summary": "Startup accelerator",
+        "types": '["OrganizationInvestor"]',
+    }
+    d = decide_pair("company_investor", brand, fund)
+    assert (d.decision, d.rule) == ("human", "R3-brand-extension"), (
+        f"brand vs fund extension must stay NEEDS-HUMAN (owner decides), got {d.decision}:{d.rule}"
+    )
+    res = _run(
+        "company_investor", [_rec("e2e.investor", 1, **brand), _rec("e2e.investor", 2, **fund)]
+    )
+    cl = _cluster_of(res)
+    assert cl.get("origin_e2e:e2e.investor:#1") != cl.get("origin_e2e:e2e.investor:#2"), (
+        "brand row and fund row were auto-fused — law 10 violation"
+    )
+
+
 # ── 4. relation edges: identical rows dedup, cross-company never fuses ──
 
 
