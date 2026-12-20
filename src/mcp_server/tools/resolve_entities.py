@@ -270,6 +270,10 @@ _IDENTITY_WEIGHT = 1.0
 # Disclosed to the numeric law (tests/part1/test_p15_acceptance.py).
 _SITE_CANDIDATE_MAX_GROUP = 512
 
+# Leading articles skipped when extracting a domain's NAME HEAD for the
+# corpus stats above: they are grammar, not brands.
+_HEAD_ARTICLES = ("a", "an", "the")
+
 
 def _normalize(value: Any) -> str:
     """Normalize a value for comparison."""
@@ -373,9 +377,12 @@ def _domain_corpus_stats(
         domain_names.setdefault(_dom, set()).add(_norm)
         # HEAD = the first token the adjudicator's OWN name law compares on
         # (stopwords and legal-form suffixes already removed — 'The Boeing
-        # Company' heads on 'boeing', not on 'the').
+        # Company' heads on 'boeing', not on 'the'). Leading ARTICLES are
+        # skipped too: 'A Direct Dish Satellite Tv' is a DISH storefront, and
+        # counting 'a' as its head would turn the brand's own page into a
+        # phantom second holder of its domain.
         _tk = _ea_name_tokens(_nm, entity_type=entity_type)
-        _head = _tk[0] if _tk else ""
+        _head = next((t for t in _tk if t not in _HEAD_ARTICLES), "")
         if _head:
             domain_heads.setdefault(_dom, set()).add(_head)
             domain_head_rows.setdefault(_dom, Counter())[_head] += 1
@@ -387,12 +394,14 @@ def _domain_corpus_stats(
         if not _heads:
             continue
         _top, _n = domain_head_rows[_dom].most_common(1)[0]
-        # the head must be the DOMAIN LABEL itself (dish.com / 'dish'),
-        # and carry a majority of the domain's rows. 'weknowdish.com'
-        # hosting 'Dish ...' rows fails the label test — it is a dealer
-        # storefront, kept un-demoted by its head COUNT, never exempted.
+        # the majority head must OWN the label (the same tell the band law
+        # uses: the label OPENS with the brand head — dish.com and
+        # dishnetwork.com both open with 'dish'), and carry a majority of
+        # the domain's rows. 'weknowdish.com' hosting 'Dish ...' rows fails
+        # the label test — a reseller front-loads its own words — and is
+        # kept un-demoted by its head COUNT, never exempted.
         _label = _dom.split(".")[0]
-        if _n * 2 >= domain_rows[_dom] and _top == _label:
+        if _n * 2 >= domain_rows[_dom] and _label.startswith(_top):
             family.add(_dom)
     return {
         "domain_name_counts": {d: len(s) for d, s in domain_names.items()},
