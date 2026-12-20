@@ -184,6 +184,9 @@ _ORG_UNIT_TOKENS = _VOCAB.get("org_unit_tokens", frozenset())
 # Without one of these the parent + suffix is a distinct venture, so a
 # brand-extension alone may not fold two marks into one identity.
 _BRAND_EXTENSIONS = _VOCAB.get("brand_extensions", frozenset())
+# Leading articles (head_articles in the vocab): skipped when extracting a
+# domain's corpus NAME HEAD — grammar is not a brand.
+HEAD_ARTICLES = _VOCAB.get("head_articles", frozenset())
 # FIX-04: provenance/metadata column-name hints — values in these columns are
 # loader bookkeeping, never identity evidence. Consumed by
 # resolve_entities._token_keys (blocking), declared here with the rest of the

@@ -251,3 +251,11 @@ generic_trade_terms:
   - networking
   - electronics
   - software
+
+# Leading articles: grammar, not brands. Skipped when extracting a domain's
+# NAME HEAD for corpus stats ('A Direct Dish Satellite Tv' is a DISH
+# storefront, not a second holder of dishnetwork.com).
+head_articles:
+  - a
+  - an
+  - the

@@ -39,6 +39,9 @@ from typing import Any
 
 from src.mcp_server.tools import resolve_cache
 from src.mcp_server.tools.entity_adjudication import (
+    HEAD_ARTICLES as _HEAD_ARTICLES,
+)
+from src.mcp_server.tools.entity_adjudication import (
     PROVENANCE_KEY_HINTS,
     decide_pair,
     is_aggregator_domain,
@@ -58,6 +61,7 @@ from src.mcp_server.tools.fellegi_sunter import (
     build_token_document_frequencies,
     idf_soft_similarity,
 )
+from src.mcp_server.tools.map_fields import _is_id_family_column
 from src.utils.config_loader import MatchingConfig
 from src.utils.id_utils import deterministic_uuid
 from src.utils.tracing import span
@@ -269,10 +273,6 @@ _IDENTITY_WEIGHT = 1.0
 # first-class candidate signal (the laws, not the site, decide the pairs).
 # Disclosed to the numeric law (tests/part1/test_p15_acceptance.py).
 _SITE_CANDIDATE_MAX_GROUP = 512
-
-# Leading articles skipped when extracting a domain's NAME HEAD for the
-# corpus stats above: they are grammar, not brands.
-_HEAD_ARTICLES = ("a", "an", "the")
 
 
 def _normalize(value: Any) -> str:
@@ -1549,6 +1549,17 @@ def rebuild_band_clusters(
 # ── Blocking ─────────────────────────────────────────────────────────
 
 
+# A bare long hex literal (md5/uuid-style surrogate key) — no organization's
+# NAME is written like this, but every source's id column is. Squashed
+# spool column names (``investorcompanyid``) hide from the snake/camel id
+# vocab, so the VALUE's shape finishes the identifier test.
+_HEX_ID_RE = re.compile(r"[0-9a-f]{12,}")
+
+
+def _is_opaque_identifier(value: str) -> bool:
+    return bool(_HEX_ID_RE.fullmatch(value.strip().lower()))
+
+
 def _best_name_field(rec: dict[str, Any]) -> str | None:
     """The record's own best name-ish string field, by hint rank.
 
@@ -1561,6 +1572,16 @@ def _best_name_field(rec: dict[str, Any]) -> str | None:
     best_rank = len(_NAME_FIELD_HINTS)
     for k, v in rec.items():
         if k.startswith("_") or not isinstance(v, str) or not v.strip():
+            continue
+        # An identifier column is never a name column (FIX-20's id-space law,
+        # machine-checked vocab): 'investorcompanyid' contains the hint
+        # 'company' as a substring, and picking it made every role-row
+        # name-blind to blocking — names became hex ids, pairs never met as
+        # candidates, and the decider never ran (P2-3's live half).
+        # The vocab test sees snake/camel tails; spool columns arrive
+        # SQUASHED lowercase, so the value's own shape finishes the test:
+        # a name column never holds a bare long hex literal.
+        if _is_id_family_column(k) or _is_opaque_identifier(v):
             continue
         kl = k.lower()
         for i, hint in enumerate(_NAME_FIELD_HINTS):
