@@ -54,7 +54,10 @@ CACHE_PATH = _SPOOL_DIR / "_resolve_cache.duckdb"
 # considers relevant input, changes -- so an entry written by old code can
 # never be misread as if new code had produced it. Not a precision-relevant
 # constant; a plain cache-format tag.
-_CACHE_FORMAT_VERSION = 1
+# 1 -> 2 (embeddings-wave S1): the payload gained the ``model_pins`` field
+# and any model-backed matching result must carry them; bumping here forces
+# every pre-pins entry to cold-miss rather than replay as pin-less.
+_CACHE_FORMAT_VERSION = 2
 
 
 def _record_id(rec: dict[str, Any]) -> str:
@@ -76,11 +79,20 @@ def content_hash(
     subject: str | None,
     blocking_keys: list[str] | None,
     llm_requested: bool,
+    model_pins: dict[str, Any] | None = None,
 ) -> str:
     """Deterministic hash of everything that can change the matching outcome.
 
     Order-independent over records (sorted by stable record id) so the same
     record set hashes identically regardless of extraction order.
+
+    ``model_pins`` (embeddings-wave S1) carries the identity of every model
+    whose output can shape this result — ``{embedding: {model, dimensions},
+    reranker: {model}, ...}`` plus whatever model-backed stage is enabled.
+    A result produced with a pinned model must never replay after that
+    model changed ("a hit is only ever safe, never approximate"); the
+    vector cache deliberately does NOT cover this — it stores raw model
+    output, not the matching decision built from it.
     """
     parts = sorted(
         (_record_id(rec), json.dumps(rec, sort_keys=True, default=str)) for rec in records
@@ -93,6 +105,7 @@ def content_hash(
         "subject": subject,
         "blocking_keys": list(blocking_keys) if blocking_keys else None,
         "llm_requested": bool(llm_requested),
+        "model_pins": model_pins or None,
     }
     blob = json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
     return hashlib.sha256(blob).hexdigest()

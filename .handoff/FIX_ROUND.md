@@ -1314,3 +1314,32 @@ stated, not hidden.
   sheet P159 NEEDS-HUMAN x22 — engine ships the sheet's verdict) and Q13
   (ratify list) stand unchanged; no new owner questions were created by
   this final leg.
+
+
+## ROUND 3 — EMBEDDINGS + RERANKER WAVE (branch fix/embeddings-wave-2026-12, dispatched 2026-12-21)
+
+### S0 — ground-truth custody (commit 4458ada, test(r3))
+- Vendored `.tmp/benchmark_runs/google_v1/.../bench/{truth,truth_delta,benchmark.yaml}` into
+  `tests/eval/fixtures/p22_google_v1/` (47 files, 384K). 10/10 recorded runs verified
+  byte-identical (`diff -rq`) before copying. Provenance README + SHA256SUMS manifest.
+  EOF-hook newline fixup disclosed in the commit body. Run artifacts (results/, mem_*.csv)
+  deliberately NOT vendored.
+
+### S1 — serving pins + vector cache (this commit, fix(r3))
+- NEW `src/mcp_server/tools/embedding_cache.py`: duckdb `logs/spool/_embedding_cache.duckdb`,
+  key sha256(fmt, model_id, dims, text) with unit-separator domain separation;
+  resolve_cache degrade-to-miss doctrine; own `MERGE_ENGINE_DISABLE_EMBEDDING_CACHE` switch,
+  also honors the forensic resolve-cache switch. Stores raw model output ONLY — matching
+  decisions stay under resolve_cache.
+- `resolve_cache`: `_CACHE_FORMAT_VERSION` 1->2 and `content_hash(..., model_pins=None)`
+  payload field (mechanism now; the actual pin feed lands with the first model-backed stage,
+  S2/S3 — a v1 entry can now never replay pin-less). Zero pipeline behavior change at
+  default knobs (only forced cold-miss of stale v1 entries).
+- NEW `scripts/probe_embedding_serving.py` + `scripts/probe_reranker_acceptance.py`:
+  reproduce the 2026-11-24 section 2 / 2026-11-25 acceptance numbers (determinism, dims,
+  geometry, probes A/B/C + name set, drift <=0.0014, latency) through the REAL clients;
+  loud nonzero exit while :8001/:8002 are down (verified against the live-down endpoints —
+  no degraded-quiet path).
+- Gates: live-serving gates DEFERRED (owner ops bringing 10.10.9.45:8001/8002 up).
+  Ran locally: `tests/unit/test_embedding_cache.py` (17 new) + existing resolve_cache suite
+  = 33 passed; `scripts/check.py types` ok; replay_c458 acceptance GREEN.
