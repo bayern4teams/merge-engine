@@ -1,0 +1,4 @@
+before,after,reason
+company,contact,contact rows reference company (destination FK)
+company,product,product rows reference company (destination FK)
+company,staff,staff rows reference company (destination FK)

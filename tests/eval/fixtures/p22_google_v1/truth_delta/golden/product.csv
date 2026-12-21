@@ -1,0 +1,6 @@
+entity_id,name,brand,sku,category,website,company_id
+ENT-DRIVE,Google Drive,Google,GDR-001,Cloud Storage,https://drive.google.com,ENT-GOOGLE
+ENT-NORTHSTAR-PRODUCT,Northstar Metrics,Northstar,NSM-004,Analytics,https://northstar.example/metrics,ENT-NORTHSTAR
+ENT-PRODUCT-ACME,Acme Analytics Platform,Acme,ACM-A1,Analytics,https://acme-analytics.example/platform,ENT-ACME
+ENT-SHEETS,Google Sheets,Google,GSHEETS-001,Productivity Software,https://sheets.google.com,ENT-GOOGLE
+ENT-WORKSPACE-ADMIN,Workspace Admin Console,Google Workspace,GWA-003,Administration,https://workspace.google.example/admin,ENT-GOOGLE

@@ -1,0 +1,33 @@
+origin,table,role,entity_type,parent_table,app_role,pk,detectable_by_structure,rows,confidence,evidence
+db_core,audit_log,audit,,,,audit_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_core,company_addresses,attribute,,company_master,weak,address_id,false,4,1.0,semantic_mapping/table_mapping.csv
+db_core,company_aliases,attribute,,company_master,weak,alias_id,false,5,1.0,semantic_mapping/table_mapping.csv
+db_core,company_identifiers,attribute,,company_master,weak,identifier_id,false,4,1.0,semantic_mapping/table_mapping.csv
+db_core,company_master,entity,company,,,company_id,,16,1.0,semantic_mapping/table_mapping.csv
+db_core,company_relationships,relationship,,,junction,relationship_id,false,8,0.7,"semantically a link table, but its surrogate PK means the app's structural junction test cannot see it"
+db_core,contacts,entity,contact,,,contact_id,,4,1.0,semantic_mapping/table_mapping.csv
+db_core,documents,event,,,,document_id,,6,1.0,semantic_mapping/table_mapping.csv
+db_core,ownership_history,relationship,,,junction,ownership_id,false,4,0.7,same as company_relationships; also time-versioned
+db_core,products,entity,product,,,product_id,,4,1.0,semantic_mapping/table_mapping.csv
+db_core,staff,entity,staff,,,staff_id,,6,1.0,semantic_mapping/table_mapping.csv
+db_crm,account_aliases,attribute,,accounts,weak,alias_id,false,3,1.0,semantic_mapping/table_mapping.csv
+db_crm,accounts,entity,company,,,account_id,,9,1.0,semantic_mapping/table_mapping.csv
+db_crm,campaigns,event,,,,campaign_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_crm,contacts,entity,contact,,,contact_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_crm,employees,entity,staff,,,employee_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_crm,opportunities,event,,,,opportunity_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_crm,products,entity,product,,,product_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_crm,service_contracts,event,,,,service_contract_id,,2,1.0,semantic_mapping/table_mapping.csv
+db_crm,support_tickets,event,,,,ticket_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_finance,contacts,entity,contact,,,contact_id,,2,1.0,semantic_mapping/table_mapping.csv
+db_finance,contracts,event,,,,contract_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_finance,financial_transactions,event,,,,transaction_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_finance,invoices,event,,,,invoice_id,,4,1.0,semantic_mapping/table_mapping.csv
+db_finance,payments,event,,,,payment_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_finance,products,entity,product,,,product_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_finance,staff,entity,staff,,,staff_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_finance,tax_records,event,,,,tax_record_id,,3,1.0,semantic_mapping/table_mapping.csv
+db_finance,vendor_aliases,attribute,,vendors,weak,alias_id,false,3,1.0,semantic_mapping/table_mapping.csv
+db_finance,vendor_bank_accounts,attribute,,vendors,weak,bank_account_id,false,3,1.0,semantic_mapping/table_mapping.csv
+db_finance,vendor_identifiers,attribute,,vendors,weak,identifier_id,false,3,1.0,semantic_mapping/table_mapping.csv
+db_finance,vendors,entity,company,,,vendor_id,,4,1.0,semantic_mapping/table_mapping.csv

@@ -1,0 +1,61 @@
+request,record_id,entity_type,entity_id,expected,family_depth,reason
+scoped,db_core:company_master:C001,company,ENT-GOOGLE,in,0,the company itself
+scoped,db_core:company_master:C002,company,ENT-GOOGLE,in,0,the company itself
+scoped,db_core:company_master:C003,company,ENT-GDM,in,1,the company itself
+scoped,db_core:company_master:C004,company,ENT-GFR,in,1,the company itself
+scoped,db_core:company_master:C005,company,ENT-GUK,in,1,the company itself
+scoped,db_core:company_master:C006,company,ENT-GPAY,in,1,the company itself
+scoped,db_core:company_master:C007,company,ENT-GRESEARCH,in,1,the company itself
+scoped,db_core:company_master:C008,company,ENT-GCLOUD,in,1,the company itself
+scoped,db_core:company_master:C009,company,ENT-GCLUB,in,1,the company itself
+scoped,db_core:company_master:C010,company,ENT-GFOUND,in,1,the company itself
+scoped,db_core:company_master:C011,company,ENT-GTRADING,out,,the company itself
+scoped,db_core:company_master:C012,company,ENT-GOLDEN,out,,the company itself
+scoped,db_core:company_master:C013,company,ENT-AMB-001,not_scored,,ambiguous mention: no supported identity
+scoped,db_core:company_master:C014,company,ENT-AMB-002,not_scored,,ambiguous mention: no supported identity
+scoped,db_core:company_master:C015,company,ENT-NORTHSTAR,out,,the company itself
+scoped,db_core:company_master:C016,company,ENT-GLOBEX,out,,the company itself
+scoped,db_core:contacts:CCO001,contact,ENT-CONTACT-001,in,0,belongs to ENT-GOOGLE via contacts.company_id
+scoped,db_core:contacts:CCO002,contact,ENT-CONTACT-002,in,1,belongs to ENT-GFR via contacts.company_id
+scoped,db_core:contacts:CCO003,contact,ENT-CONTACT-007,out,,belongs to ENT-NORTHSTAR via contacts.company_id
+scoped,db_core:contacts:CCO004,contact,ENT-CONTACT-004,out,,belongs to ENT-GLOBEX via contacts.company_id
+scoped,db_core:products:P001,product,ENT-DRIVE,in,0,belongs to ENT-GOOGLE via products.company_id
+scoped,db_core:products:P002,product,ENT-SHEETS,in,0,belongs to ENT-GOOGLE via products.company_id
+scoped,db_core:products:P003,product,ENT-WORKSPACE-ADMIN,in,0,belongs to ENT-GOOGLE via products.company_id
+scoped,db_core:products:P004,product,ENT-NORTHSTAR-PRODUCT,out,,belongs to ENT-NORTHSTAR via products.company_id
+scoped,db_core:staff:S001,staff,ENT-STAFF-001,in,0,belongs to ENT-GOOGLE via staff.company_id
+scoped,db_core:staff:S002,staff,ENT-STAFF-002,in,1,belongs to ENT-GDM via staff.company_id
+scoped,db_core:staff:S003,staff,ENT-STAFF-003,in,1,belongs to ENT-GRESEARCH via staff.company_id
+scoped,db_core:staff:S004,staff,ENT-STAFF-004,out,,belongs to ENT-NORTHSTAR via staff.company_id
+scoped,db_core:staff:S005,staff,ENT-STAFF-005,in,0,belongs to ENT-GOOGLE via staff.company_id
+scoped,db_crm:accounts:A001,company,ENT-GOOGLE,in,0,the company itself
+scoped,db_crm:accounts:A002,company,ENT-GOOGLE,in,0,the company itself
+scoped,db_crm:accounts:A003,company,ENT-AMB-003,not_scored,,ambiguous mention: no supported identity
+scoped,db_crm:accounts:A004,company,ENT-AMB-004,not_scored,,ambiguous mention: no supported identity
+scoped,db_crm:accounts:A005,company,ENT-AMB-005,not_scored,,ambiguous mention: no supported identity
+scoped,db_crm:accounts:A006,company,ENT-ACME,out,,the company itself
+scoped,db_crm:accounts:A007,company,ENT-GLOBEX,out,,the company itself
+scoped,db_crm:accounts:A008,company,ENT-NORTHSTAR,out,,the company itself
+scoped,db_crm:contacts:CRM-C001,contact,ENT-CONTACT-001,in,0,belongs to ENT-GOOGLE via contacts.account_id
+scoped,db_crm:contacts:CRM-C002,contact,ENT-CONTACT-006,in,0,belongs to ENT-GOOGLE via contacts.account_id
+scoped,db_crm:contacts:CRM-C003,contact,ENT-CONTACT-003,out,,belongs to ENT-ACME via contacts.account_id
+scoped,db_crm:employees:E001,staff,ENT-STAFF-001,in,0,belongs to ENT-GOOGLE via employees.account_id
+scoped,db_crm:employees:E002,staff,ENT-STAFF-002,in,0,belongs to ENT-GOOGLE via employees.account_id
+scoped,db_crm:employees:E003,staff,ENT-STAFF-008,out,,belongs to ENT-ACME via employees.account_id
+scoped,db_crm:products:CP001,product,ENT-DRIVE,in,0,belongs to ENT-GOOGLE via products.account_id
+scoped,db_crm:products:CP002,product,ENT-SHEETS,in,0,belongs to ENT-GOOGLE via products.account_id
+scoped,db_crm:products:CP003,product,ENT-PRODUCT-ACME,out,,belongs to ENT-ACME via products.account_id
+scoped,db_finance:contacts:FC001,contact,ENT-CONTACT-001,in,0,belongs to ENT-GOOGLE via contacts.company_id
+scoped,db_finance:contacts:FC002,contact,ENT-CONTACT-003,out,,belongs to ENT-ACME via contacts.company_id
+scoped,db_finance:contacts:FC003,contact,ENT-CONTACT-005,out,,belongs to ENT-CONTOSO via contacts.company_id
+scoped,db_finance:products:FP001,product,ENT-DRIVE,in,0,belongs to ENT-GOOGLE via products.company_id
+scoped,db_finance:products:FP002,product,ENT-SHEETS,in,0,belongs to ENT-GOOGLE via products.company_id
+scoped,db_finance:products:FP003,product,ENT-PRODUCT-ACME,out,,belongs to ENT-ACME via products.company_id
+scoped,db_finance:staff:FS001,staff,ENT-STAFF-001,in,0,belongs to ENT-GOOGLE via staff.company_id
+scoped,db_finance:staff:FS002,staff,ENT-STAFF-007,out,,belongs to ENT-ACME via staff.company_id
+scoped,db_finance:staff:FS003,staff,ENT-STAFF-006,out,,belongs to ENT-CONTOSO via staff.company_id
+scoped,db_finance:vendors:V001,company,ENT-GOOGLE,in,0,the company itself
+scoped,db_finance:vendors:V002,company,ENT-GOOGLE,in,0,the company itself
+scoped,db_finance:vendors:V003,company,ENT-ACME,out,,the company itself
+scoped,db_finance:vendors:V004,company,ENT-ACME,out,,the company itself
+scoped,db_finance:vendors:V005,company,ENT-CONTOSO,out,,the company itself

@@ -1,0 +1,9 @@
+entity_id,name,job_title,department,email,phone,location,company_id
+ENT-STAFF-001,Jordan Lee,Data Engineering Manager,Data Platform,jordan.lee@google.example,+1-650-555-0201,Mountain View,ENT-GOOGLE
+ENT-STAFF-002,Robin Shah,Research Scientist,AI Research,robin.shah@deepmind.example,+44-20-5555-0202,London,ENT-GDM
+ENT-STAFF-003,Casey Patel,Research Program Lead,Google Research,casey.patel@google.example,+1-650-555-0203,Mountain View,ENT-GRESEARCH
+ENT-STAFF-004,Avery Chen,Analytics Lead,Insights,avery.chen@northstar.example,+44-117-555-0204,Bristol,ENT-NORTHSTAR
+ENT-STAFF-005,Taylor Morgan,Account Operations Lead,Cloud Operations,taylor.morgan@google.example,+1-650-555-0205,Mountain View,ENT-GOOGLE
+ENT-STAFF-006,Avery Chen,Contract Specialist,Procurement,avery.chen@contoso.example,+1-302-555-0503,Wilmington,ENT-CONTOSO
+ENT-STAFF-007,Morgan Ellis,Finance Operations Analyst,Accounts Payable,morgan.ellis@acme-analytics.example,+44-117-555-0502,Bristol,ENT-ACME
+ENT-STAFF-008,Quinn Taylor,Account Executive,Sales,quinn.taylor@acme-analytics.example,+44-117-555-0703,,ENT-ACME

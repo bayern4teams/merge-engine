@@ -1,0 +1,8 @@
+entity_id,name,role,email,phone,department,company_id
+ENT-CONTACT-001,Morgan Diaz,Procurement Contact,morgan.diaz@google.example,+1-650-555-0301,Procurement,ENT-GOOGLE
+ENT-CONTACT-002,Taylor Reed,France Operations Contact,taylor.reed@google-fr.example,+33-1-55-55-0302,Operations,ENT-GFR
+ENT-CONTACT-003,Morgan Diaz,Account Contact,morgan.diaz@acme-analytics.example,+44-117-555-0303,Sales,ENT-ACME
+ENT-CONTACT-004,Riley Chen,Technical Contact,riley.chen@globex.example,+1-512-555-0304,Engineering,ENT-GLOBEX
+ENT-CONTACT-005,Dana Brooks,,dana.brooks@contoso.example,+1-302-555-0603,Operations,ENT-CONTOSO
+ENT-CONTACT-006,Taylor Reed,Operations Contact,taylor.reed@google.example,+1-650-555-0302,Operations,ENT-GOOGLE
+ENT-CONTACT-007,Morgan Diaz,Northstar Account Contact,morgan.diaz@northstar.example,+44-117-555-0303,Sales,ENT-NORTHSTAR

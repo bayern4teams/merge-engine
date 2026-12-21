@@ -1,0 +1,77 @@
+{
+ "deleted_records": [
+  "db_finance:contacts:FC003",
+  "db_finance:vendors:V002"
+ ],
+ "deleted_entities": [
+  "ENT-CONTACT-005"
+ ],
+ "added_records": [
+  "db_core:staff:S006",
+  "db_crm:accounts:A009"
+ ],
+ "changed_cells": [
+  {
+   "entity_id": "ENT-GOOGLE",
+   "column": "phone",
+   "before": "+1-650-555-0100",
+   "after": "+1-650-555-0199"
+  },
+  {
+   "entity_id": "ENT-STAFF-009",
+   "column": "company_id",
+   "before": null,
+   "after": "ENT-GDM"
+  },
+  {
+   "entity_id": "ENT-STAFF-009",
+   "column": "department",
+   "before": null,
+   "after": "AI Research"
+  },
+  {
+   "entity_id": "ENT-STAFF-009",
+   "column": "email",
+   "before": null,
+   "after": "priya.nair@deepmind.example"
+  },
+  {
+   "entity_id": "ENT-STAFF-009",
+   "column": "job_title",
+   "before": null,
+   "after": "Research Engineer"
+  },
+  {
+   "entity_id": "ENT-STAFF-009",
+   "column": "location",
+   "before": null,
+   "after": "London"
+  },
+  {
+   "entity_id": "ENT-STAFF-009",
+   "column": "name",
+   "before": null,
+   "after": "Priya Nair"
+  },
+  {
+   "entity_id": "ENT-STAFF-009",
+   "column": "phone",
+   "before": null,
+   "after": "+44-20-5555-0206"
+  }
+ ],
+ "unchanged_despite_source_change": [
+  {
+   "entity_id": "ENT-GOOGLE",
+   "column": "address",
+   "value": "1600 Amphitheatre Parkway",
+   "why": "CRM A001 address changed but CRM has the lowest priority"
+  }
+ ],
+ "incremental_extraction_rows": {
+  "db_core:company_master": 1,
+  "db_core:staff": 1,
+  "db_crm:accounts": 2
+ },
+ "note": "Incremental run 2 must read only the added/changed rows above; a full re-merge reads all. Both must end in exactly truth_delta/golden/ with no row or entity-map entry for deleted records."
+}

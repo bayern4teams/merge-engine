@@ -1,0 +1,13 @@
+origin,table,entity_type,rows,duplicate_pk_values,rows_without_any_name,bad_emails,bad_urls,unparseable_updated_at
+db_core,company_master,company,16,0,0,0,0,0
+db_core,contacts,contact,4,0,0,0,,0
+db_core,products,product,4,0,0,,0,0
+db_core,staff,staff,5,0,0,0,,0
+db_crm,accounts,company,8,0,0,0,0,0
+db_crm,contacts,contact,3,0,0,0,,0
+db_crm,employees,staff,3,0,0,0,,0
+db_crm,products,product,3,0,0,,0,0
+db_finance,contacts,contact,3,0,0,0,,0
+db_finance,products,product,3,0,0,,0,0
+db_finance,staff,staff,3,0,0,0,,0
+db_finance,vendors,company,5,0,0,0,0,0

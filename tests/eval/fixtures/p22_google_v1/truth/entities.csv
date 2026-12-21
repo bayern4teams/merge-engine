@@ -1,0 +1,41 @@
+entity_id,entity_type,canonical_name,status,records
+ENT-ACME,company,Acme Analytics Ltd,active,3
+ENT-AMB-001,company,Google (unresolved mention),ambiguous,1
+ENT-AMB-002,company,Google Support (unresolved mention),ambiguous,1
+ENT-AMB-003,company,Google Team (unresolved mention),ambiguous,1
+ENT-AMB-004,company,Google Group (unresolved mention),ambiguous,1
+ENT-AMB-005,company,Google Partner (unresolved mention),ambiguous,1
+ENT-CONTACT-001,contact,Morgan Diaz (Google procurement),active,3
+ENT-CONTACT-002,contact,Taylor Reed,active,1
+ENT-CONTACT-003,contact,Morgan Diaz (Acme account),active,2
+ENT-CONTACT-004,contact,Riley Chen,active,1
+ENT-CONTACT-005,contact,Dana Brooks,active,1
+ENT-CONTACT-006,contact,Taylor Reed (CRM account contact),active,1
+ENT-CONTACT-007,contact,Morgan Diaz (Northstar account),active,1
+ENT-CONTOSO,company,Contoso Industrial,active,1
+ENT-DRIVE,product,Google Drive,active,3
+ENT-GCLOUD,company,Google Cloud,active,1
+ENT-GCLUB,company,Google Employee Club,active,1
+ENT-GDM,company,Google DeepMind,active,1
+ENT-GFOUND,company,Google Foundation,active,1
+ENT-GFR,company,Google France,active,1
+ENT-GLOBEX,company,Globex Systems,active,2
+ENT-GOLDEN,company,Golden Google LLC,active,1
+ENT-GOOGLE,company,Google LLC,active,6
+ENT-GPAY,company,Google Payments,active,1
+ENT-GRESEARCH,company,Google Research,active,1
+ENT-GTRADING,company,Google Trading Ltd,active,1
+ENT-GUK,company,Google UK,active,1
+ENT-NORTHSTAR,company,Northstar Analytics Ltd,active,2
+ENT-NORTHSTAR-PRODUCT,product,Northstar Metrics,active,1
+ENT-PRODUCT-ACME,product,Acme Analytics Platform,active,2
+ENT-SHEETS,product,Google Sheets,active,3
+ENT-STAFF-001,staff,Jordan Lee,active,3
+ENT-STAFF-002,staff,Robin Shah,active,2
+ENT-STAFF-003,staff,Casey Patel,active,1
+ENT-STAFF-004,staff,Avery Chen,active,1
+ENT-STAFF-005,staff,Taylor Morgan,active,1
+ENT-STAFF-006,staff,Avery Chen (Contoso finance),active,1
+ENT-STAFF-007,staff,Morgan Ellis,active,1
+ENT-STAFF-008,staff,Quinn Taylor,active,1
+ENT-WORKSPACE-ADMIN,product,Workspace Admin Console,active,1

@@ -1,0 +1,17 @@
+type,origin,table,child,parent
+DIRECT_PARENT,db_core,company_master,C003,C001
+ULTIMATE_PARENT,db_core,company_master,C003,C001
+DIRECT_PARENT,db_core,company_master,C004,C001
+ULTIMATE_PARENT,db_core,company_master,C004,C001
+DIRECT_PARENT,db_core,company_master,C005,C001
+ULTIMATE_PARENT,db_core,company_master,C005,C001
+DIRECT_PARENT,db_core,company_master,C006,C001
+ULTIMATE_PARENT,db_core,company_master,C006,C001
+DIRECT_PARENT,db_core,company_master,C007,C001
+ULTIMATE_PARENT,db_core,company_master,C007,C001
+DIRECT_PARENT,db_core,company_master,C008,C001
+ULTIMATE_PARENT,db_core,company_master,C008,C001
+DIRECT_PARENT,db_core,company_master,C009,C001
+ULTIMATE_PARENT,db_core,company_master,C009,C001
+DIRECT_PARENT,db_core,company_master,C010,C001
+ULTIMATE_PARENT,db_core,company_master,C010,C001

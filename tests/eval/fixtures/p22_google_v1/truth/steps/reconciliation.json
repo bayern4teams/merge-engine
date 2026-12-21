@@ -1,0 +1,71 @@
+{
+ "request": "full",
+ "fresh_destination": true,
+ "entities": {
+  "company": {
+   "extracted_per_origin": {
+    "db_core": 16,
+    "db_crm": 8,
+    "db_finance": 5
+   },
+   "extracted_total": 29,
+   "clusters_formed": 20,
+   "unified_records": 20,
+   "rows_inserted": 20,
+   "rows_updated": 0,
+   "rows_dropped": 0,
+   "uncompared_pairs": 0,
+   "type_coercion_failures": 0,
+   "conflict_fields": 22
+  },
+  "staff": {
+   "extracted_per_origin": {
+    "db_core": 5,
+    "db_crm": 3,
+    "db_finance": 3
+   },
+   "extracted_total": 11,
+   "clusters_formed": 8,
+   "unified_records": 8,
+   "rows_inserted": 8,
+   "rows_updated": 0,
+   "rows_dropped": 0,
+   "uncompared_pairs": 0,
+   "type_coercion_failures": 0,
+   "conflict_fields": 3
+  },
+  "contact": {
+   "extracted_per_origin": {
+    "db_core": 4,
+    "db_crm": 3,
+    "db_finance": 3
+   },
+   "extracted_total": 10,
+   "clusters_formed": 7,
+   "unified_records": 7,
+   "rows_inserted": 7,
+   "rows_updated": 0,
+   "rows_dropped": 0,
+   "uncompared_pairs": 0,
+   "type_coercion_failures": 0,
+   "conflict_fields": 0
+  },
+  "product": {
+   "extracted_per_origin": {
+    "db_core": 4,
+    "db_crm": 3,
+    "db_finance": 3
+   },
+   "extracted_total": 10,
+   "clusters_formed": 5,
+   "unified_records": 5,
+   "rows_inserted": 5,
+   "rows_updated": 0,
+   "rows_dropped": 0,
+   "uncompared_pairs": 0,
+   "type_coercion_failures": 0,
+   "conflict_fields": 0
+  }
+ },
+ "note": "conflict_fields counts (entity, dest column) pairs with >1 distinct source value; the app may count conflicts per record, so the scorer compares it as a lower bound."
+}

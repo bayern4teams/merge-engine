@@ -1,0 +1,21 @@
+entity_id,name,legal_name,tax_id,registration_number,domain,website,address,city,region,postal_code,country,phone,email,industry,parent_company_id
+ENT-ACME,Acme Analytics Ltd,,GB-ACM-003,GB-SYN-2015-003,,,20 Harbour Road,Bristol,England,BS1 1AA,United Kingdom,+44-117-555-0403,finance@acme-analytics.example,,
+ENT-AMB-001,Google,,,,,,,,,,,,,,
+ENT-AMB-002,Google Support,,,,,,,,,,,,,,
+ENT-AMB-003,Google Team,,,,,,,,,,,,,,
+ENT-AMB-004,Google Group,,,,,,,,,,,,,,
+ENT-AMB-005,Google Partner,,,,,,,,,,,,,,
+ENT-CONTOSO,Contoso Industrial,,US-CON-005,DE-SYN-2012-005,contoso.example,https://contoso.example,85 Factory Lane,Wilmington,DE,19801,United States,+1-302-555-0405,ap@contoso.example,,
+ENT-GCLOUD,Google Cloud,Google Cloud Platform Unit,US-GC-008,CA-SYN-2020-008,cloud.google.com,https://cloud.google.com,111 8th Avenue,New York,NY,10011,United States,+1-212-555-0180,cloud-sales@google.example,Cloud Computing,ENT-GOOGLE
+ENT-GCLUB,Google Employee Club,Google Employee Club Association,US-GEC-009,CA-SYN-2021-009,employees.google.example,https://employees.google.example,1600 Amphitheatre Parkway,Mountain View,CA,94043,United States,+1-650-555-0190,club@google.example,Employee Association,ENT-GOOGLE
+ENT-GDM,Google DeepMind,Google DeepMind Limited,GB-GDM-003,GB-SYN-2014-003,deepmind.google,https://deepmind.google,6 Pancras Square,London,England,N1C 4AG,United Kingdom,+44-20-5555-0130,info@deepmind.example,Artificial Intelligence,ENT-GOOGLE
+ENT-GFOUND,Google Foundation,Google Foundation Trust,US-GF-010,CA-SYN-2022-010,foundation.google.example,https://foundation.google.example,1600 Amphitheatre Parkway,Mountain View,CA,94043,United States,+1-650-555-0110,foundation@google.example,Philanthropy,ENT-GOOGLE
+ENT-GFR,Google France,Google France SARL,FR-GFR-004,FR-SYN-2002-004,google.fr,https://www.google.fr,8 Rue de Londres,Paris,Île-de-France,75009,France,+33-1-55-55-0140,france-office@google.example,Technology,ENT-GOOGLE
+ENT-GLOBEX,Globex Systems,Globex Systems Inc.,US-GLX-016,DE-SYN-2016-016,globex.example,https://globex.example,75 Innovation Drive,Austin,TX,73301,United States,+1-512-555-0160,hello@globex.example,Software,
+ENT-GOLDEN,Golden Google LLC,Golden Google LLC,US-GOLD-012,NV-SYN-2024-012,goldengoogle.example,https://goldengoogle.example,500 Gold Street,Reno,NV,89501,United States,+1-775-555-0120,office@goldengoogle.example,Retail,
+ENT-GOOGLE,Google LLC,Google LLC,US-GGL-001,CA-SYN-2010-001,google.com,https://www.google.com,1600 Amphitheatre Parkway,Mountain View,CA,94043,United States,+1-650-555-0100,corporate@google.example,Technology,
+ENT-GPAY,Google Payments,Google Payments Services,US-GPAY-006,CA-SYN-2018-006,payments.google.com,https://payments.google.com,111 8th Avenue,New York,NY,10011,United States,+1-212-555-0160,payments-ops@google.example,Financial Technology,ENT-GOOGLE
+ENT-GRESEARCH,Google Research,Google Research Division,US-GR-007,CA-SYN-2019-007,research.google,https://research.google,1600 Amphitheatre Parkway,Mountain View,CA,94043,United States,+1-650-555-0170,research-office@google.example,Research,ENT-GOOGLE
+ENT-GTRADING,Google Trading Ltd,Google Trading Ltd,GB-GT-011,GB-SYN-2023-011,googletrading.example,https://googletrading.example,22 Market Row,Bristol,England,BS1 4AA,United Kingdom,+44-117-555-0111,admin@googletrading.example,Import Export,
+ENT-GUK,Google UK,Google UK Limited,GB-GUK-005,GB-SYN-2003-005,google.co.uk,https://www.google.co.uk,1 St Giles High Street,London,England,WC2H 8AG,United Kingdom,+44-20-5555-0150,uk-office@google.example,Technology,ENT-GOOGLE
+ENT-NORTHSTAR,Northstar Analytics Ltd,Northstar Analytics Ltd,GB-NSA-015,GB-SYN-2017-015,northstar.example,https://northstar.example,40 Harbour Way,Bristol,England,BS1 5DD,United Kingdom,+44-117-555-0150,contact@northstar.example,Analytics,

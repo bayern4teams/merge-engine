@@ -1,0 +1,11 @@
+relation_id,parent_entity_id,child_entity_id,relation_type,must_merge
+REL0001,ENT-GOOGLE,ENT-GDM,subsidiary,false
+REL0002,ENT-GOOGLE,ENT-GFR,subsidiary,false
+REL0003,ENT-GOOGLE,ENT-GUK,subsidiary,false
+REL0004,ENT-GOOGLE,ENT-GPAY,subsidiary,false
+REL0005,ENT-GOOGLE,ENT-GRESEARCH,unit,false
+REL0006,ENT-GOOGLE,ENT-GCLOUD,unit,false
+REL0007,ENT-GOOGLE,ENT-GCLUB,related,false
+REL0008,ENT-GOOGLE,ENT-GFOUND,related,false
+REL0009,ENT-GOOGLE,ENT-DRIVE,product,false
+REL0010,ENT-GOOGLE,ENT-SHEETS,product,false

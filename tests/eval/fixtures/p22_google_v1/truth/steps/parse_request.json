@@ -1,0 +1,76 @@
+{
+ "requests": {
+  "scoped": {
+   "text": "merge all company, staff, contact and product records about Google LLC from every origin into the destination",
+   "target_entities": [
+    "company",
+    "staff",
+    "contact",
+    "product"
+   ],
+   "scope": {
+    "active": true,
+    "scope_type": "company",
+    "subject": "Google LLC",
+    "rule": "whole corporate family at any depth, then its people, contacts and products"
+   },
+   "entity_tables": {
+    "company": [
+     "db_core:company_master",
+     "db_crm:accounts",
+     "db_finance:vendors"
+    ],
+    "contact": [
+     "db_core:contacts",
+     "db_crm:contacts",
+     "db_finance:contacts"
+    ],
+    "product": [
+     "db_core:products",
+     "db_crm:products",
+     "db_finance:products"
+    ],
+    "staff": [
+     "db_core:staff",
+     "db_crm:employees",
+     "db_finance:staff"
+    ]
+   }
+  },
+  "full": {
+   "text": "merge all company, staff, contact and product records from every origin into the destination",
+   "target_entities": [
+    "company",
+    "staff",
+    "contact",
+    "product"
+   ],
+   "scope": {
+    "active": false
+   },
+   "entity_tables": {
+    "company": [
+     "db_core:company_master",
+     "db_crm:accounts",
+     "db_finance:vendors"
+    ],
+    "contact": [
+     "db_core:contacts",
+     "db_crm:contacts",
+     "db_finance:contacts"
+    ],
+    "product": [
+     "db_core:products",
+     "db_crm:products",
+     "db_finance:products"
+    ],
+    "staff": [
+     "db_core:staff",
+     "db_crm:employees",
+     "db_finance:staff"
+    ]
+   }
+  }
+ },
+ "note": "Only these types are merge targets; every other table is context (attributes, events, audit) and must not become a target with its own destination table."
+}

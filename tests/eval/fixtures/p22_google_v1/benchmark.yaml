@@ -1,0 +1,35 @@
+# google_v1 — 3 SQLite sources (core / finance / CRM) around a Google target, 60 entity records.
+# Truth is DERIVED by build/derive_truth.py from ground_truth/ (the original labels); never hand-edit truth/.
+id: google_v1
+app: merge-engine
+version: 1
+status: final   # set by tools/finalize.py; see review/APPROVAL.md
+approved_truth_sha256: 9aa87b66fdba88b6ef3854fa0099757f17705f384fa6a4360447942463a7d5a1
+approved_by: agent:claude-opus-5-5
+approved_at: 2026-10-25T14:26:01+00:00
+# The worked example: the owner told the agent to review it itself (2026-10-25). Every OTHER benchmark
+# must be reviewed by the owner in Argilla; finalize.py refuses agent reviewers without this line.
+self_review_by_owner_decision: "owner, 2026-10-25: review google_v1 yourself"
+entity_types: [company, staff, contact, product]
+origins:
+  - {id: db_core,    engine: postgres,   declare_fks: true, source: {kind: sqlite, path: raw_data/db_core.sqlite}}
+  - {id: db_finance, engine: postgres,   source: {kind: sqlite, path: raw_data/db_finance.sqlite}}
+  - {id: db_crm,     engine: postgres,   source: {kind: sqlite, path: raw_data/db_crm.sqlite}}
+origin_priority: {db_core: 3, db_finance: 2, db_crm: 1}   # higher wins, same convention as the app
+destination: {engine: postgres, ddl: destination/ddl.sql}
+variants:
+  # Same data, mixed engines: FKs must be found from data (no declared constraints anywhere).
+  mixed_engines:
+    origins:
+      - {id: db_core,    engine: postgres,   source: {kind: sqlite, path: raw_data/db_core.sqlite}}
+      - {id: db_finance, engine: clickhouse, source: {kind: sqlite, path: raw_data/db_finance.sqlite}}
+      - {id: db_crm,     engine: mongodb,    source: {kind: sqlite, path: raw_data/db_crm.sqlite}}
+  # Run 1 on raw_data/, then swap to these origins and run 2 into the SAME destination, once incremental
+  # (saved profile) and once as a full re-merge. Changes: delta/changes.json (build/make_delta.py).
+  delta:
+    truth_dir: truth_delta
+    phase1: base
+    origins:
+      - {id: db_core,    engine: postgres, declare_fks: true, source: {kind: sqlite, path: raw_data_delta/db_core.sqlite}}
+      - {id: db_finance, engine: postgres, source: {kind: sqlite, path: raw_data_delta/db_finance.sqlite}}
+      - {id: db_crm,     engine: postgres, source: {kind: sqlite, path: raw_data_delta/db_crm.sqlite}}
