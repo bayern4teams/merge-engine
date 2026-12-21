@@ -2,6 +2,14 @@
 
 Branch: create `fix/embeddings-wave-2026-12` from current `feat/part1-fixes` tip. Push-only; NEVER merge or push `feat/part1-fixes`; verifier (bench agent) independently replays before merge. Full suite must stay green at every pushed commit; CI + Docs + Rule checks green at the tip; every commit carries its Docs: trailer; `Docs:`-less commits disclosed in `.handoff/FIX_ROUND.md` (law 2).
 
+## READ FIRST (all committed on this branch — the stage details live here, this prompt is only the order of battle)
+- `.handoff/arch_emb/plan.md` — the S1–S6 plan: file:line anchors, cache design, S3 mode semantics, thresholds, effort/risk table, S5 boundary list (S5 work = vendoring ITS content into docs/ as law).
+- `.handoff/emb_research/report.md` — prior integration study; §2.7/P22 evidence banning embeddings-as-primary-scorer; §6 not-recommended list.
+- `.handoff/fix58_forensic/report.md` — why identity path is OFF-LIMITS this wave (law 2) and what round 4 will change there.
+- `docs/inference_report_reranker_2026-11-24.md` — FORMAL serving acceptance: model ids (`qwen3-embedding-4b` 2560-dim, rerank model per report), latency/±drift numbers S1 probes must reproduce, endpoint layout :8001/:8002.
+- Anchors: `src/llm/embedding_client.py` (protected surface); `Embedding`/`RerankerConfig` in `config/config.yaml` + `src/config_loader.py` (dead knobs to activate); `src/orchestrator/resolve_cache.py` (duckdb cache pattern to mirror; `content_hash`/`_CACHE_FORMAT_VERSION` to extend); `src/orchestrator/nodes/resolve_entities.py:1069-1099` trigram pass + `:1720` union point (ANN template) + `:3987` `_judge_pairs_with_llm` (S3 front site); `tests/eval/golden.py` + `tests/eval/test_matcher_recall.py` (`EXPECTED_GOLDEN_PAIRS = 560`, A/B gate shape to imitate for S2); `tests/eval/test_replay_c458.py` (339 owner verdict pairs + 15 mechanisms — the S3 gate fixture); p22 truth labels currently at `.tmp/benchmark_runs/google_v1/` (S0 vendors them — check `.tmp` FIRST before anything else touches it).
+- Wave laws you already follow (C5 annotations, Docs trailers, mypy ratchet, no-threshold-lowering, arch lint) apply unchanged; this prompt adds only the 5 laws above.
+
 ## Non-negotiable laws for this wave
 1. **Knob-off byte-identical**: every S2/S3/S4 feature ships behind a config knob whose DEFAULT keeps current behavior byte-identical (prove with a fixture comparing old vs new outputs at default). Owner ratifies any default flip; until then the pipeline behaves exactly as today.
 2. **Identity stays code.** Do NOT touch the concept-rename/contract-wins path (`entity_aliases.py`, `parse_request` identity resolution) — FIX-58 (F1–F3, see `.handoff/fix58_forensic/report.md`) lands in ROUND 4; the rename-path embedding shortlist is explicitly OUT of this wave. Embeddings may PROPOSE candidates only, never decide.
