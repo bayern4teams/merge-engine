@@ -14,7 +14,7 @@ import logging
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
@@ -201,6 +201,56 @@ class MatchingConfig(BaseModel):
     # FIX-10: per-run ceiling on the pair_adjudications records carried in the
     # payload (the COUNTS are always complete; only the itemized list trims).
     max_adjudication_records: int = 500
+
+    # ── Embeddings wave S2: ANN retrieval tier in blocking ──────────────────
+    # A pinned embedding model may PROPOSE candidate pairs beside the trigram
+    # pass — unioned, deduped, never a replacement, and FS stays the scorer
+    # (§2.7 bans embeddings-as-primary-scorer; P22 arm B 0.814 is the receipt).
+    # Ships OFF: the recall@budget gate on the golden pairs needs live :8001
+    # serving (owner ops; down in this era) and D-53 precedent demands
+    # measurement before adoption. Endpoint down while enabled = LOUD skip
+    # of this tier, never a degraded-quiet mode.
+    ann_blocking_enabled: bool = False
+    # Same rationale as the trigram floor: below this size the plain Python
+    # blocking pass is already fast enough to not want a model round-trip.
+    ann_blocking_min_records: int = 1000
+    # Cost cage for the similarity pass: N x dims float32 + row-chunked
+    # N x N slabs must stay inside the run's memory discipline (REALUSER
+    # RUN_PLAN 10G cage), so beyond this size the tier loudly declines.
+    ann_blocking_max_records: int = 50_000
+    # Per-record neighbourhood; bounds the union's added pairs at k*N.
+    ann_blocking_top_k: int = 10
+    # Retrieval cut ONLY (proposes pairs; the laws + FS score decide).
+    # This default is a PLACEHOLDER that has never seen the D-53 gate —
+    # the live ANN recall gate (tests/eval/test_ann_recall_gate.py) sets
+    # the real number; the knob ships OFF so no run consumes it today.
+    ann_blocking_similarity: float = 0.80
+    # Similarity pass slab width (rows per chunk) — a memory knob, not a
+    # precision knob; kept in config per the p8 law (no module numerics).
+    ann_blocking_row_chunk: int = 512
+
+    # ── Embeddings wave S3: reranker Tier-1 band adjudicator ─────────────────
+    # The reranker is System-1 in front of the LLM (System-2): it may ORDER
+    # the review band, and — ONLY behind a gate-measured threshold — auto-
+    # merge high-confidence band pairs. It never auto-splits in the shipped
+    # default mode, never overrides a decide_pair verdict (law-adverse pairs
+    # are untouchable), and its scores round to evidence_decimals before any
+    # comparison (served scores drift ±0.0014).
+    # "" = off (byte-identical). The owner-endorsed target mode after the
+    # c458 gate is auto_merge_only; the thresholds are deliberately UNSET
+    # until that gate measures them (dispatch S3 / D-53 law).
+    rerank_mode: Literal["", "sort_only", "auto_merge_only", "auto_decide"] = ""
+    # Wall-time cage: pairs reranked per run (0 = unbounded, for the
+    # full-band coverage benchmark only). Default sized so the rerank tier
+    # stays far under 10% of the LLM tier's wall time (plan S3.2).
+    rerank_max_pairs: int = 2000
+    # Calibrate ONLY on raw pre-cap scores against the c458 gate (339 owner
+    # pairs); None means "never measured — mode refuses to run", which is
+    # the D-53 posture, not a bug to work around.
+    rerank_auto_merge: float | None = None
+    # auto_decide only: the lower cut. Over-merge is worse than over-split
+    # (owner law), so this second threshold is the last thing to ship.
+    rerank_auto_split: float | None = None
 
 
 class EmbeddingConfig(BaseModel):

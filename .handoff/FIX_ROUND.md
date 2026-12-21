@@ -1343,3 +1343,71 @@ stated, not hidden.
 - Gates: live-serving gates DEFERRED (owner ops bringing 10.10.9.45:8001/8002 up).
   Ran locally: `tests/unit/test_embedding_cache.py` (17 new) + existing resolve_cache suite
   = 33 passed; `scripts/check.py types` ok; replay_c458 acceptance GREEN.
+
+### S2 — ANN retrieval tier in blocking (this commit, feat(r3))
+- Config knobs (`matching.*`, ALL off/conservative by default): `ann_blocking_enabled=false`,
+  `min_records=1000`, `max_records=50000`, `top_k=10`, `similarity=0.80` (PLACEHOLDER — not a
+  gate number, see below), `row_chunk=512`. config.yaml carries the §2.7/P22 ban comment
+  (embeddings PROPOSE candidates only; FS stays the scorer — arm-B precision 0.814 receipt).
+- `resolve_entities.py`: `_ann_embed_text` (canonical text), `embedding_candidate_pairs`
+  (numpy cosine top-k, row-chunked, EmbeddingClient through the S1 vector cache keyed by
+  embedding model pin), wired beside the trigram pass; ANN pairs are UNIONED (never replace),
+  deduped against token edges; endpoint failure => loud skip of the tier, token blocking
+  untouched (law 3 shape). Orchestrator node now passes `embedding_config`/`reranker_config`
+  through the matching_config channel (was dead-knob land).
+- Matching-cache key now embeds model pins (S1 mechanism finally fed): a serving model swap
+  cold-misses every model-backed run.
+- Knob-off byte-identity: `tests/eval/test_knob_off_byte_identity.py` pins the full resolve
+  output hash `e635f8004e0ec3d2162175b91fce6c5392ab88b3ed9228dd4d6a1c9e584f5d2c` on a fixed
+  synthetic corpus at default knobs (stable across runs pre/post wiring).
+- Hermetic ANN tests `tests/eval/test_ann_retrieval_tier.py`: planted cross-block pair
+  (token-invisible, embedding-visible) found with ANN and missed without; cache-hit proof;
+  disable switch; down-endpoint loud skip; union-not-replace wiring.
+- LIVE gate `tests/eval/test_ann_recall_gate.py` (golden 560 pairs, recall@budget union >=
+  token-only): SKIPS loudly while :8001 is down; harness-side budgets recorded in
+  `tests/eval/ann_last_gate.json` when run. GATE DEFERRED — endpoint down at run time.
+
+### S3 — reranker Tier-1 band adjudicator (this commit, feat(r3))
+- Config: `rerank_mode` ("" off | sort_only | auto_merge_only | auto_decide), shipped "";
+  `rerank_max_pairs=2000` wall-time cage; `rerank_auto_merge`/`rerank_auto_split` deliberately
+  UNSET — deciding modes REFUSE to run (loud) until the c458 gate measures them (D-53).
+- `_prefilter_band_with_reranker` runs as Step 2.5 in front of `_judge_pairs_with_llm`:
+  every band pair scored via the pinned RerankerClient, rounded to evidence_decimals BEFORE
+  any threshold comparison; sort reorders the band (P8 heuristic subsumed, not re-applied);
+  auto_merge_only promotes >= threshold to the auto-match bar ONLY for pairs with no adverse
+  law verdict — `law_adverse_pairs` (human/proposal from decide_pair, uncapped) is untouchable
+  by any model score (Techstars P159 law); auto_decide additionally demotes below the split
+  threshold. Evidence stamp per model decision: method "rerank" + model + score + threshold.
+  Total endpoint failure => tier skipped loudly, nothing demoted, band keeps heuristic order.
+- Hermetic `tests/eval/test_rerank_tier.py` (11 tests, no serving): mode-off noop,
+  threshold-refusal, sort-without-promote, promote-at-threshold + evidence stamp, law-adverse
+  immune, rounding-before-threshold, outage skip, auto_decide demote, split-threshold refusal,
+  cap overflow.
+- LIVE gate: `scripts/rerank_c458_gate.py` sweeps 0.50..1.00 on the 339 owner pairs
+  (precision floor 0.933, human-pairs-count-against doctrine, ms/pair printed) +
+  `tests/eval/test_rerank_c458_gate.py` mirror: SKIP loudly while :8002 down. GATE DEFERRED.
+
+### S2/S3 gate table (live vs deferred) — run state 2026-12-21
+| gate | artifact | state |
+|---|---|---|
+| knob-off byte-identity | tests/eval/test_knob_off_byte_identity.py | RAN GREEN (hash e635f800…) |
+| ANN hermetic (planted pair, cache, outage) | tests/eval/test_ann_retrieval_tier.py | RAN GREEN |
+| ANN recall@budget union>=token-only (560 golden) | tests/eval/test_ann_recall_gate.py | DEFERRED — :8001 down, skip loud |
+| rerank hermetic (modes, laws, rounding, outage) | tests/eval/test_rerank_tier.py | RAN GREEN |
+| rerank precision >=0.933 on 339 c458 pairs | scripts/rerank_c458_gate.py + test mirror | DEFERRED — :8002 down, skip loud |
+| serving acceptance probes (11-24/25 numbers) | scripts/probe_embedding_serving.py, scripts/probe_reranker_acceptance.py | DEFERRED — loud nonzero while down |
+
+Cost numbers: NOT MEASURABLE at this run time — :8001/:8002 down since before wave start
+(probes verified the down-state exit paths instead). The two gate scripts print embeds/sec
+and rerank ms/pair the moment serving exists; owner/verifier runs them, results go beside
+this table before any default flip.
+
+### CONSOLIDATED QUESTIONS — round 3 additions
+- Q14 (default flip authority): dispatch S3 says "ship default mode = auto_merge_only",
+  wave law 1 says every knob defaults off/byte-identical until the owner ratifies. Shipped
+  `rerank_mode: ""` (law 1 honored); `auto_merge_only` documented as the endorsed target
+  AFTER the c458 gate measures the threshold. Owner: confirm the flip happens by your
+  ratification of the gate number (no new dispatch needed), or say "separate approval".
+- Q15 (`ann_blocking_similarity=0.80`): no measurement exists to set it (endpoint down).
+  Shipped as a config placeholder with comments saying so; the live ANN gate must set the
+  final value before enablement. Ratify placeholder-not-a-law posture, or supply a number.

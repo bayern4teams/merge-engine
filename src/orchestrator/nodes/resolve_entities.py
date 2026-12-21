@@ -63,6 +63,15 @@ def _matching_connector_and_config(state: dict[str, Any]) -> tuple[Any | None, d
 
         cfg = load_config()
         matching_config = cfg.matching.model_dump()
+        # Embeddings wave: model-backed tiers read their endpoint sections
+        # through the same matching_config channel (ANN blocking stays off
+        # unless matching.ann_blocking_enabled is on; the tool refuses the
+        # tier when the section is absent). Sections are passed whole;
+        # only model+dims pins ever reach the cache key.
+        if cfg.embedding is not None:
+            matching_config["embedding_config"] = cfg.embedding.model_dump()
+        if cfg.reranker is not None:
+            matching_config["reranker_config"] = cfg.reranker.model_dump()
     except Exception as exc:
         logger.debug("Could not load matching config (%s); trigram blocking stays off.", exc)
 

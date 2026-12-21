@@ -90,10 +90,11 @@ class TestGetPut:
         monkeypatch.setenv("MERGE_ENGINE_DISABLE_EMBEDDING_CACHE", "1")
         assert embedding_cache.get_many(["t"], _MODEL, _DIMS) == {}
         monkeypatch.delenv("MERGE_ENGINE_DISABLE_EMBEDDING_CACHE")
-        # forensic switch for the matching cache also forces vector misses:
-        # "the shipped code path produced this" must mean freshly embedded.
+        # The switches are deliberately INDEPENDENT: forcing the matching
+        # cache cold must not implicitly force vector misses (tests and
+        # forensics may legitimately need one cold and the other warm).
         monkeypatch.setenv("MERGE_ENGINE_DISABLE_RESOLVE_CACHE", "1")
-        assert embedding_cache.get_many(["t"], _MODEL, _DIMS) == {}
+        assert embedding_cache.get_many(["t"], _MODEL, _DIMS) != {}
 
     def test_corrupt_file_degrades_to_miss(self, tmp_path: Path) -> None:
         embedding_cache.put_many({"t": [1.0, 2.0, 3.0, 4.0]}, _MODEL, _DIMS)

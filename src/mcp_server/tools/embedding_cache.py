@@ -85,14 +85,10 @@ def _connect() -> Any:
 
 
 def _reads_disabled() -> bool:
-    # Own switch: the ANN/matching code under test must exercise its real
-    # vector path, exactly as MERGE_ENGINE_DISABLE_RESOLVE_CACHE forces the
-    # matching cache to miss. Both are honoured: forensic scripts set the
-    # resolve one to prove "the shipped code path itself produced this".
-    return bool(
-        os.environ.get("MERGE_ENGINE_DISABLE_EMBEDDING_CACHE")
-        or os.environ.get("MERGE_ENGINE_DISABLE_RESOLVE_CACHE")
-    )
+    # Own switch only (deliberately NOT coupled to MERGE_ENGINE_DISABLE_RESOLVE_CACHE:
+    # the matching cache and the vector cache answer for different things —
+    # tests and forensics may legitimately need one cold and the other warm).
+    return bool(os.environ.get("MERGE_ENGINE_DISABLE_EMBEDDING_CACHE"))
 
 
 def get_many(texts: list[str], model_id: str, dimensions: int) -> dict[str, list[float]]:

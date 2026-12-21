@@ -37,7 +37,7 @@ from datetime import date
 from functools import lru_cache
 from typing import Any
 
-from src.mcp_server.tools import resolve_cache
+from src.mcp_server.tools import embedding_cache, resolve_cache
 from src.mcp_server.tools.entity_adjudication import (
     HEAD_ARTICLES as _HEAD_ARTICLES,
 )
@@ -591,6 +591,11 @@ def _resolve_core(
     # Every pair the law said MERGE, uncapped (pair_adjudications is capped by
     # max_adjudication_records for the REPORT; clustering needs the full set).
     law_merge_pairs: set[tuple[str, str]] = set()
+    # S3: pairs the LAW affirmatively declined to merge in-band (human /
+    # proposal verdicts). The reranker tier may ORDER these but never
+    # promote or demote them — a model score does not outvote an owner-law
+    # abstention (Techstars P159 is the receipt).
+    law_adverse_pairs: set[tuple[str, str]] = set()
     for pair_idx, (id1, id2, rec1, rec2) in enumerate(candidate_pairs):
         precomputed_vector = fitted_vectors[pair_idx] if fitted_vectors is not None else None
         conf = _score_pair(
@@ -744,6 +749,10 @@ def _resolve_core(
                 scored_pairs.append((id1, id2, _IDENTITY_WEIGHT))
                 law_merge_pairs.add((id1, id2) if id1 < id2 else (id2, id1))
             else:
+                if adjudication is not None:
+                    # An affirmative NON-merge law verdict (human/proposal)
+                    # in-band: untouchable by the model tier (S3 law).
+                    law_adverse_pairs.add((id1, id2) if id1 < id2 else (id2, id1))
                 borderline.append((id1, id2, rec1, rec2, conf))
         else:
             scored_pairs.append((id1, id2, conf))
@@ -814,6 +823,7 @@ def _resolve_core(
         # counts never are), and FIX-15's fit honesty flag.
         "pair_adjudications": dict(pair_adjudications),
         "law_merge_pairs": set(law_merge_pairs),
+        "law_adverse_pairs": set(law_adverse_pairs),
         "adjudication_counts": dict(adjudication_counts),
         "fit_warnings": fit_warnings,
         "blocking_seconds": t_fit_start - t_blocking_start,
@@ -1048,8 +1058,33 @@ async def resolve_entities_impl(
     # deliberately excluded — see resolve_cache's module docstring for why
     # that is still safe.
     llm_requested = bool(llm_config) and llm_config.get("entity_resolution_enabled", True)
+    # Embeddings wave S1/S2: the cache key must carry the identity of every
+    # model whose output can shape this result. A run with a model-backed
+    # stage ENABLED keys on that stage's pins (model id + dims) — a result
+    # produced under one served model must never replay under another. With
+    # the knobs off, pins stay None and behavior is the pre-wave hash shape.
+    mcfg = matching_config or {}
+    model_pins: dict[str, Any] = {}
+    if mcfg.get("ann_blocking_enabled"):
+        _emb_sec = mcfg.get("embedding_config") or {}
+        model_pins["embedding"] = {
+            "model": _emb_sec.get("model"),
+            "dimensions": _emb_sec.get("dimensions"),
+        }
+    if mcfg.get("rerank_mode"):
+        _rr_sec = mcfg.get("reranker_config") or {}
+        model_pins["reranker"] = {
+            "model": _rr_sec.get("model"),
+            "mode": mcfg.get("rerank_mode"),
+        }
     cache_key = resolve_cache.content_hash(
-        entity_type, records, rules, subject, blocking_keys, llm_requested
+        entity_type,
+        records,
+        rules,
+        subject,
+        blocking_keys,
+        llm_requested,
+        model_pins=model_pins or None,
     )
     cached = resolve_cache.get(cache_key)
     if cached is not None:
@@ -1093,6 +1128,77 @@ async def resolve_entities_impl(
                 logger.warning(
                     "Entity '%s': pg_trgm trigram blocking skipped (%s); "
                     "falling back to the existing blocking pass alone.",
+                    entity_type,
+                    exc,
+                )
+
+    # Embeddings wave S2: ANN retrieval tier, unioned BESIDE the trigram pass
+    # (same doctrine: proposals only, deduped, never a replacement; FS stays
+    # the scorer — §2.7/P22 ban embeddings as the primary score). Ships
+    # knob-off; when enabled and serving is down the tier fails LOUD into a
+    # skip (typed log), exactly the trigram/LLM failure shape — never a
+    # degraded-quiet mode, never a different result than the knob-off run
+    # for any pair the tier did not propose.
+    if mcfg.get("ann_blocking_enabled"):
+        ann_n = len(records)
+        min_n = int(
+            mcfg.get("ann_blocking_min_records") or _mcfg_default("ann_blocking_min_records")
+        )
+        max_n = int(
+            mcfg.get("ann_blocking_max_records") or _mcfg_default("ann_blocking_max_records")
+        )
+        if ann_n < min_n:
+            logger.info(
+                "Entity '%s': ANN blocking idle (%d records < configured floor %d).",
+                entity_type,
+                ann_n,
+                min_n,
+            )
+        elif ann_n > max_n:
+            logger.warning(
+                "Entity '%s': ANN blocking SKIPPED — %d records exceeds the configured "
+                "cost ceiling (%d); the similarity pass would leave the run's memory cage.",
+                entity_type,
+                ann_n,
+                max_n,
+            )
+        else:
+            embedding_section = mcfg.get("embedding_config") or {}
+            try:
+                from src.llm.embedding_client import EmbeddingClient
+
+                _ann_client = EmbeddingClient(embedding_section)
+                try:
+                    _ann_pairs = embedding_candidate_pairs(
+                        records,
+                        client=_ann_client,
+                        top_k=int(
+                            mcfg.get("ann_blocking_top_k") or _mcfg_default("ann_blocking_top_k")
+                        ),
+                        similarity=float(
+                            mcfg.get("ann_blocking_similarity")
+                            or _mcfg_default("ann_blocking_similarity")
+                        ),
+                        row_chunk=int(
+                            mcfg.get("ann_blocking_row_chunk")
+                            or _mcfg_default("ann_blocking_row_chunk")
+                        ),
+                    )
+                finally:
+                    _ann_client.close()
+                extra_candidate_pairs = (extra_candidate_pairs or []) + _ann_pairs
+                logger.info(
+                    "Entity '%s': ANN embedding blocking proposed %d pair(s) via model "
+                    "%r, unioned with the token/trigram sources (proposals only — FS still scores).",
+                    entity_type,
+                    len(_ann_pairs),
+                    embedding_section.get("model"),
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Entity '%s': ANN blocking SKIPPED (%s) — the run proceeds on the "
+                    "token/trigram candidates alone; a model outage never silently "
+                    "changes WHICH laws run, only which pairs they see.",
                     entity_type,
                     exc,
                 )
@@ -1205,16 +1311,40 @@ async def resolve_entities_impl(
         "process_pool" if dispatched_to_pool else "inline",
     )
 
+    # ── Step 2.5: reranker Tier-1 pass in front of the LLM (embeddings
+    # wave S3). Off by default (rerank_mode ""); the tier REFUSES to decide
+    # without a gate-measured threshold and skips loudly on endpoint
+    # failure — the band then keeps its heuristic P8 ordering below.
+    rerank_sorted = False
+    if borderline and mcfg.get("rerank_mode"):
+        rr = await _prefilter_band_with_reranker(
+            entity_type,
+            borderline,
+            mcfg,
+            pair_evidence,
+            auto_match=auto_match,
+            auto_exclude=auto_exclude,
+            law_adverse=frozenset(core.get("law_adverse_pairs") or ()),
+        )
+        if rr is not None:
+            borderline, rr_promoted, rr_demoted = rr
+            scored_pairs.extend(rr_promoted)
+            scored_pairs.extend(rr_demoted)
+            rerank_sorted = True
+
     # ── Step 3: LLM judgment for the borderline band ──────────────────
     llm_scored = 0
     llm_enabled = bool(llm_config) and llm_config.get("entity_resolution_enabled", True)
     if borderline and llm_enabled:
         if len(borderline) > _MAX_LLM_PAIRS:
-            # P8: judge the most uncertain pairs -- nearest the middle of the
-            # band this run committed -- not the nearly-decided ones next to
-            # auto-match; the rest keep their heuristic score (still review).
-            middle = _band_middle(auto_match, auto_exclude)
-            borderline.sort(key=lambda p: (abs(p[4] - middle), p[0], p[1]))
+            if not rerank_sorted:
+                # P8: judge the most uncertain pairs -- nearest the middle of the
+                # band this run committed -- not the nearly-decided ones next to
+                # auto-match; the rest keep their heuristic score (still review).
+                # When the rerank tier ran (S3.a) its model-score ordering
+                # subsumes this heuristic — the band is NOT re-sorted.
+                middle = _band_middle(auto_match, auto_exclude)
+                borderline.sort(key=lambda p: (abs(p[4] - middle), p[0], p[1]))
             overflow = borderline[_MAX_LLM_PAIRS:]
             borderline = borderline[:_MAX_LLM_PAIRS]
             logger.warning(
@@ -1715,6 +1845,101 @@ def trigram_candidate_pairs(
         f"JOIN {staging_table} b ON a.name % b.name AND a.rec_id < b.rec_id"
     )
     return [(str(left), str(right)) for left, right in result]
+
+
+def _ann_embed_text(rec: dict[str, Any]) -> str:
+    """Deterministic embed text for one record: the best name-ish field when
+    present, else all scalar fields joined in sorted field order. Internal
+    (``_origin*``) keys are excluded — provenance is not semantics."""
+    name_field = _best_name_field(rec)
+    if name_field and rec.get(name_field):
+        return str(rec[name_field])
+    parts = [
+        f"{k}={rec[k]}"
+        for k in sorted(rec)
+        if not str(k).startswith("_") and isinstance(rec[k], (str, int, float, bool))
+    ]
+    return " ".join(parts)
+
+
+def embedding_candidate_pairs(
+    records: list[dict[str, Any]],
+    *,
+    client: Any,
+    top_k: int,
+    similarity: float,
+    row_chunk: int | None = None,
+) -> list[tuple[str, str]]:
+    """ANN cosine top-k candidate pairs over per-record embedding text (S2).
+
+    Retrieval ONLY: like ``trigram_candidate_pairs``, the caller unions the
+    result into ``_generate_candidate_pairs``'s ``extra_pairs`` — never a
+    replacement, and FS stays the scorer (§2.7; embeddings-as-primary-scorer
+    is banned by the P22 evidence). Each record embeds once through the
+    duckdb vector cache (keyed model+dims+text, S1); misses go out in ONE
+    batched client call and are stored back.
+
+    ``client`` is injected (duck-typed: ``embed(texts)``, ``model_name``,
+    ``dimensions``) so the tier is unit-testable with a deterministic fake
+    endpoint — the real one is a private LAN address (fail-fast law).
+
+    Similarity search uses numpy when importable (the perf extra); without it
+    the tier raises and the caller LOUDLY skips — a missing perf dependency
+    must never be paid for in pure-Python O(n²·d) inside a merge run.
+    """
+    try:
+        import numpy as np
+    except ImportError as exc:  # pragma: no cover — perf extra present in dev
+        raise RuntimeError(
+            "ann blocking needs the numpy perf extra (install it; pure-Python "
+            "cosine over 2560-dim vectors is not an option inside a run)"
+        ) from exc
+
+    rows = [(_record_id(r), _ann_embed_text(r)) for r in records]
+    rows = [(rid, text) for rid, text in rows if text]
+    if len(rows) < 2:
+        return []
+    model_id = str(getattr(client, "model_name", "") or "")
+    dims = int(getattr(client, "dimensions", 0) or 0)
+    if not model_id or dims < 1:
+        raise RuntimeError("ann blocking: embedding client exposes no model/dims pin")
+
+    unique_texts = list(dict.fromkeys(text for _, text in rows))
+    cached = embedding_cache.get_many(unique_texts, model_id, dims)
+    misses = [t for t in unique_texts if t not in cached]
+    if misses:
+        fresh = client.embed(misses)
+        if len(fresh) != len(misses):
+            raise RuntimeError(
+                f"ann blocking: embed returned {len(fresh)} vectors for {len(misses)} texts"
+            )
+        embedding_cache.put_many(dict(zip(misses, fresh, strict=True)), model_id, dims)
+        cached.update(dict(zip(misses, fresh, strict=True)))
+
+    matrix = np.asarray([cached[text] for _, text in rows], dtype=np.float32)
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    norms[norms == 0.0] = 1.0  # a zero vector can only ever sit below any sane cut
+    matrix = matrix / norms
+
+    pairs: set[tuple[str, str]] = set()
+    n = len(rows)
+    effective_k = min(int(top_k), n - 1)
+    # Row-chunked slabs: never materialise the full N x N matrix (the run's
+    # memory cage, not a precision choice). Chunk size is a config knob (p8
+    # law: no new module-level numerics in this file).
+    chunk = max(1, min(n, int(row_chunk or _mcfg_default("ann_blocking_row_chunk"))))
+    for start in range(0, n, chunk):
+        slab = matrix[start : start + chunk] @ matrix.T
+        for local, gi in enumerate(range(start, min(start + chunk, n))):
+            slab[local, gi] = float("-inf")  # self
+            if effective_k < 1:
+                continue
+            top = np.argpartition(-slab[local], effective_k - 1)[:effective_k]
+            top = top[slab[local][top] >= float(similarity)]
+            for j in top:
+                a, b = rows[gi][0], rows[int(j)][0]
+                pairs.add((a, b) if a <= b else (b, a))
+    return sorted(pairs)
 
 
 def _generate_candidate_pairs(
@@ -3982,6 +4207,194 @@ def _probability(result: Any) -> float | None:
     if isinstance(p, bool) or not isinstance(p, (int, float)):
         return None
     return float(p) if 0 <= p <= 1 else None  # NaN fails both comparisons
+
+
+async def _prefilter_band_with_reranker(
+    entity_type: str,
+    borderline: list[tuple[str, str, dict, dict, float]],
+    mcfg: dict[str, Any],
+    evidence_sink: dict[tuple[str, str], dict[str, Any]],
+    *,
+    auto_match: float,
+    auto_exclude: float,
+    law_adverse: frozenset[tuple[str, str]],
+) -> (
+    tuple[
+        list[tuple[str, str, dict, dict, float]],
+        list[tuple[str, str, float]],
+        list[tuple[str, str, float]],
+    ]
+    | None
+):
+    """Rerank Tier-1 pass over the review band (embeddings wave S3).
+
+    System-1 in front of System-2: scores EVERY band pair (capped by
+    ``rerank_max_pairs``) with the pinned rerank model, rounds each score
+    to ``evidence_decimals`` BEFORE any comparison (served scores drift
+    ±0.0014 — comparison on raw floats is nondeterminism by the ±0.0014
+    door), then applies the configured mode:
+
+    * ``sort_only``      — reorder the band by rerank score so the bounded
+      LLM budget is spent where the cheap model has an opinion; no merges.
+    * ``auto_merge_only`` — additionally promote pairs at/over
+      ``rerank_auto_merge`` to the auto-match bar (never demotes).
+    * ``auto_decide``    — additionally demote pairs at/under
+      ``rerank_auto_split`` to the auto-exclude side.
+
+    Laws hold: pairs carrying an affirmative NON-merge decide_pair verdict
+    (``law_adverse``) are ordered like everyone else but never promoted or
+    demoted — a model score cannot outvote an owner-law abstention.
+    Thresholds are config, and the modes that need them REFUSE to run while
+    they are unset (D-53: no threshold without the gate). Any endpoint
+    failure returns ``None`` = tier skipped loudly, band keeps its
+    heuristic P8 ordering — the existing LLM-failure shape, never a silent
+    fallback, never an auto-exclude on model outage.
+
+    Returns ``(remaining_borderline, promoted, demoted)``; promoted/demoted
+    entries are ``(id1, id2, score)`` ready for ``scored_pairs``.
+    """
+    mode = str(mcfg.get("rerank_mode") or "")
+    if mode not in ("sort_only", "auto_merge_only", "auto_decide"):
+        return None
+    merge_th_raw = mcfg.get("rerank_auto_merge")
+    split_th_raw = mcfg.get("rerank_auto_split")
+    deciding = mode in ("auto_merge_only", "auto_decide")
+    merge_th: float | None = None if merge_th_raw is None else float(merge_th_raw)
+    split_th: float | None = None if split_th_raw is None else float(split_th_raw)
+    if deciding and merge_th is None:
+        logger.warning(
+            "Entity '%s': rerank mode '%s' REFUSED — rerank_auto_merge is unset. "
+            "Thresholds come only from the c458 gate measurement (D-53 law); "
+            "the band keeps its heuristic ordering.",
+            entity_type,
+            mode,
+        )
+        return None
+    if mode == "auto_decide" and split_th is None:
+        logger.warning(
+            "Entity '%s': rerank mode 'auto_decide' needs rerank_auto_split too; "
+            "falling back to auto-merge-side decisions only.",
+            entity_type,
+        )
+        mode = "auto_merge_only"
+    rr_cfg = mcfg.get("reranker_config") or {}
+    dec = int(mcfg.get("evidence_decimals") or _mcfg_default("evidence_decimals"))
+    max_pairs = int(mcfg.get("rerank_max_pairs") or _mcfg_default("rerank_max_pairs"))
+    work = borderline[:max_pairs] if max_pairs else list(borderline)
+    try:
+        from src.llm.embedding_client import RerankerClient
+
+        client = RerankerClient(rr_cfg)
+    except Exception as exc:
+        logger.warning(
+            "Entity '%s': rerank tier SKIPPED (client unusable: %s) — band keeps "
+            "heuristic ordering.",
+            entity_type,
+            exc,
+        )
+        return None
+
+    async def _score(pair: tuple[str, str, dict, dict, float]) -> float | None:
+        _id1, _id2, rec1, rec2, _conf = pair
+        try:
+            ranked = await asyncio.to_thread(
+                client.rerank, _ann_embed_text(rec1), [_ann_embed_text(rec2)]
+            )
+        except Exception as exc:
+            logger.warning("rerank call failed (%s) — pair keeps heuristic order", exc)
+            return None
+        if not ranked:
+            return None
+        return round(float(ranked[0][1]), dec)
+
+    try:
+        scores = await asyncio.gather(*(_score(p) for p in work))
+    finally:
+        client.close()
+    if scores and all(s is None for s in scores):
+        logger.warning(
+            "Entity '%s': rerank tier SKIPPED — every pair failed (endpoint down?); "
+            "band keeps heuristic ordering, nothing was auto-excluded.",
+            entity_type,
+        )
+        return None
+
+    score_of: dict[tuple[str, str], float | None] = {}
+    promoted: list[tuple[str, str, float]] = []
+    demoted: list[tuple[str, str, float]] = []
+    promoted_count = demoted_count = 0
+    for pair, score in zip(work, scores, strict=True):
+        id1, id2 = pair[0], pair[1]
+        edge = (id1, id2) if id1 <= id2 else (id2, id1)
+        score_of[edge] = score
+        if score is None or edge in law_adverse:
+            continue  # unsorted-to-the-back / law-untouchable — never promoted
+        if deciding and merge_th is not None and score >= merge_th:
+            promoted.append((id1, id2, float(auto_match)))
+            promoted_count += 1
+            ev_key = edge
+            evidence_sink[ev_key] = {
+                "a": id1,
+                "b": id2,
+                "confidence": float(auto_match),
+                "method": "rerank",
+                "rerank": {
+                    "model": str(rr_cfg.get("model") or ""),
+                    "score": score,
+                    "threshold": merge_th,
+                    "law_adverse_checked": True,
+                },
+            }
+        elif mode == "auto_decide" and split_th is not None and score <= split_th:
+            floored = min(score, math.nextafter(auto_exclude, 0))
+            demoted.append((id1, id2, floored))
+            demoted_count += 1
+            evidence_sink[edge] = {
+                "a": id1,
+                "b": id2,
+                "confidence": floored,
+                "method": "rerank",
+                "rerank": {
+                    "model": str(rr_cfg.get("model") or ""),
+                    "score": score,
+                    "threshold": split_th,
+                    "law_adverse_checked": True,
+                },
+            }
+
+    promoted_edges = {((i1, i2) if i1 <= i2 else (i2, i1)) for i1, i2, _s in promoted} | {
+        ((i1, i2) if i1 <= i2 else (i2, i1)) for i1, i2, _s in demoted
+    }
+    remaining = [
+        p
+        for p in borderline
+        if ((p[0], p[1]) if p[0] <= p[1] else (p[1], p[0])) not in promoted_edges
+    ]
+
+    def _order(p: tuple[str, str, dict, dict, float]) -> tuple[float, str, str]:
+        edge = (p[0], p[1]) if p[0] <= p[1] else (p[1], p[0])
+        s = score_of.get(edge)
+        # scored pairs first (high rerank score = the LLM budget goes where a
+        # human/LLM can confirm or flip the cheap model's call), unscored
+        # sort last (inf sentinel — no module-scope literal, F2 law), with a
+        # deterministic tiebreak by ids.
+        if s is None:
+            return (float("inf"), p[0], p[1])
+        return (-s, p[0], p[1])
+
+    remaining.sort(key=_order)
+    logger.info(
+        "Entity '%s': rerank tier (%s, model %r) scored %d/%d band pairs — "
+        "promoted=%d demoted=%d (law-adverse pairs untouched).",
+        entity_type,
+        mode,
+        rr_cfg.get("model"),
+        len([s for s in scores if s is not None]),
+        len(work),
+        promoted_count,
+        demoted_count,
+    )
+    return remaining, promoted, demoted
 
 
 async def _judge_pairs_with_llm(

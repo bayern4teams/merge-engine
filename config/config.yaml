@@ -141,6 +141,25 @@ matching:
   trigram_blocking_enabled: false
   trigram_blocking_min_records: 1000
   trigram_similarity_threshold: 0.6
+  # Embeddings wave S2: ANN retrieval tier (embeddings PROPOSE candidates
+  # only; FS stays the scorer). OFF by default — the live recall gate
+  # (tests/eval/test_ann_recall_gate.py) has not run against serving yet
+  # (endpoints owner-ops territory, down 2026-12-21). Do not enable before
+  # that gate is green; `ann_blocking_similarity` is an ungated placeholder.
+  ann_blocking_enabled: false
+  ann_blocking_min_records: 1000
+  ann_blocking_max_records: 50000
+  ann_blocking_top_k: 10
+  ann_blocking_similarity: 0.80
+  # Embeddings wave S3: reranker Tier-1 band adjudicator. "" = OFF
+  # (byte-identical). Target mode after the c458 gate is auto_merge_only;
+  # rerank_auto_merge / rerank_auto_split stay UNSET until that gate
+  # measures them on raw pre-cap scores (see matching config comments in
+  # config_loader.py and .handoff/arch_emb/plan.md S3).
+  rerank_mode: ""
+  rerank_max_pairs: 2000
+  # rerank_auto_merge: <set only after tests/eval rerank c458 gate is green>
+  # rerank_auto_split: <auto_decide mode; last thing to ship>
 
 # ── Tracing (self-hosted Langfuse) ─────────────────────────────────────────
 # Tracing is configured purely via environment variables in .env:
