@@ -252,6 +252,14 @@ class MatchingConfig(BaseModel):
     # (owner law), so this second threshold is the last thing to ship.
     rerank_auto_split: float | None = None
 
+    # ── Embeddings wave S4: field-mapping shortlist widths (gate payload) ──
+    # Shortlists are PROPOSALS ONLY until the p22 bake-off gate is green and
+    # the owner ratifies an auto-accept (dispatch S4); these knobs size the
+    # ranked lists the bake-off harness reports. map_fields consumes NONE of
+    # this today; the rename path is round 4 (FIX-58/F2).
+    field_shortlist_top_k: int = 5
+    field_shortlist_rerank_n: int = 10
+
 
 class EmbeddingConfig(BaseModel):
     """Configuration for the embedding endpoint (report §2.22, P22).

@@ -158,6 +158,11 @@ matching:
   # config_loader.py and .handoff/arch_emb/plan.md S3).
   rerank_mode: ""
   rerank_max_pairs: 2000
+  # Embeddings wave S4: field-mapping shortlist widths — gate-payload
+  # proposals only (scripts/p22_field_mapping_bakeoff.py); nothing in the
+  # pipeline auto-accepts until that gate is green and the owner ratifies.
+  field_shortlist_top_k: 5
+  field_shortlist_rerank_n: 10
   # rerank_auto_merge: <set only after tests/eval rerank c458 gate is green>
   # rerank_auto_split: <auto_decide mode; last thing to ship>
 

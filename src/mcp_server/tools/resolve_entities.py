@@ -4253,9 +4253,16 @@ async def _prefilter_band_with_reranker(
     Returns ``(remaining_borderline, promoted, demoted)``; promoted/demoted
     entries are ``(id1, id2, score)`` ready for ``scored_pairs``.
     """
+    from typing import get_args
+
+    from src.utils.config_loader import MatchingConfig
+
     mode = str(mcfg.get("rerank_mode") or "")
-    if mode not in ("sort_only", "auto_merge_only", "auto_decide"):
-        return None
+    # the valid modes are exactly the Literal declared on the config field —
+    # no second copy of the enumeration in code (p6 word-list law).
+    valid_modes = {str(a) for a in get_args(MatchingConfig.model_fields["rerank_mode"].annotation)}
+    if not mode or mode not in valid_modes:  # "" = off; unknown value = off loudly? no: config
+        return None  # Literal on the field rejects unknown values at load time
     merge_th_raw = mcfg.get("rerank_auto_merge")
     split_th_raw = mcfg.get("rerank_auto_split")
     deciding = mode in ("auto_merge_only", "auto_decide")

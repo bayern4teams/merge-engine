@@ -48,3 +48,10 @@ They remain in `.tmp/benchmark_runs/google_v1/` while that scratch lives.
 - Gate rule (D-53 precedent): no auto-accept default for any embedding/rerank
   field-mapping arm until the hybrid arm measures precision ≥ 0.933 on this
   truth.
+
+S4 addition (2026-12-21): destination/ddl.sql vendored too — the p22
+bake-off harness (scripts/p22_field_mapping_bakeoff.py) needs the
+destination column vocabulary and truth references it; SHA256SUMS.txt
+regenerated after this file landed. The sqlite sources under raw_data/
+remain deliberately NOT vendored (bench workspace owns them; harness
+takes --benchmark-root).

@@ -1411,3 +1411,36 @@ this table before any default flip.
 - Q15 (`ann_blocking_similarity=0.80`): no measurement exists to set it (endpoint down).
   Shipped as a config placeholder with comments saying so; the live ANN gate must set the
   final value before enablement. Ratify placeholder-not-a-law posture, or supply a number.
+
+### S4 — field-mapping shortlists, gate-payload only (commits under this heading, feat(r3))
+- NEW `src/mcp_server/tools/field_shortlists.py`: cosine top-k shortlist builder with
+  INJECTED embed/rerank callables (module never builds or forks a client — law 5), stable
+  tie order (caller/primary-table first), rerank arm refuses a partial answer loudly.
+  Consumed ONLY by the bake-off harness; `map_fields` imports neither it nor any client
+  (asserted by test) — byte-identical mapping by construction, no state plumbing.
+- Config: `field_shortlist_top_k=5`, `field_shortlist_rerank_n=10` (widths for the gate
+  payload; no bool knob exists because NO auto-accept path exists in code yet).
+- NEW `scripts/p22_field_mapping_bakeoff.py`: token / embed / hybrid arms scored top-1
+  against the vended truth (133 rows; 93 expected mappings + 40 UNMAPPED counted against
+  precision), floor 0.933 reported not enforced-here; exit 2 = inputs missing.
+  Fixture gained `destination/ddl.sql` (needed for the dest vocabulary; manifest
+  regenerated — README discloses). sqlite sources stay unvendored by design:
+  `--benchmark-root` points at the bench workspace.
+- Gate mirror `tests/eval/test_p22_field_shortlist_gate.py`: SKIPS loudly until
+  P22_BENCHMARK_ROOT + serving exist. GATE DEFERRED (sources on 10.10.9.41, endpoints down).
+- Hermetic `tests/unit/test_field_shortlists.py` (6 tests): ranking, tie order,
+  rerank reorder + stamp, partial-answer refusal, orthogonal-not-proposed, import-surface.
+
+### S5 — model-free boundary law (docs commit)
+- NEW `docs/model_free_boundaries.md`: the plan's S5 table re-anchored to TODAY's
+  file:lines (several plan anchors were stale — corrected, e.g. decide_pair is :714 not
+  :687 in the scoring pass), plus the six stage laws this wave added (ANN retrieval-only,
+  rerank cannot outvote law verdicts, thresholds only from gates, receipts on every model
+  decision, shortlists gate-payload-only, outages fail open to review). `check.py docs`
+  green (doc-rot citations verified against current tree).
+
+### S2/S3/S4/S5 — additions to the gate table
+| gate | artifact | state |
+|---|---|---|
+| shortlist import-surface (map_fields consumes nothing) | tests/unit/test_field_shortlists.py | RAN GREEN |
+| p22 hybrid arm >= 0.933 precision | scripts/p22_field_mapping_bakeoff.py + test mirror | DEFERRED — sources + serving on bench box, skip loud |
