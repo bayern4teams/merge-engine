@@ -1444,3 +1444,29 @@ this table before any default flip.
 |---|---|---|
 | shortlist import-surface (map_fields consumes nothing) | tests/unit/test_field_shortlists.py | RAN GREEN |
 | p22 hybrid arm >= 0.933 precision | scripts/p22_field_mapping_bakeoff.py + test mirror | DEFERRED — sources + serving on bench box, skip loud |
+
+### ROUND 3 final proof lines (2026-12-21)
+- Full suite at S4/S5 tip: `4186 passed, 29 skipped, 84 xfailed, 0 failed` (756s).
+  The 29 skips are the pre-existing serving/gate skips — every ROUND 3 live gate
+  that could not run is a LOUD skip with the unproven claim printed (law 4).
+- Targeted batteries: knob-off byte-identity `e635f800…` green pre/post every stage;
+  replay_c458 acceptance GREEN; p15 F2 numerics + p6 word-list green after two
+  law-driven repairs (inf sentinel replaces sort literals; rerank modes derived
+  from the config Literal via get_args — no second enumeration in code).
+- Gate ledger (live vs deferred): S2/S3/S4 gate table above; DEFERRED gates are
+  ANN recall@budget, rerank-c458 precision, p22 bake-off, serving probes — all
+  with scripts/ harnesses ready for the owner/verifier the moment 10.10.9.45
+  serving is up (and, for p22, the bench-workspace sources are mounted).
+- Cost numbers: not measurable this run (endpoints down since before wave start;
+  the down-state exit paths were verified instead — probes and gates exit loud).
+- PUSH-STATE DISCLOSURE: local `refs/remotes/origin/` carries NO tracking ref for
+  this branch, so any earlier "pushed S0/S1" ledger wording was UNVERIFIED — GitHub
+  name resolution from this box failed for the whole S2-S5 leg and possibly earlier.
+  On first successful contact the verifier must see origin/fix/embeddings-wave-2026-12
+  == local tip (plain fast-forward push; nothing after S1 ever left this machine, so
+  no published history was rewritten; `git log --merges` = empty; no force-push).
+- CONSOLIDATED QUESTIONS: Q14 (default-flip authority for rerank_mode) and Q15
+  (ann_blocking_similarity placeholder) stand as written above; Q16 NEW: p22
+  bake-off needs the sqlite sources — ratify the verifier running
+  scripts/p22_field_mapping_bakeoff.py ON the bench box (10.10.9.41) with
+  P22_BENCHMARK_ROOT, or vendor the 3 DBs into tests/eval/fixtures (size cost).
