@@ -220,3 +220,10 @@ multi-website / 32 multi-foundingdate / union desc 8.7k chars).
 
 ### FIX-58 — Dependency-gate root hijack by destination alias table (issue #12)
 **Status:** FILED 2026-12-20 → `.handoff/REALUSER_issue12_alias_root_hijack.md` (mechanical evidence both runs, live schema checks). Root fix = fixer round 3 alongside FIX-57. Laws: G-9 identity-from-source; parent-edges-only-from-real-dependency; gate self-consistency RED row.
+
+## OWNER RATIFICATIONS 2026-12-21 (Q14/Q15/Q16 — binding for round 4)
+- Q14: when the rerank c458 live gate turns green (≥0.933 on the 339 owner pairs), the VERIFIER flips rerank_mode default ""→auto_merge_only automatically and reports evidence; no separate owner round-trip. Merge-GO remains owner-side.
+- Q15: ann_blocking_similarity (placeholder 0.80) is set by the live ANN gate from the recall@budget curve on the 560 golden pairs when :8001 returns; curve ships as evidence alongside the config value.
+- Q16: p22 field-mapping bake-off runs on bench box 10.10.9.41 with P22_BENCHMARK_ROOT against existing workspaces; sqlite sources NOT vendored into git.
+- Round-3 wave MERGED: feat/part1-fixes fast-forward d03eae1..a828efc (verified: suite 4186/0 reproduced, replay GREEN, knob-off byte-identity e635f800 pinned, identity path zero-diff, CI+Docs+Rule green on a828efc).
+- ROUND 4 SCOPE (owner, verbatim intent): FIX-58 (F1-F3) + FIX-57 (three scope modes) + the four live gates & Q14/Q15 default flips + OWNER'S COMING "forced tasks" (to be discussed; deep code research first) + all carried residuals. Owner paused UI runs meanwhile; app deliberately stopped, not to be restarted without owner instruction.
