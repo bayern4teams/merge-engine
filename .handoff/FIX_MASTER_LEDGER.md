@@ -227,3 +227,15 @@ multi-website / 32 multi-foundingdate / union desc 8.7k chars).
 - Q16: p22 field-mapping bake-off runs on bench box 10.10.9.41 with P22_BENCHMARK_ROOT against existing workspaces; sqlite sources NOT vendored into git.
 - Round-3 wave MERGED: feat/part1-fixes fast-forward d03eae1..a828efc (verified: suite 4186/0 reproduced, replay GREEN, knob-off byte-identity e635f800 pinned, identity path zero-diff, CI+Docs+Rule green on a828efc).
 - ROUND 4 SCOPE (owner, verbatim intent): FIX-58 (F1-F3) + FIX-57 (three scope modes) + the four live gates & Q14/Q15 default flips + OWNER'S COMING "forced tasks" (to be discussed; deep code research first) + all carried residuals. Owner paused UI runs meanwhile; app deliberately stopped, not to be restarted without owner instruction.
+
+## ER-SERVICE FOR ENRICH TEAM — OWNER RULINGS 2026-12-26 (round-4 scope; deploy AFTER round 4)
+- DEPLOY GATE (owner verbatim): "we should fix every issue in er services THEN deploy" — nothing exposed to enrich team until round 4 fixes land + verify. Round 4 = engine fixes (FIX-58, FIX-57) + ER-service fixes + owner's forced tasks (owner will write) + carried residuals.
+- Service model: ER service = ONE database (the unified store), no origin/destination concepts in service mode. Main scenario (1d): unified DBs are HANDED OVER by other systems; our app only ERs them.
+- Schema policy (1a = B+C): ER must serve ANY spelling. Descriptions come from the db-catalogue (DBIG) team app (collectors→builder→requester; packages/contracts ir-v1); catalogue answers are LEADS marked as guesses (D-7 binding) — engine re-verifies against live data before trusting any table/column mapping. Per-registration stored mapping.
+- Ledger placement (1b): merge_engine_* ledger side-tables created INSIDE the handed-over DB; one DB per deployment unit.
+- Topology (1c = A+B, user-selectable): both one-instance-per-DB and one-service-many-DBs (request-selected), chosen at setup.
+- Auth (1e): one API key per registered unified-DB registration (DB-A key cannot touch DB-B). Today's single global ER_API_KEY is interim only.
+- Setup UI: small ER-service section in the MAIN app UI (register DB + creds, per-DB key, enable/disable, health) — UI/REST/MCP identical contract (standing rule). No ER setup UI exists today (verified zero frontend refs).
+- Security for prod exposure: TLS reverse proxy routing ONLY /v1/*; dashboard /api/* never exposed (currently unauthenticated on same port — RED).
+- Round-4 ER punch list (from audit .handoff/er_service/status.md): PATCH Idempotency-Key replay (contract §4.6 violation — retries double-bump version/history); dead GET /v1/reviews/{ticket} (open_review uncalled); conformance/registration checker; extension-store (Mongo) staging live-tier run before enabling; er_model thresholds fitted on real data; ops runbook; config.yaml empty-destination/clickhouse-type must be a real registration flow, not hand-edited config.
+- Deploy host: owner is preparing a machine; will supply ip/hostname/username.
