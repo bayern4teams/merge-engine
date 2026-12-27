@@ -15,8 +15,8 @@ deterministic code DISPOSES.
 | Never a model | Where (verified 2026-12-21) |
 | --- | --- |
 | Pair laws R1/R2/R3/B1 — scope, name+domain, payload identity (FIX-58 territory) | `src/mcp_server/tools/entity_adjudication.py:714` (`decide_pair`), imported `src/mcp_server/tools/resolve_entities.py:41-53`, called :692/:719 |
-| Contract-wins rename + identity targeting (whole-word law; FIX-58 round 4) | `src/orchestrator/nodes/parse_request.py:364-382`; `src/orchestrator/utils/entity_aliases.py:230` (`resolve_dest_table`) |
-| Destination contract scope law (provisioned tables are never candidates) | `src/mcp_server/tools/dest_family.py:145` (`provisioned_tables`) |
+| Contract-wins rename + identity targeting (strict law: exact / whole-word alias-set only — FIX-58 F2 shipped round 4; recall keeps `resolve_dest_table`) | `src/orchestrator/utils/entity_aliases.py:241` (`resolve_dest_table_identity`), `src/orchestrator/nodes/parse_request.py:352` (`_strict_resolve`), gate re-audit :426 (FIX-58 F3) |
+| Destination contract scope law (provisioned tables are never candidates; FIX-58 F1 class-inheritance guard in law-2) | `src/mcp_server/tools/dest_family.py:145` (`provisioned_tables`) |
 | Table→entity grouping ("no LLM involved" header invariant) | `src/orchestrator/utils/entity_grouping.py:105` (`_table_key`), :135 (`group_tables_into_entities`) |
 | Dependency-tree keying (byte-identical-tree acceptance) | `src/orchestrator/nodes/analyze_dependencies.py` (tree keys at the module's entry section) |
 | Fellegi-Sunter EM fit, token blocking/purge/meta-blocking, CEP | `src/mcp_server/tools/resolve_entities.py:2395` (`_fit_match_model`), :1945 (`_generate_candidate_pairs`) |

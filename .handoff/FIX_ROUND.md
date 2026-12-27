@@ -1470,3 +1470,48 @@ this table before any default flip.
   bake-off needs the sqlite sources — ratify the verifier running
   scripts/p22_field_mapping_bakeoff.py ON the bench box (10.10.9.41) with
   P22_BENCHMARK_ROOT, or vendor the 3 DBs into tests/eval/fixtures (size cost).
+
+
+3|## ROUND 4 — WAVE A (2026-12-28)
+4|### A1 — FIX-58 identity hijack (issue #12)  — GREEN
+5|- F1 `src/mcp_server/tools/dest_family.py` (`provisioned_tables`): law-2 no longer
+6|  fires when the PK-FK targets a law-1 super-type captured from OTHER contract
+7|  tables' chains (constraint-graph rule; no name lists). Class-table-inheritance
+8|  roots (company/person/contract/product: PK id -> entity) stay in the
+9|  destination contract; genuine item-provisioned facts (PK is FK into a
+10|  non-super-type) still classify provisioned. This fixes the
+11|  `map_fields_node.py:212-223` secondary vector at its origin (shared helper).
+12|- F2 `src/orchestrator/utils/entity_aliases.py`: NEW `resolve_dest_table_identity`
+13|  — identity renames ride ONLY exact name identity or whole-word alias-group
+14|  membership. `parse_request` rename path switched to it (per-variant strict).
+15|  The compound-token fallback (`concept_matches`/`resolve_dest_table`) stays for
+16|  RECALL call sites only — proven in-file (`resolve_dest_table_identity`
+17|  docstring names the exact leak) — and a regression test asserts the identity
+18|  path no longer references the seq/fallback resolver.
+19|- F3 `src/orchestrator/nodes/parse_request.py` (`_finish` tail): loud identity
+20|  gate re-audits EVERY applied rename independently of the resolver that
+21|  produced it (raw `_norm`/`_group_of` primitives; I-1(b) single-table collapse
+22|  excepted by the ratified rule) + zero-source-table keys + explicit-targets-
+23|  present-in-tree. Violation => errors + `failure{disposition: escalate}` — the
+24|  run stops at the error gate instead of silently presenting alias roots.
+25|- Acceptance fixture `tests/part1/test_fix58_identity_hijack.py` (forensic §6,
+26|  offline — fake v8-layout connector + recorded request_parsing LLM payload):
+27|  (i) class-inheritance roots stay in contract / tree roots source-canonical;
+28|  (ii) explicit_target_entities == source names; (iii) tree byte-identical
+29|  across 3 replays (sha256 of the 3-key payload); (iv) F3 fires loud RED on
+30|  simulated PRE-FIX state (pre-F1 provisioned filter + pre-F2 fuzzy resolver
+31|  restored together) naming `company->company_alias`.
+32|  GREEN: `10 passed in 1.62s`; p6 re-green after rewording the gate message
+33|  around the corpus word-list check (test_p6_acceptance 53 passed).
+34|- RED-before evidence: the bug's own reproduction (`.handoff/fix58_forensic/`,
+35|  6/6) is the RED baseline; the fixture's pre-fix simulation test is the
+36|  committed standing RED witness — it PASSES only while F3 fires.
+37|- Full suite at this commit: 4196 passed, 29 skipped, 84 xfailed, 35 warnings in 682.53s (0:11:22) — TMPDIR=$PWD/.tmp pytest -q -p no:randomly
+38|- Docs: `docs/model_free_boundaries.md` boundary rows updated to the shipped
+39|  anchors (resolve_dest_table_identity / _strict_resolve / F3 gate; F1 note on
+40|  the provisioned row). `check.py docs` green.
+41|- Deliberately NOT changed: `resolve_dest_table` + `concept_matches` recall
+42|  semantics (F2 law says recall call sites keep them — proven in-file);
+43|  load_data's write-path `_resolve_dest_table` (post-F1/F3 the identity keys it
+44|  receives are source-canonical and exact-match; changing it is out of scope);
+45|  all thresholds; all defaults.

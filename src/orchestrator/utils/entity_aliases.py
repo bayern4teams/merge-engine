@@ -238,6 +238,32 @@ def resolve_dest_table(concept: str, tables: list[str]) -> str | None:
     return None
 
 
+def resolve_dest_table_identity(concept: str, tables: list[str]) -> str | None:
+    """FIX-58 F2: resolve a destination table for IDENTITY use ONLY through
+    exact name identity or a whole-word alias-group membership match.
+
+    The compound-token fallback in :func:`concept_matches` (added 2026-07-30
+    for *recall* — finding ``contact_email`` for concept ``contact``) is the
+    proven leak behind the issue #12 identity hijack: ``company`` token-matched
+    ``company_alias`` and re-keyed the whole dependency tree. Identity keys
+    (target_entities / entity_tables / explicit_target_entities) must never
+    move through that door: ``paper -> publication`` (same alias group, whole
+    word) stays; ``company -> company_alias`` (token substring of a different
+    table) dies. Recall call sites keep :func:`resolve_dest_table`; this
+    predicate is for the identity path only.
+    """
+    c = _norm(concept)
+    gc = _group_of(c)
+    for t in tables:
+        if _norm(t) == c:
+            return t
+    if gc is not None:
+        for t in tables:
+            if _group_of(t) is gc:
+                return t
+    return None
+
+
 def subject_prefixed(concept: str, subject: str) -> str:
     """The ``<subject>_<category>`` compound parse_request's generated
     vocabulary produces (FIX-19 root): subject and category joined by one

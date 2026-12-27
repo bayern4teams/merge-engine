@@ -180,6 +180,11 @@ def provisioned_tables(dest_connector: Any, tables: list[str] | None = None) -> 
     table_set = {str(t) for t in tables}
 
     get_chain = getattr(dest_connector, "get_entity_supertype_chain", None)
+    # FIX-58 F1: the law-1 ancestor set is also the guard for law-2 — a
+    # PK-FK pointing INTO this set is a class-table-inheritance leaf the
+    # pipeline itself writes (ensure_entity_chain), not an item-provisioned
+    # fact. Captured here because law-1 runs first.
+    law1_ancestors: set[str] = set()
     if callable(get_chain):
         for table in table_set:
             try:
@@ -192,6 +197,7 @@ def provisioned_tables(dest_connector: Any, tables: list[str] | None = None) -> 
             for ancestor in chain or ():
                 if ancestor in table_set and ancestor != table:
                     provisioned.add(ancestor)
+                    law1_ancestors.add(str(ancestor))
 
     get_fks = getattr(dest_connector, "get_foreign_keys", None)
     get_schema = getattr(dest_connector, "get_table_schema", None)
@@ -203,7 +209,17 @@ def provisioned_tables(dest_connector: Any, tables: list[str] | None = None) -> 
                 if not isinstance(schema, dict) or not isinstance(fks, dict):
                     continue  # unexpected shape (mock/broken hook) — trust nothing
                 pk = schema.get("primary_key")
-                if pk and fks.get(pk):
+                fk_target = fks.get(pk) if pk else None
+                if fk_target and isinstance(fk_target, str) and fk_target in law1_ancestors:
+                    # FIX-58 F1 (constraint-graph rule, no name lists): the
+                    # PK-FK targets a law-1 super-type that OTHER contract
+                    # tables also chain to — this is an entity-chain leaf
+                    # (`company.id PK` → `entity`), written by our own
+                    # ensure_entity_chain, NOT a fact provisioned elsewhere.
+                    # Misclassifying it stripped true roots from the contract
+                    # and let alias siblings hijack identity (issue #12).
+                    continue
+                if fk_target:
                     # The row's own identity is a foreign key into another
                     # table: its rows are created by that table's writer.
                     provisioned.add(table)

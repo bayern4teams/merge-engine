@@ -26,7 +26,7 @@ from src.orchestrator.fingerprint import origins_fingerprint, stage_fingerprint
 from src.orchestrator.profiles import stage_cache_get
 from src.orchestrator.utils.entity_aliases import (
     dest_resolution_variants,
-    resolve_dest_table_seq,
+    resolve_dest_table_identity,
 )
 from src.orchestrator.utils.entity_grouping import group_tables_into_entities
 from src.orchestrator.utils.retry import classify_exception
@@ -343,24 +343,39 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
         # instead of the LLM flake deciding. Two identical runs can no
         # longer disagree at the guardrail: after reconciliation both
         # carry the same deterministic names.
-        if contract_tables:
+        subject_word = (
+            str(merge_scope.get("scope_type") or "") if isinstance(merge_scope, dict) else ""
+        )
+        contract_list: list[str] = list(contract_tables or [])
+        renames: dict[str, str] = {}
+
+        def _strict_resolve(nm: str) -> str | None:
+            # FIX-58 F2: identity renames ride ONLY exact name identity or
+            # whole-word alias-group membership (the subject-stripped variants
+            # stay in play, but each resolves strictly). The compound-token
+            # fallback of concept_matches is a RECALL device — the proven leak
+            # of the issue #12 root hijack — and is structurally absent from
+            # this path.
+            if not contract_list:
+                return None
+            for v in dest_resolution_variants(nm, subject_word):
+                r = resolve_dest_table_identity(v, contract_list)
+                if r is not None:
+                    return r
+            return None
+
+        if contract_list:
             # FIX-19/FIX-51: reconciliation also tries the subject-stripped
             # raw category (`company_experience` -> `experience`) via the
             # same reusable strip the mapper uses — strip-by-known-
             # construction against the run's own subject word, never a
             # blind token-split, so the org_founders leak guard holds.
-            subject_word = (
-                str(merge_scope.get("scope_type") or "") if isinstance(merge_scope, dict) else ""
-            )
-            renames: dict[str, str] = {}
             for name in target_entities:
-                resolved = resolve_dest_table_seq(
-                    dest_resolution_variants(name, subject_word), contract_tables
-                )
+                resolved = _strict_resolve(name)
                 if resolved is not None:
                     renames[name] = resolved
-                elif len(contract_tables) == 1:
-                    renames[name] = contract_tables[0]
+                elif len(contract_list) == 1:
+                    renames[name] = contract_list[0]
             # A same-name rename (resolve_dest_table is exact-identity when
             # the name IS a contract table) still folds groups; only a
             # group renaming onto ITSELF changes nothing.
@@ -408,7 +423,56 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
             else "none",
             sum(len(v) for v in entity_tables.values()),
         )
-        return {
+        # ── FIX-58 F3: identity gate (loud RED, never silent) ─────────────
+        # Re-derive — independently of the rename block above — the only
+        # names identity may carry: each source group's display name, or its
+        # STRICT contract resolution (exact / whole-word alias group; single-
+        # table contract collapses all groups onto that one name per I-1(b)).
+        # A key outside that set (an alias-table hijack, an LLM coinage, a
+        # rename-block bug) plus an explicit target absent from the tree are
+        # hard gate failures: same disposition analyze_dependencies uses for
+        # "less structure than we need to proceed safely" — set failure +
+        # escalate, the run stops at the error gate instead of silently
+        # presenting non-source roots at the deps gate (issue #12).
+        gate_violations: list[str] = []
+        gate_msg = ""
+        # Audit every rename the block above applied, INDEPENDENTLY of the
+        # resolver that produced it (the gate must catch a resolver bug, so
+        # it re-checks the pair against the raw alias primitives, not via
+        # resolve_dest_table_identity).
+        from src.orchestrator.utils.entity_aliases import _group_of, _norm
+
+        illegal = [
+            f"{frm}->{to}"
+            for frm, to in renames.items()
+            if frm != to
+            and _norm(frm) != _norm(to)
+            # I-1(b) single-table contract: all groups collapse onto the one
+            # contract name — legitimate by the ratified rule (b), and the
+            # only non-alias rename the rename block may perform.
+            and not (len(contract_list) == 1 and to == contract_list[0])
+            and not (
+                _group_of(_norm(frm)) is not None and _group_of(_norm(frm)) is _group_of(_norm(to))
+            )
+        ]
+        if illegal:
+            gate_violations.append(
+                f"identity renames not permitted under the strict identity law "
+                f"(exact or whole-word alias-set membership only): {sorted(illegal)}"
+            )
+        missing_groups = [k for k, v in entity_tables.items() if not v]
+        if missing_groups:
+            gate_violations.append(f"identity keys with zero source tables: {missing_groups}")
+        absent_explicit = [n for n in explicit_target_entities if n not in entity_tables]
+        if absent_explicit:
+            gate_violations.append(
+                f"explicit targets absent from the entity tree: {absent_explicit}"
+            )
+        if gate_violations:
+            gate_msg = "FIX-58 identity gate RED: " + "; ".join(gate_violations)
+            logger.error(gate_msg)
+
+        response: dict[str, Any] = {
             "target_entities": target_entities,
             "explicit_target_entities": explicit_target_entities,
             "merge_scope": merge_scope,
@@ -421,6 +485,21 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
             # check above is what actually consumes it.
             "_entity_tables_fingerprint": entity_tables_fp,
         }
+        if gate_violations:
+            response["errors"] = [gate_msg]
+            response["failure"] = {
+                "node": "parse_request",
+                "error": gate_msg,
+                "error_class": "PermanentError",
+                "disposition": "escalate",
+                "context": {
+                    "renames": dict(renames),
+                    "absent_explicit": [
+                        n for n in explicit_target_entities if n not in entity_tables
+                    ],
+                },
+            }
+        return response
 
     # Only the LLM call and the parsing of its response are caught here.
     # `_finish` (called exactly once, below, outside this block) is
