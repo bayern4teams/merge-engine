@@ -63,6 +63,9 @@ def _isolated_profile_dir(tmp_path, monkeypatch):
 
 def _state() -> dict:
     return {
+        # FIX-57: a run that started from an explicit wire contract pins it,
+        # so replaying the profile can never re-widen scope.
+        "merge_target": {"mode": "named", "company_name": "acme"},
         "entity_tables": {"person": [{"origin_id": "pagila_pg", "table": "public.staff"}]},
         "matching_rules": {"person": {"blocking_keys": ["email"]}},
         "conflict_policy": {"email": "prefer_origin"},

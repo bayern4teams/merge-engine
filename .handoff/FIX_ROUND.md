@@ -1515,3 +1515,53 @@ this table before any default flip.
 43|  load_data's write-path `_resolve_dest_table` (post-F1/F3 the identity keys it
 44|  receives are source-canonical and exact-match; changing it is out of scope);
 45|  all thresholds; all defaults.
+
+### A2-4 — FIX-57 scope modes end-to-end + O-4 surface parity (2026-12-28)
+
+- Wire contract `src/orchestrator/scope_modes.py`: `merge_target` =
+  {mode: named|full|tables, company_name?, tables:[{origin_id,table}]}, ONE
+  validator (rule 6), shared by REST, MCP and (next commit) the UI. Absent =
+  legacy behavior byte-identical (knob-off test in test_fix57_scope_modes).
+  `subject` + `merge_target` together is a TYPED 422 (no silent precedence).
+- State: `merge_target` rides the wire (graph state, pinned by profiles —
+  a replay cannot silently re-widen scope); parse_request HONORS the contract
+  in code (LLM cannot override; degraded fallback cannot drop it); mode=tables
+  filters deterministic groups post-grouping (orphan checks intact).
+- Named-closure laws (design §3): G-a `join_graph.find_alt_routes` enumerates
+  ALL verified simple routes; plan_scope keeps best + alternates; extract_data
+  unions alt-link paths and REPORTS extra keys/skipped seeds
+  (`scoped_union_report` — loud absence law); G-c cross-origin tables the
+  closure cannot traverse are flagged `cross_origin_unreached` on the scope
+  gate, never silently absent. mode=tables deps-gate auto-include over the FK
+  graph (`scope_auto_included`), coverage-exempt as `out_of_chosen_scope`
+  (named in payload, never withheld).
+- §4 consistency: destination dedup generalized from subject-only to
+  subject-mention + bounded destination-LINEAGE rows per run entity
+  (resolve_entities), lineage rows tagged `__destination__` and pre-seeded;
+  cross-subject scoped runs converge on ONE destination row — proven
+  end-to-end on real Postgres (`tests/integration/test_fix57_cross_subject_live.py`,
+  local docker stack only; the guarded bench DB was NOT touched).
+- O-4 parity engine: `src/orchestrator/workflow_service.py` — transport-free
+  start/feedback/status service + ONE manager singleton + the REST wire models
+  (moved verbatim; REST messages/status codes preserved). api/main.py start/
+  feedback routes are now thin adapters (HTTP code+message mapped from
+  WorkflowRejected). MCP gains the workflow trio `start_merge`/`merge_status`/
+  `merge_feedback` registered in server.py (handlers in-server, like every
+  other tool; the first draft as a tools/ module import broke arch lint and
+  was removed — server.py registration is the repo's own pattern). MCP
+  start_merge's inputSchema IS WorkflowStart.model_json_schema() — no
+  hand-copied twin. Tool count 7 → 10 (test_mcp_server updated).
+- Parity matrix `tests/unit/test_fix57_surface_parity.py` (19 tests): 8 invalid
+  bodies + profile-typo 404 rejected with IDENTICAL (code, message) on REST and
+  MCP; 5 valid bodies reach WorkflowManager with IDENTICAL kwargs on both
+  surfaces; feedback rejection/resume parity; status objects identical; schema
+  identity asserted.
+- Full suite at this commit: 4248 passed, 29 skipped, 84 xfailed, 35 warnings
+  in 655.90s — TMPDIR=$PWD/.tmp pytest -q tests/unit tests/part1
+  tests/integration tests/eval. docs/format/lint/arch/types all PASS.
+- p-law encounters (all code-side, checkers untouched): p6 corpus word
+  ("alias-group"→"alias-set"), p7 structural literals (find_alt_routes default
+  8→2), p4 fitted constants (module constant removed; call-site cost cap 3
+  best+2 alternates is a bound, explained in-file).
+- Deliberately NOT changed: any threshold, any default, extraction ordering,
+  resolve_dest_table recall semantics, the gateway, the bench DB.

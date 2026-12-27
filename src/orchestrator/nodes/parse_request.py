@@ -24,6 +24,7 @@ from typing import Any
 from src.llm import PROMPT_TEMPLATES, LLMClient
 from src.orchestrator.fingerprint import origins_fingerprint, stage_fingerprint
 from src.orchestrator.profiles import stage_cache_get
+from src.orchestrator.scope_modes import MergeTarget, merge_target_from_state
 from src.orchestrator.utils.entity_aliases import (
     dest_resolution_variants,
     resolve_dest_table_identity,
@@ -174,6 +175,16 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
     if pre_set_scope is not None:
         logger.debug("Pre-set merge_scope from subject-first mode: %s", pre_set_scope)
 
+    # FIX-57 A2 (DESIGN_scope_modes_FIX57 §2, ruling O-5): an explicit wire
+    # contract outranks every scope derivation in this node — the LLM scope
+    # branch below is provably inert for the run (design §6 "explicit mode
+    # ⇒ LLM scope branch provably dead"). merge_target ABSENT keeps every
+    # path below byte-identical to before this block existed.
+    merge_target: MergeTarget | None = merge_target_from_state(state)
+    mt_scope: dict[str, Any] | None = (
+        merge_target.initial_merge_scope() if merge_target is not None else None
+    )
+
     # Phase A4: reuse a profile-pinned decision if the origins' schema
     # shape AND the request text match exactly what it was computed from.
     # Request text is part of the fingerprint (not just the schema) because
@@ -185,6 +196,14 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
     # not just seeded into state and ignored.
     origins = state.get("origins", []) or []
     profile_cache = state.get("_profile_cache") or {}
+    # FIX-57: a replay must never re-widen (or shift) scope on a cached
+    # decision — an explicit merge_target salts the fingerprint. ABSENT
+    # contract adds NO key, so every pre-A2 fingerprint keeps matching
+    # (byte-identity law; adding a constant salt would have invalidated
+    # every pinned profile for a feature that isn't even switched on).
+    fp_extra: dict[str, Any] = {}
+    if merge_target is not None:
+        fp_extra["merge_target"] = merge_target.model_dump(exclude_none=True)
     entity_tables_fp = stage_fingerprint(
         "entity_tables",
         origins_fp=origins_fingerprint(origins, schemas),
@@ -196,6 +215,7 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
         # name entities differently (and must never replay a name that has
         # no table there).
         destination=_destination_identity(state.get("destination")),
+        **fp_extra,
     )
     cached = stage_cache_get(profile_cache, "entity_tables", entity_tables_fp)
     if cached and cached.get("entity_tables"):
@@ -207,7 +227,9 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
         return {
             "target_entities": cached.get("target_entities", []),
             "explicit_target_entities": cached.get("explicit_target_entities", []),
-            "merge_scope": pre_set_scope or cached.get("merge_scope", dict(_INACTIVE_SCOPE)),
+            "merge_scope": mt_scope
+            or pre_set_scope
+            or cached.get("merge_scope", dict(_INACTIVE_SCOPE)),
             "entity_tables": cached["entity_tables"],
             "table_selection_notes": cached.get("table_selection_notes", ""),
             "interrupt_data": None,
@@ -224,6 +246,56 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
     # `_finish`, which `_finish` being called from within the `try` caused
     # to be caught, logged with the wrong diagnosis, and re-raised).
     deterministic_groups, _unassigned = group_tables_into_entities(schemas)
+
+    # FIX-57 A2 mode=tables: the selection filters the groups post-hoc —
+    # the grouping orphan-check above is untouched (design §3: every
+    # discovered table is still assigned a group by the grouping itself;
+    # deselection happens only to what ENTERS the run). A selection naming
+    # tables discovery never found is a typed, loud refusal (escalate) —
+    # never a silently narrowed run, and deselections can never resurrect
+    # through alias resolution later because the removed entries are gone
+    # from entity_tables itself. Dependency PARENTS of the selection are
+    # auto-included, labeled, at the deps gate (analyze_dependencies), not
+    # hidden here (O-2).
+    selection: set[tuple[str, str]] | None = None
+    if merge_target is not None and merge_target.mode == "tables":
+        wanted = {(str(t.origin_id), str(t.table)) for t in merge_target.tables or []}
+        discovered_all = _discovered_table_pairs(schemas)
+        unknown = sorted(f"{o}/{t}" for o, t in wanted - discovered_all)
+        if unknown:
+            msg = "merge_target selection names tables discovery did not find: " + ", ".join(
+                unknown
+            )
+            logger.error(msg)
+            logger.debug("EXIT parse_request (bad table selection)")
+            return {
+                "target_entities": [],
+                "explicit_target_entities": [],
+                "merge_scope": mt_scope or dict(_INACTIVE_SCOPE),
+                "entity_tables": {},
+                "table_selection_notes": msg,
+                "interrupt_data": None,
+                "errors": [msg],
+                "failure": {
+                    "node": "parse_request",
+                    "error": msg,
+                    "error_class": "PermanentError",
+                    "disposition": "escalate",
+                    "context": {"unknown_selection": unknown},
+                },
+            }
+        selection = wanted
+        deterministic_groups = {
+            k: [e for e in v if (str(e.get("origin_id")), str(e.get("table"))) in wanted]
+            for k, v in deterministic_groups.items()
+        }
+        deterministic_groups = {k: v for k, v in deterministic_groups.items() if v}
+        logger.info(
+            "merge_target mode=tables: %d groups selected of %d discovered tables",
+            len(deterministic_groups),
+            len(_discovered_table_pairs(schemas)),
+        )
+
     # I-1: fetched ONCE here so `_finish` (and only it) reconciles names
     # against the contract; None (unreadable/no destination) means "no
     # contract" and naming stays as computed.
@@ -240,7 +312,7 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
         return {
             "target_entities": [],
             "explicit_target_entities": [],
-            "merge_scope": pre_set_scope or dict(_INACTIVE_SCOPE),
+            "merge_scope": mt_scope or pre_set_scope or dict(_INACTIVE_SCOPE),
             "entity_tables": {},
             "table_selection_notes": "No discovered schemas — nothing to group.",
             "interrupt_data": None,
@@ -402,6 +474,11 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
         # collisions are now resolved above, so this can only fail if
         # this function has a bug, not because of anything the LLM said.
         discovered = _discovered_table_pairs(schemas)
+        if selection is not None:
+            # FIX-57 mode=tables: deselected tables are BY DESIGN out of
+            # the run — they are not orphans. Only the selection's tables
+            # must reach entity_tables whole.
+            discovered = {p for p in discovered if p in selection}
         mapped = {(e["origin_id"], e["table"]) for lst in entity_tables.values() for e in lst}
         orphaned = discovered - mapped
         if orphaned:
@@ -537,7 +614,12 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
             else set()
         )
 
-        if pre_set_scope is not None:
+        if mt_scope is not None:
+            # FIX-57 A2: explicit contract — the LLM's scope fields are
+            # DISCARDED here (it is still asked, because the same call does
+            # naming/classification; its answer simply cannot steer scope).
+            merge_scope = mt_scope
+        elif pre_set_scope is not None:
             merge_scope = pre_set_scope
         else:
             subject = str(result.get("subject", "")).strip()
@@ -567,7 +649,9 @@ async def parse_request(state: dict[str, Any]) -> dict[str, Any]:
         classified = classify_exception(exc)
         name_map = {g: g for g in deterministic_groups}
         explicit_keys = set()
-        merge_scope = pre_set_scope or dict(_INACTIVE_SCOPE)
+        # FIX-57: a naming failure must never silently drop an explicit
+        # scope contract either (same law as the subject-first path).
+        merge_scope = mt_scope or pre_set_scope or dict(_INACTIVE_SCOPE)
         table_selection_notes = (
             f"LLM naming/scope extraction failed ({classify_exception(exc).__class__.__name__}: "
             f"{exc}); entity groups use their deterministic keys as-is and no merge scope was "

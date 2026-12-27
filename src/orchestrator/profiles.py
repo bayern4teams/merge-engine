@@ -48,6 +48,9 @@ CACHEABLE_STAGES: dict[str, tuple[str, ...]] = {
         "explicit_target_entities",
         "merge_scope",
         "table_selection_notes",
+        # FIX-57: the wire scope contract rides with the decision it
+        # governed, so replaying a profile can never re-widen scope.
+        "merge_target",
     ),
     "dependency_tree": ("dependency_tree", "column_dependencies"),  # analyze_dependencies
     "join_graph": ("join_graph",),  # plan_scope's build_join_graph result
@@ -63,6 +66,11 @@ _SECRET_KEYS = ("password", "passwd", "secret", "api_key", "token")
 # The parts of a run that a profile pins. Anything not listed here is
 # recomputed every run on purpose — schemas and row data must stay live.
 PINNED_KEYS = (
+    # FIX-57: a profile pins the run's scope contract too — replaying a
+    # saved profile with a WIDER merge_target than it was captured with
+    # must not silently widen (the fingerprint salt above makes the
+    # artifact cache miss; this pin makes the SCOPE itself replay-stable).
+    "merge_target",
     "entity_tables",  # O.1 — which source tables hold each entity
     "matching_rules",  # O.2 — blocking keys / unique ids / strictness
     "conflict_policy",  # O.3 — per-field survivorship

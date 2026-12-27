@@ -552,6 +552,21 @@ class MergeState(TypedDict):
     # ("all information about Nova"): {active, subject, scope_type}. When
     # active, scope planning, extraction and dedup all restrict to the subject.
     merge_scope: dict[str, Any]
+    # FIX-57 A2: the explicit wire scope contract (src/orchestrator/
+    # scope_modes.MergeTarget dumped): {mode: named|full|tables,
+    # company_name?, tables?}. ABSENT (None) means exactly today's
+    # semantics, byte-identical; present means parse_request derives scope
+    # from THIS contract and the LLM scope branch is provably suppressed.
+    merge_target: dict[str, Any] | None
+    # FIX-57 A2 mode=tables: entities added at the deps gate because a
+    # selected table's declared FK needs them (ruling O-2): {entity:
+    # [child tables requiring it]}. Labeled at the deps gate, exempt from
+    # the coverage invariant as out_of_chosen_scope — never silent.
+    scope_auto_included: dict[str, list[str]]
+    # FIX-57 A2 G-a: per-run alternate-route union outcomes from extraction
+    # ("+N row keys reached only via alternate verified routes"), surfaced
+    # at the load gate. Last writer wins (extraction is the only writer).
+    scoped_union_report: list[str]
     origins: list[dict[str, Any]]
     destination: dict[str, Any]
 
@@ -822,6 +837,7 @@ def get_initial_state(
     matching_rules: dict[str, Any] | None = None,
     run_config: dict[str, Any] | None = None,
     subject: str | None = None,
+    merge_target: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Create the initial state dict for a new workflow.
 
@@ -877,17 +893,29 @@ def get_initial_state(
         _apply_run_config_overrides(llm_config, extraction_config, run_config)
         scope_config = _load_scope_config(config_path)
         subject_clean = (subject or "").strip()
-        merge_scope = (
-            {"active": True, "subject": subject_clean, "scope_type": "company"}
-            if subject_clean
-            else {"active": False, "subject": "", "scope_type": "none"}
-        )
+        # FIX-57 A2: an explicit merge_target (all three surfaces) seeds
+        # scope through the validated contract; ABSENT keeps the exact
+        # subject-first seed above byte-for-byte (legacy byte-identity law).
+        merge_target_canon: dict[str, Any] | None = None
+        if merge_target is not None:
+            from src.orchestrator.scope_modes import MergeTarget
+
+            mt = MergeTarget.model_validate(merge_target)
+            merge_target_canon = mt.model_dump(exclude_none=True)
+            merge_scope = mt.initial_merge_scope()
+        elif subject_clean:
+            merge_scope = {"active": True, "subject": subject_clean, "scope_type": "company"}
+        else:
+            merge_scope = {"active": False, "subject": "", "scope_type": "none"}
         return {
             "user_request": user_request,
             "run_id": run_id,
             "target_entities": [],
             "explicit_target_entities": [],
             "merge_scope": merge_scope,
+            "merge_target": merge_target_canon,
+            "scope_auto_included": {},
+            "scoped_union_report": [],
             "origins": origins,
             "destination": destination,
             # run_id rides along so every LLM call can be attributed to this
@@ -983,6 +1011,9 @@ def get_initial_state(
             "target_entities": [],
             "explicit_target_entities": [],
             "merge_scope": {"active": False, "subject": "", "scope_type": "none"},
+            "merge_target": None,  # FIX-57: legacy config path has no wire contract
+            "scope_auto_included": {},
+            "scoped_union_report": [],
             "origins": origins_list,
             "destination": destination_dict,
             "llm_config": {**llm_config, "run_id": run_id},

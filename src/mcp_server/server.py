@@ -91,6 +91,7 @@ def _get_config() -> Any:
 @app.list_tools()  # type: ignore[attr-defined]  # SDK compat: patched above when the mcp build lacks it
 async def list_tools() -> list[Tool]:
     """Return the list of tools exposed by this MCP server."""
+    start_schema, status_schema, feedback_schema = _workflow_tool_schemas()
     return [
         Tool(  # type: ignore[call-arg]  # mcp SDK Tool is a Pydantic model with alias kwargs mypy cannot see
             name="discover_schema",
@@ -274,7 +275,125 @@ async def list_tools() -> list[Tool]:
                 "required": ["changes"],
             },
         ),
+        Tool(  # type: ignore[call-arg]  # mcp SDK Tool is a Pydantic model with alias kwargs mypy cannot see
+            name="start_merge",
+            description=(
+                "Start a full merge workflow (scope modes included). The input "
+                "schema IS the REST WorkflowStart model and the body executes "
+                "in the same shared service the REST route calls — a body that "
+                "fails here fails identically there, and a body that passes "
+                "runs identically (ruling O-4 surface parity). merge_target "
+                "{mode: named|full|tables} is the explicit scope contract; "
+                "absent keeps the legacy subject/request semantics."
+            ),
+            inputSchema=start_schema,
+        ),
+        Tool(  # type: ignore[call-arg]  # mcp SDK Tool is a Pydantic model with alias kwargs mypy cannot see
+            name="merge_status",
+            description=(
+                "Live status of a merge run (same object as the REST status "
+                "route): progress, current gate, and interrupt payload."
+            ),
+            inputSchema=status_schema,
+        ),
+        Tool(  # type: ignore[call-arg]  # mcp SDK Tool is a Pydantic model with alias kwargs mypy cannot see
+            name="merge_feedback",
+            description=(
+                "A decision at the run's current HITL gate (approve/edit/"
+                "retry/reject/abort/skip, with the same edit payloads and the "
+                "same guards as the REST feedback route)."
+            ),
+            inputSchema=feedback_schema,
+        ),
     ]
+
+
+# ── Workflow-level tools (FIX-57 A2: "MCP gains workflow-start per design") ─
+#
+# Today MCP carried only the seven stage primitives and could not start a
+# run at all — the drift ruling O-4 exists to end. start_merge's schema IS
+# WorkflowStart (generated FROM the same pydantic model REST validates) and
+# its body lands in the same transport-free service the REST routes call.
+# Rejections surface as a typed tool error carrying the identical message
+# the REST surface answers with; the bracketed number is that HTTP code.
+
+_WORKFLOW_CONFIG_PATH = "config/config.yaml"
+
+
+def _workflow_tool_schemas() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """(start, status, feedback) JSON schemas — start/feedback ARE the REST
+    wire models' schemas by construction, never a hand-copied drift twin."""
+    from src.orchestrator.workflow_service import Feedback, WorkflowStart
+
+    start_schema: dict[str, Any] = WorkflowStart.model_json_schema()
+    feedback_schema: dict[str, Any] = Feedback.model_json_schema()
+    feedback_schema["properties"] = {
+        "thread_id": {
+            "type": "string",
+            "description": "The run's thread_id (returned by start_merge).",
+        },
+        **feedback_schema.get("properties", {}),
+    }
+    feedback_schema["required"] = sorted({"thread_id", *feedback_schema.get("required", [])})
+    status_schema: dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "thread_id": {"type": "string", "description": "The run's thread_id."},
+        },
+        "required": ["thread_id"],
+    }
+    return start_schema, status_schema, feedback_schema
+
+
+async def _start_merge_handler(arguments: dict[str, Any]) -> dict[str, Any]:
+    """start_merge: schema-is-WorkflowStart validation + the shared service."""
+    from src.orchestrator import workflow_service as wsvc
+    from src.orchestrator.utils.retry import PermanentError
+
+    try:
+        body = wsvc.WorkflowStart.model_validate(arguments)
+    except Exception as exc:
+        raise PermanentError(f"[422] start_merge: invalid WorkflowStart body: {exc}") from exc
+    try:
+        return wsvc.start_from_body(
+            wsvc.get_manager(),
+            _WORKFLOW_CONFIG_PATH,
+            body.model_dump(exclude_none=True),
+        )
+    except wsvc.WorkflowRejected as exc:
+        raise PermanentError(f"[{exc.code}] {exc.message}") from exc
+
+
+async def _merge_status_handler(arguments: dict[str, Any]) -> dict[str, Any]:
+    """merge_status: the same status object the REST status route returns."""
+    from src.orchestrator import workflow_service as wsvc
+    from src.orchestrator.utils.retry import PermanentError
+
+    thread_id = str(arguments.get("thread_id") or "")
+    if not thread_id:
+        raise PermanentError("[400] merge_status: thread_id is required.")
+    return wsvc.get_manager().get_workflow_status(thread_id)
+
+
+async def _merge_feedback_handler(arguments: dict[str, Any]) -> dict[str, Any]:
+    """merge_feedback: the SAME Feedback model + service as REST's route."""
+    from src.orchestrator import workflow_service as wsvc
+    from src.orchestrator.utils.retry import PermanentError
+
+    thread_id = str(arguments.get("thread_id") or "")
+    if not thread_id:
+        raise PermanentError("[400] merge_feedback: thread_id is required.")
+    body_args = {k: v for k, v in arguments.items() if k != "thread_id"}
+    try:
+        body = wsvc.Feedback.model_validate(body_args)
+    except Exception as exc:
+        raise PermanentError(f"[422] merge_feedback: invalid Feedback body: {exc}") from exc
+    try:
+        return wsvc.feedback_from_body(
+            wsvc.get_manager(), thread_id, body.model_dump(exclude_none=True)
+        )
+    except wsvc.WorkflowRejected as exc:
+        raise PermanentError(f"[{exc.code}] {exc.message}") from exc
 
 
 # ── Tool Dispatch ─────────────────────────────────────────────────────
@@ -353,6 +472,10 @@ _TOOL_HANDLERS: dict[str, Any] = {
     "map_fields": map_fields_handler,
     "load_data": load_data_handler,
     "extend_schema": _extend_schema_handler,
+    # FIX-57 A2 workflow-level surface (O-4 parity with REST/UI).
+    "start_merge": _start_merge_handler,
+    "merge_status": _merge_status_handler,
+    "merge_feedback": _merge_feedback_handler,
 }
 
 

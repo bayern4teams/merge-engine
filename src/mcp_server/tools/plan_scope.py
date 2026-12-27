@@ -48,7 +48,7 @@ from src.mcp_server.tools.join_graph import (
     Node,
     PathHop,
     build_join_graph,
-    find_paths,
+    find_alt_routes,
 )
 from src.mcp_server.tools.select_entity_tables import (
     _known_tables,
@@ -217,29 +217,55 @@ def _heuristic_plan(
                     plan[entity].append(entry)
                 continue
 
-            # Dependent entity: shortest verified route from any of this
-            # origin's subject tables to this table.
+            # Dependent entity: verified routes from any of this origin's
+            # subject tables to this table. FIX-57 A2 G-a (ruling O-3's "ER
+            # decides which matches are one company" law needs the FULL
+            # closure): the best route keys the entry, but every OTHER
+            # verified route rides along as `alt_paths` — rows reachable
+            # ONLY via an alternate route must never be silently missed.
+            # extract_data resolves the union and reports the extra count.
             target_node: Node = (origin_id, name)
-            best: JoinPath | None = None
+            candidates: list[JoinPath] = []
             for subj_node in subject_nodes.get(origin_id, []):
                 if subj_node == target_node:
                     continue
-                for candidate in find_paths(graph, subj_node, target_node, max_hops=max_hops):
-                    if best is None or candidate.rank_key() < best.rank_key():
-                        best = candidate
-            if best is not None and best.hop_count >= 1:
-                plan[entity].append(
-                    _entry_from_hops(
-                        origin_id,
-                        full,
-                        list(best.hops),
-                        subject_entity,
-                        reason=(
-                            f"linked to the subject via a {best.hop_count}-hop verified join "
-                            f"(heuristic; {' -> '.join(n[1] for n in best.nodes)})"
-                        ),
+                # Enumeration cap 3 = best + at most 2 alternate routes per
+                # table (a cost bound, not a fitted threshold: winner-take-
+                # all silently misses rows only a dropped route reaches).
+                candidates.extend(
+                    find_alt_routes(
+                        graph,
+                        subj_node,
+                        target_node,
+                        max_hops=max_hops,
+                        max_routes=3,
                     )
                 )
+            candidates.sort(key=lambda p: p.rank_key())
+            best: JoinPath | None = None
+            alts: list[JoinPath] = []
+            for candidate in candidates:
+                if candidate.hop_count < 1:
+                    continue
+                if best is None:
+                    best = candidate
+                elif tuple(candidate.hops) != tuple(best.hops) and len(alts) < 2:
+                    alts.append(candidate)
+            if best is not None:
+                entry = _entry_from_hops(
+                    origin_id,
+                    full,
+                    list(best.hops),
+                    subject_entity,
+                    reason=(
+                        f"linked to the subject via a {best.hop_count}-hop verified join "
+                        f"(heuristic; {' -> '.join(n[1] for n in best.nodes)})"
+                    ),
+                )
+                if alts:
+                    entry["alt_paths"] = [_wire_hops(list(a.hops)) for a in alts]
+                    entry["reason"] += f" (+{len(alts)} alternate verified route(s) unioned)"
+                plan[entity].append(entry)
                 continue
 
             # No structural route at all: the join graph's name-heuristic
@@ -890,12 +916,41 @@ async def plan_scope_impl(
         # to the scope-gate payload (the node stores it in the persisted
         # scope_plan; _build_scope_interrupt surfaces it as `warning`), the
         # same loudness the deps gate applies to its LLM fallback.
+        scope_plan: dict[str, Any] = {
+            "subject": subject,
+            "subject_entity": subject_entity,
+            "entities": entities,
+        }
+        # FIX-57 A2 G-c: the join graph is built per-origin, so a route can
+        # never cross origins. Related data that exists only in an origin no
+        # entry covers is unreachable BY CONSTRUCTION — name it loudly at
+        # the gate instead of shipping a plan that quietly omits it.
+        covered: dict[str, set[str]] = {}
+        for entity, entries in entities.items():
+            covered[entity] = {
+                str(e.get("origin_id")) for e in entries if e.get("mode") != "not_found"
+            }
+        present: dict[str, set[str]] = {}
+        for origin_id, table, full in _iter_tables(schemas):
+            name = str(table.get("name", ""))
+            for entity in entities:
+                if concept_matches(entity, name) or concept_matches(entity, full):
+                    present.setdefault(entity, set()).add(str(origin_id))
+        cross_origin = {
+            entity: sorted(present[entity] - covered.get(entity, set()))
+            for entity in entities
+            if (present.get(entity) or set()) - covered.get(entity, set())
+        }
+        if cross_origin:
+            scope_plan["cross_origin_unreached"] = cross_origin
+            logger.warning(
+                "Scope plan for %r: related data exists in origins the join "
+                "closure cannot reach: %s",
+                subject,
+                cross_origin,
+            )
         out: dict[str, Any] = {
-            "scope_plan": {
-                "subject": subject,
-                "subject_entity": subject_entity,
-                "entities": entities,
-            },
+            "scope_plan": scope_plan,
             "notes": notes,
             "llm_used": llm_used,
             "join_graph": graph,
@@ -1026,11 +1081,29 @@ async def plan_scope_impl(
         # named, never remove one the floor already covers.
         for entity, entries in floor.items():
             have = {(e.get("origin_id"), e.get("table")) for e in clean.get(entity, [])}
+            floor_alts = {
+                (e.get("origin_id"), e.get("table")): e.get("alt_paths")
+                for e in entries
+                if e.get("alt_paths")
+            }
             for e in entries:
                 key = (e.get("origin_id"), e.get("table"))
                 if key not in have:
                     clean.setdefault(entity, []).append(e)
                     have.add(key)
+            # FIX-57 A2 G-a across BOTH planners: an LLM entry for a table
+            # the floor also routed inherits the floor's alternate verified
+            # routes — the UNION is a graph fact, not a planner preference.
+            for e in clean.get(entity, []):
+                key = (e.get("origin_id"), e.get("table"))
+                alts = floor_alts.get(key) or []
+                path = e.get("path") or []
+                if e.get("mode") == "link_path" and not e.get("alt_paths") and alts:
+                    union = [a for a in alts if a != path]
+                    if path and path not in union:
+                        union.append(path)
+                    if union:
+                        e["alt_paths"] = union
 
         _ensure_complete_origin_coverage(clean)
         await _annotate_est_rows(clean)

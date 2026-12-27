@@ -153,6 +153,7 @@ class WorkflowManager:
         matching_rules: dict[str, Any] | None = None,
         run_config: dict[str, Any] | None = None,
         subject: str | None = None,
+        merge_target: dict[str, Any] | None = None,
     ) -> str:
         """Start a new merge workflow in a background thread.
 
@@ -186,6 +187,11 @@ class WorkflowManager:
             directly from this name in get_initial_state, rather than left
             for parse_request's LLM call to extract from user_request's
             free text.
+        merge_target : dict, optional
+            FIX-57 A2 wire scope contract (src/orchestrator/scope_modes.
+            MergeTarget shape) from any surface — validated here, seeds
+            merge_scope in get_initial_state, and makes parse_request's
+            LLM scope branch provably inert for this run.
 
         Returns
         -------
@@ -220,6 +226,7 @@ class WorkflowManager:
             matching_rules=matching_rules,
             run_config=run_config,
             subject=subject,
+            merge_target=merge_target,
         )
 
         # A profile replays the decisions an earlier run made — which tables
@@ -776,6 +783,8 @@ class WorkflowManager:
                     # P17: destination tables that cannot hold their links; they are left
                     # empty and no DDL is issued -- the reviewer sees it before approving.
                     "destination_defects": preview_destination_defects(values),
+                    # FIX-57 A2 G-a parity with the node payload.
+                    "scoped_union_report": list(values.get("scoped_union_report") or []),
                     # P10: invariants + proposed thresholds; confirmed thresholds ride on
                     # the approve feedback as ``thresholds`` and are enforced by load_data.
                     "pre_load_gate": pre_load_gate(

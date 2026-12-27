@@ -81,6 +81,10 @@ def _build_deps_interrupt(state: dict[str, Any]) -> dict[str, Any]:
             "table_roles": state.get("table_roles") or {},
             # P7: a cyclic hierarchy is reported here, never silently broken.
             "relationship_cycles": (state.get("relationship_edges") or {}).get("cycles") or [],
+            # FIX-57 A2 mode=tables (O-2): dependency parents the run added
+            # beyond the user's selection — labeled HERE, at the gate, so a
+            # human approves the closure, not a surprise.
+            "auto_included": state.get("scope_auto_included") or {},
         },
     }
     warning = state.get("dependency_analysis_warning", "")
@@ -195,6 +199,10 @@ def _build_scope_interrupt(scope_plan: dict[str, Any]) -> dict[str, Any]:
             "subject_entity": scope_plan.get("subject_entity", "company"),
             "candidates": scope_plan.get("candidates", []),
             "plan": plan_rows,
+            # FIX-57 A2 G-c: related data that lives in origins the join
+            # closure cannot traverse — loud on the gate, never a silent
+            # omission from the plan.
+            "cross_origin_unreached": scope_plan.get("cross_origin_unreached") or {},
         },
     }
     # F6(a): a heuristic plan that an LLM was supposed to build must not
@@ -905,6 +913,10 @@ async def human_final_approval(state: dict[str, Any]) -> dict[str, Any]:
             "pre_load_gate": pre_load_gate(
                 state, contract_tables=preview_destination_tables(state)
             ),
+            # FIX-57 A2 G-a: alternate-route union outcomes (extra row keys
+            # reached only by alternates, routes skipped for a missing seed)
+            # — the design's "reported missed-row count", on the approval gate.
+            "scoped_union_report": list(state.get("scoped_union_report") or []),
         },
     }
 

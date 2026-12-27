@@ -127,6 +127,10 @@ async def extract_data(state: dict[str, Any]) -> dict[str, Any]:
     # identical fix for why seeding with the existing history double-counted
     # it through operator.add's reducer.
     errors: list[str] = []
+    # FIX-57 A2 G-a: alternate-route union outcomes (extra row keys reached
+    # only by dropped-alternate routes, and any route skipped for a missing
+    # seed) — reported at the load gate, never silently dropped.
+    scoped_union_report: list[str] = []
     extracted_data: dict[str, list[dict]] = dict(state.get("extracted_data", {}))
     extraction_watermarks: dict[str, Any] = dict(state.get("extraction_watermarks", {}))
 
@@ -259,13 +263,18 @@ async def extract_data(state: dict[str, Any]) -> dict[str, Any]:
                     continue
                 if _entry.get("mode") != "link_path":
                     continue
-                _path = _entry.get("path") or []
-                if not _path:
-                    continue
-                _col = (_path[0] or {}).get("from_column")
+                _paths = [_entry.get("path") or []]
+                # FIX-57 A2 G-a: alternate routes seed from THEIR OWN first
+                # hop's column — capture those values too or the union
+                # silently degrades to the single best route at run time.
+                _paths.extend(_entry.get("alt_paths") or [])
                 _oid = _entry.get("origin_id")
-                if _col and _oid:
-                    required_seed_columns.setdefault(str(_oid), set()).add(_col)
+                for _path in _paths:
+                    if not _path:
+                        continue
+                    _col = (_path[0] or {}).get("from_column")
+                    if _col and _oid:
+                        required_seed_columns.setdefault(str(_oid), set()).add(str(_col))
     # origin_id -> column -> values collected from the subject table's own
     # rows -- the value set each dependent table's first hop is filtered
     # against. Always includes the PK (harmless superset; some callers still
@@ -441,7 +450,18 @@ async def extract_data(state: dict[str, Any]) -> dict[str, Any]:
                             )
                             entity_had_scope_skip = True
                             continue
-                        final_keys = await _resolve_link_path(origin_config, path, ids_here)
+                        alt_paths = entry.get("alt_paths") or []
+                        if alt_paths:
+                            final_keys = await _union_link_paths(
+                                origin_config,
+                                path,
+                                [a for a in alt_paths if isinstance(a, list)],
+                                origin_seeds,
+                                f"{origin_id}:{table_name}",
+                                scoped_union_report,
+                            )
+                        else:
+                            final_keys = await _resolve_link_path(origin_config, path, ids_here)
                         if not final_keys:
                             logger.info(
                                 "Scoped merge: %d-hop join for %s found no linked %s — %s skipped.",
@@ -847,6 +867,7 @@ async def extract_data(state: dict[str, Any]) -> dict[str, Any]:
         "failure": failure,
         "dropped_inferred_entities": missing_inferred,
         "scoped_out_entities": scoped_out_entities,
+        "scoped_union_report": scoped_union_report,
         "interrupt_data": None,
     }
 
@@ -867,6 +888,55 @@ def _scope_entry_for(
         if et == table_name or et.split(".")[-1] == bare:
             return e
     return None
+
+
+async def _union_link_paths(
+    origin_config: dict[str, Any],
+    path: list[dict[str, Any]],
+    alt_paths: list[list[dict[str, Any]]],
+    seed_values: dict[str, Any],
+    label: str,
+    report: list[str],
+) -> list[Any]:
+    """FIX-57 A2 G-a: the closure is the UNION over every verified route.
+
+    Winner-take-all routing (only the best-ranked path executes) silently
+    misses rows reachable exclusively via a dropped alternate route — the
+    G-a defect. Every alternate route the planner attached is resolved here
+    and unioned in; routes whose seed column was never captured are skipped
+    LOUDLY (named in the report, never silently dropped), and the count of
+    keys only the alternates reached is reported, as the design requires.
+    """
+    first_col = (path[0] or {}).get("from_column")
+    seed: list[Any] = list(seed_values.get(str(first_col), [])) if first_col else []
+    base = await _resolve_link_path(origin_config, path, seed)
+    union: set[Any] = set(base)
+    extra = 0
+    for alt in alt_paths:
+        if not alt:
+            continue
+        alt_seed = (alt[0] or {}).get("from_column")
+        if not alt_seed or alt_seed not in seed_values:
+            msg = (
+                f"{label}: alternate route needs seed column {alt_seed!r} "
+                "which was never captured — route skipped (loudly)."
+            )
+            logger.warning("Scoped merge: %s", msg)
+            report.append(msg)
+            continue
+        alt_keys = await _resolve_link_path(origin_config, alt, list(seed_values[alt_seed]))
+        new = set(alt_keys) - union
+        if new:
+            extra += len(new)
+            union |= new
+    if extra:
+        msg = (
+            f"{label}: +{extra} row keys reached ONLY by alternate verified "
+            "routes (unioned into the scope)."
+        )
+        logger.info("Scoped merge: %s", msg)
+        report.append(msg)
+    return sorted(union, key=str)
 
 
 async def _resolve_link_path(

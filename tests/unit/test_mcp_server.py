@@ -53,6 +53,10 @@ class TestListTools:
             "map_fields",
             "load_data",
             "extend_schema",
+            # FIX-57 A2 (ruling O-4): workflow-level surface.
+            "start_merge",
+            "merge_status",
+            "merge_feedback",
         ]
 
         for name in expected_tools:
@@ -66,7 +70,10 @@ class TestListTools:
         tools = await list_tools()
         # mark_imported was removed: origins are read-only, incremental
         # tracking now lives in the destination's extraction-state table.
-        assert len(tools) == 7
+        # FIX-57 A2 added the workflow-level trio (start_merge/merge_status/
+        # merge_feedback), ratified by DESIGN_scope_modes_FIX57 (MCP gains
+        # workflow-start; symmetry law ⇒ built, not waived).
+        assert len(tools) == 10
 
     @pytest.mark.asyncio
     async def test_list_tools_discover_schema_schema(self) -> None:
@@ -189,6 +196,9 @@ class TestToolHandlersRegistry:
             "map_fields",
             "load_data",
             "extend_schema",
+            "start_merge",
+            "merge_status",
+            "merge_feedback",
         ]
 
         for name in expected_handlers:

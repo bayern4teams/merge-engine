@@ -17,6 +17,7 @@ deterministic code DISPOSES.
 | Pair laws R1/R2/R3/B1 — scope, name+domain, payload identity (FIX-58 territory) | `src/mcp_server/tools/entity_adjudication.py:714` (`decide_pair`), imported `src/mcp_server/tools/resolve_entities.py:41-53`, called :692/:719 |
 | Contract-wins rename + identity targeting (strict law: exact / whole-word alias-set only — FIX-58 F2 shipped round 4; recall keeps `resolve_dest_table`) | `src/orchestrator/utils/entity_aliases.py:241` (`resolve_dest_table_identity`), `src/orchestrator/nodes/parse_request.py:352` (`_strict_resolve`), gate re-audit :426 (FIX-58 F3) |
 | Destination contract scope law (provisioned tables are never candidates; FIX-58 F1 class-inheritance guard in law-2) | `src/mcp_server/tools/dest_family.py:145` (`provisioned_tables`) |
+| Scope-modes wire contract (FIX-57 A2): an explicit `merge_target` is honored by CODE — the LLM proposes, the contract decides, never a silent re-widen; ONE validator serves UI/REST/MCP (ruling O-4) | `src/orchestrator/scope_modes.py:92` (`validate_merge_target_payload`), `src/orchestrator/workflow_service.py:189` (`start_from_body` — same service behind REST `start` and MCP `start_merge`) |
 | Table→entity grouping ("no LLM involved" header invariant) | `src/orchestrator/utils/entity_grouping.py:105` (`_table_key`), :135 (`group_tables_into_entities`) |
 | Dependency-tree keying (byte-identical-tree acceptance) | `src/orchestrator/nodes/analyze_dependencies.py` (tree keys at the module's entry section) |
 | Fellegi-Sunter EM fit, token blocking/purge/meta-blocking, CEP | `src/mcp_server/tools/resolve_entities.py:2395` (`_fit_match_model`), :1945 (`_generate_candidate_pairs`) |
@@ -58,6 +59,10 @@ These narrow the proposal surface further; each is test-pinned on this branch.
 6. **Model outages never decide anything.** Every stage above fails OPEN to
    review (loud skip, heuristic ordering kept, nothing auto-excluded) — the
    existing LLM-failure shape. A silent degraded mode is a defect, not a feature.
+7. **Named closure is a graph fact.** When a route exists but the chosen
+   winner doesn't carry the rows, the union across ALL verified routes runs
+   and reports (`scoped_union_report`, `cross_origin_unreached`) — absence is
+   only ever allowed loudly, never silently (FIX-57 A2 G-a/G-c).
 
 ## Cross-references
 

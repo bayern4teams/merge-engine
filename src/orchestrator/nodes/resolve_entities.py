@@ -240,12 +240,14 @@ async def resolve_entities(state: dict[str, Any]) -> dict[str, Any]:
     # destination rows instead of updating the existing ones.
     entity_map = _load_entity_map(state)
 
-    # Destination dedup (scoped merge): pull the subject rows the destination
-    # already holds and add them to the candidate set, so an incoming record
-    # that IS one already present clusters with it and adopts its id — updating
-    # the row instead of inserting a second copy. Guarded to the subject entity:
-    # reading every destination person unfiltered would both be unbounded and
-    # pollute clustering with unrelated rows.
+    # Destination dedup (scoped merge): pull destination rows the run's
+    # records may already exist as and add them to the candidate set, so an
+    # incoming record that IS one already present clusters with it and adopts
+    # its id — updating the row instead of inserting a second copy. Subject
+    # rows are matched by subject mention; every other entity is bounded to
+    # its LINEAGE rows (ids the engine issued in earlier runs), which is what
+    # makes cross-subject scoped runs converge on one destination row (FIX-57
+    # design §4) without flooding the pool with unrelated foreign rows.
     _inject_subject_destination_rows(state, spool, entity_map, extracted_data)
 
     # ER hook P21g-1: every er_enrichment_record joins the candidate pool as
@@ -609,22 +611,53 @@ _DEST_ORIGIN = "__destination__"
 _DEST_READ_LIMIT = 2000
 
 
+def _tag_dest_rows(
+    rows: list[dict[str, Any]],
+    dest_table: str,
+    entity_map: dict[str, dict[str, str]],
+    entity_type: str,
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Tag destination rows as ``__destination__``-origin and pre-seed the
+    entity map so a cluster containing one adopts its existing id (see
+    ``_assign_cluster_id``) and the load updates the row in place."""
+    prepared: list[dict[str, Any]] = []
+    id_map: dict[str, str] = dict(entity_map.get(entity_type, {}))
+    for r in rows:
+        dest_id = r.get("id")
+        if dest_id in (None, ""):
+            continue
+        row = dict(r)
+        row["_origin_id"] = _DEST_ORIGIN
+        row["_origin_table"] = dest_table
+        row["_origin_id_row"] = str(dest_id)
+        record_key = f"{_DEST_ORIGIN}:{dest_table}:{dest_id}"
+        id_map[record_key] = str(dest_id)
+        prepared.append(row)
+    return prepared, id_map
+
+
 def _inject_subject_destination_rows(
     state: dict[str, Any],
     spool: Any,
     entity_map: dict[str, dict[str, str]],
     extracted_data: dict[str, Any],
 ) -> None:
-    """Add existing destination rows for the subject entity to the candidate set.
+    """Add existing destination rows to the candidate set for a scoped merge.
 
-    Best-effort and heavily guarded: only for a scoped merge, only the subject
-    entity, only rows whose text matches the subject, capped. Each injected row
-    is tagged as coming from ``__destination__`` and pre-seeded in the entity
-    map with its existing destination id, so a cluster containing it adopts that
-    id (see ``_assign_cluster_id``) and the load updates the row in place.
+    Subject entity first: existing rows whose text mentions the subject are
+    injected so a re-merge of the same company updates instead of duplicating.
 
-    Any failure leaves the run exactly as it was without dedup — a destination
-    read must never be what stops a merge.
+    FIX-57 design §4 (Option Y consistency, all-or-nothing): then EVERY run
+    entity gets the same treatment, bounded to its LINEAGE rows — destination
+    rows a previous merge run wrote (the entity map's issued ids). Two scoped
+    runs with different subjects otherwise fork two cluster ids for the same
+    contact; with the lineage rows in the pool, ER decides and the cluster
+    adopts the id already at the destination. Rows outside the engine's own
+    lineage stay out of the pool: unbounded foreign rows would pollute
+    clustering, the very reason this injection was once subject-only.
+
+    Best-effort throughout: any failure leaves the run exactly as it was — a
+    destination read must never be what stops a merge.
     """
     merge_scope = state.get("merge_scope") or {}
     if not merge_scope.get("active"):
@@ -645,61 +678,89 @@ def _inject_subject_destination_rows(
         if not hasattr(connector, "read_entity_rows"):
             return
         available = connector.list_tables() if hasattr(connector, "list_tables") else []
-        dest_table = resolve_dest_table(subject_entity, available) if available else subject_entity
-        if not dest_table:
+        if not available:
             return
 
-        rows = connector.read_entity_rows(dest_table, limit=_DEST_READ_LIMIT)
-        if not rows:
-            return
+        # --- pass 1: subject entity, mention-matched (the shipped semantics). ---
+        dest_table = resolve_dest_table(subject_entity, available)
+        if dest_table:
+            rows = connector.read_entity_rows(dest_table, limit=_DEST_READ_LIMIT)
+            # Keep only rows that actually mention the subject, matched in
+            # Python so no assumption is made about which column holds the name.
+            needle = subject.lower()
+            matched = [
+                r
+                for r in rows
+                if any(isinstance(v, str) and needle in v.lower() for v in r.values())
+            ]
+            if matched:
+                prepared, id_map = _tag_dest_rows(matched, dest_table, entity_map, subject_entity)
+            else:
+                prepared, id_map = [], {}
+            if prepared:
+                spool.append(subject_entity, prepared)
+                entity_map[subject_entity] = id_map
+                # Refresh handle so downstream readers see the injected rows.
+                extracted_data[subject_entity] = make_handle(
+                    str(state.get("run_id") or "unknown"),
+                    subject_entity,
+                    spool.row_count(subject_entity),
+                )
+                logger.info(
+                    "Destination dedup: injected %d existing %r row(s) from %s so a "
+                    "re-merge updates them instead of duplicating.",
+                    len(prepared),
+                    subject_entity,
+                    dest_table,
+                )
+            else:
+                logger.info(
+                    "Destination dedup: no existing %r rows in %s matched %r.",
+                    subject_entity,
+                    dest_table,
+                    subject,
+                )
 
-        # Keep only rows that actually mention the subject, matched in Python so
-        # no assumption is made about which column holds the name.
-        needle = subject.lower()
-        matched = [
-            r for r in rows if any(isinstance(v, str) and needle in v.lower() for v in r.values())
-        ]
-        if not matched:
-            logger.info(
-                "Destination dedup: no existing %r rows in %s matched %r.",
-                subject_entity,
-                dest_table,
-                subject,
-            )
-            return
-
-        prepared: list[dict[str, Any]] = []
-        id_map: dict[str, str] = dict(entity_map.get(subject_entity, {}))
-        for r in matched:
-            dest_id = r.get("id")
-            if dest_id in (None, ""):
+        # --- pass 2 (FIX-57 design §4): independent of pass 1's outcome — a
+        # subject that matched nothing must not disable the all-entity dedup.
+        # Cross-subject destination dedup for ALL entities
+        # the run touches, bounded to lineage rows (ids this engine issued in
+        # earlier runs). Without this, two scoped runs whose closures share a
+        # contact fork two destination rows for it — the cross-subject defect
+        # the Option-Y ruling requires closed.
+        injected_other: list[str] = []
+        for entity_type in sorted(extracted_data):
+            if entity_type == subject_entity:
                 continue
-            row = dict(r)
-            row["_origin_id"] = _DEST_ORIGIN
-            row["_origin_table"] = dest_table
-            row["_origin_id_row"] = str(dest_id)
-            record_key = f"{_DEST_ORIGIN}:{dest_table}:{dest_id}"
-            id_map[record_key] = str(dest_id)
-            prepared.append(row)
-
-        if not prepared:
-            return
-
-        spool.append(subject_entity, prepared)
-        entity_map[subject_entity] = id_map
-        # Refresh the handle's count so downstream readers see the injected rows.
-        extracted_data[subject_entity] = make_handle(
-            str(state.get("run_id") or "unknown"),
-            subject_entity,
-            spool.row_count(subject_entity),
-        )
-        logger.info(
-            "Destination dedup: injected %d existing %r row(s) from %s so a "
-            "re-merge updates them instead of duplicating.",
-            len(prepared),
-            subject_entity,
-            dest_table,
-        )
+            lineage_ids = set((entity_map.get(entity_type) or {}).values())
+            if not lineage_ids:
+                continue  # the engine never wrote a row for this entity — nothing to dedup
+            other_table = resolve_dest_table(entity_type, available)
+            if not other_table:
+                continue
+            other_rows = connector.read_entity_rows(other_table, limit=_DEST_READ_LIMIT)
+            kin = [
+                r for r in other_rows if r.get("id") is not None and str(r.get("id")) in lineage_ids
+            ]
+            if not kin:
+                continue
+            other_prepared, other_map = _tag_dest_rows(kin, other_table, entity_map, entity_type)
+            if not other_prepared:
+                continue
+            spool.append(entity_type, other_prepared)
+            entity_map[entity_type] = other_map
+            extracted_data[entity_type] = make_handle(
+                str(state.get("run_id") or "unknown"),
+                entity_type,
+                spool.row_count(entity_type),
+            )
+            injected_other.append(f"{entity_type}:{len(other_prepared)}")
+        if injected_other:
+            logger.info(
+                "Destination dedup (FIX-57 §4, all-entity): injected lineage rows %s "
+                "so a scoped run sharing them adopts the destination's existing ids.",
+                ", ".join(injected_other),
+            )
     except Exception as exc:
         logger.warning(
             "Destination dedup skipped (%s); incoming subject rows may be "

@@ -103,6 +103,75 @@ async def analyze_dependencies(state: dict[str, Any]) -> dict[str, Any]:
     table_selection_notes = state.get("table_selection_notes") or ""
     origins = state.get("origins") or []
 
+    # FIX-57 A2 mode=tables (ruling O-2): the chosen set is AUTO-CLOSED
+    # over declared FK edges here — a dependency parent the user did not
+    # select is ADDED, labeled (state + gate payload + selection notes),
+    # never silently pulled in and never silently withheld (issue #7 /
+    # G-13 law). True cycles stay the existing loud refuse path
+    # (_find_cycle_edges / relationship_cycles reporting), nothing else in
+    # tables mode refuses. Knob-absent (no declared=tables scope) leaves
+    # every line below inert, byte-identical.
+    scope_auto_included: dict[str, list[str]] = {}
+    merge_scope = state.get("merge_scope") or {}
+    selection_raw = (
+        merge_scope.get("selected_tables") if merge_scope.get("declared") == "tables" else None
+    )
+    if selection_raw and entity_tables:
+        wanted = {
+            (str(t.get("origin_id", "")), str(t.get("table", "")))
+            for t in selection_raw
+            if isinstance(t, dict)
+        }
+        needed_parents: dict[tuple[str, str], set[str]] = {}
+        for origin_id, schema_data in (schemas or {}).items():
+            for table in (schema_data or {}).get("tables") or []:
+                tname = str((table or {}).get("name", ""))
+                if (origin_id, tname) not in wanted:
+                    continue
+                for fk in (table or {}).get("foreign_keys") or []:
+                    ref = str(fk.get("ref_table", "") if isinstance(fk, dict) else "")
+                    if not ref or ref == tname:
+                        continue
+                    parent_key = (origin_id, ref)
+                    if parent_key in wanted:
+                        continue
+                    needed_parents.setdefault(parent_key, set()).add(f"{origin_id}/{tname}")
+        if needed_parents:
+            from src.orchestrator.utils.entity_grouping import group_tables_into_entities
+
+            full_groups, _un = group_tables_into_entities(schemas)
+            table_to_group = {
+                (str(e.get("origin_id")), str(e.get("table"))): g
+                for g, entries in full_groups.items()
+                for e in entries
+            }
+            for p_origin, p_table in sorted(needed_parents):
+                gkey = table_to_group.get((p_origin, p_table))
+                if gkey is None:
+                    continue  # parent not discovered at all — FK edge dangles; the
+                    # existing dependency-matrix/coverage reporting owns that case
+                entity = gkey
+                if entity not in entity_tables:
+                    entity_tables[entity] = full_groups[gkey]
+                    target_entities = [*target_entities, entity]
+                scope_auto_included[entity] = sorted(needed_parents[(p_origin, p_table)])
+            table_selection_notes = " ".join(
+                part
+                for part in (
+                    table_selection_notes,
+                    *(
+                        f"auto-included (dependency): {ent} — required by {', '.join(children)}"
+                        for ent, children in sorted(scope_auto_included.items())
+                    ),
+                )
+                if part
+            )
+            logger.info(
+                "merge_target mode=tables: auto-included %d dependency parent entit%s",
+                len(scope_auto_included),
+                "y" if len(scope_auto_included) == 1 else "ies",
+            )
+
     # B.3.2 / audit §14.3: FrugalGPT cascade. A fingerprint match means the
     # exact same source shape + target entities already produced a
     # dependency tree (this run's retry, or a pinned profile) -- reuse it
@@ -130,6 +199,7 @@ async def analyze_dependencies(state: dict[str, Any]) -> dict[str, Any]:
             "extraction_order": topological_sort(cached_tree) or list(target_entities),
             "entity_tables": entity_tables,
             "table_selection_notes": table_selection_notes,
+            "scope_auto_included": scope_auto_included,
             "interrupt_data": None,
             "reused_stages": ["dependency_tree"],
             "_dependency_tree_fingerprint": dep_tree_fp,
@@ -198,6 +268,7 @@ async def analyze_dependencies(state: dict[str, Any]) -> dict[str, Any]:
             "extraction_order": extraction_order,
             "entity_tables": entity_tables,
             "table_selection_notes": table_selection_notes,
+            "scope_auto_included": scope_auto_included,
             "join_graph": graph,
             "table_roles": table_roles,
             "relationship_edges": relationship_edges,
@@ -358,6 +429,7 @@ async def analyze_dependencies(state: dict[str, Any]) -> dict[str, Any]:
             "extraction_order": extraction_order,
             "entity_tables": entity_tables,
             "table_selection_notes": table_selection_notes,
+            "scope_auto_included": scope_auto_included,
             "join_graph": graph,
             "table_roles": table_roles,
             "relationship_edges": relationship_edges,
@@ -396,6 +468,7 @@ async def analyze_dependencies(state: dict[str, Any]) -> dict[str, Any]:
             "extraction_order": topological_sort(fallback_tree) or list(target_entities),
             "entity_tables": entity_tables,
             "table_selection_notes": table_selection_notes,
+            "scope_auto_included": scope_auto_included,
             "join_graph": graph,
             "table_roles": table_roles,
             "relationship_edges": relationship_edges,

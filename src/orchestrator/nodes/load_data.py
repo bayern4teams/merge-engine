@@ -791,6 +791,14 @@ def pre_load_gate(
     # F3 (I-11): out-of-contract entities (D3's coverage-0 set) are judged
     # OUT of the coverage invariant — named in the payload, never silent.
     coverage_exempt = _out_of_contract_coverage_entities(state, per, contract_tables)
+    # FIX-57 A2 mode=tables (ruling O-2, G-13 law): an auto-included
+    # dependency parent is a BY-DESIGN partial domain — pulled for FK
+    # integrity, not for the data the user chose. Its low/zero coverage is
+    # an EXCLUSION named in the payload (reason class out_of_chosen_scope),
+    # never a silent withholding; the coverage denominator and would_fail
+    # ignore it exactly like the F3 out-of-contract precedent.
+    for _ent in sorted(state.get("scope_auto_included") or {}):
+        coverage_exempt.setdefault(_ent, "out_of_chosen_scope")
     if coverage_exempt:
         logger.info(
             "Pre-load coverage scope: %d entit%s exempt from mapping_coverage — %s",

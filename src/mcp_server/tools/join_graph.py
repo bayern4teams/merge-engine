@@ -1107,6 +1107,59 @@ def _enumerate_shortest_paths(
     return results
 
 
+def find_alt_routes(
+    graph: JoinGraph,
+    subject_node: Node,
+    target_node: Node,
+    *,
+    max_hops: int = _DEFAULT_MAX_HOPS,
+    max_routes: int = 2,
+) -> list[JoinPath]:
+    """FIX-57 A2 G-a: every VERIFIED route up to `max_hops`, beyond the
+    shortest-length tier.
+
+    `find_paths` deliberately returns only the *shortest* routes; a
+    dependent table reachable both directly and via a longer junction
+    detour loses the detour's exclusive rows when only the winner runs.
+    The union closure (ruling O-3: ER decides, extraction must not pre-
+    miss rows) needs every tier, so this enumerates simple paths (no node
+    revisited, so no cycles) under the hop cap, ranked by the same
+    `rank_key` as `find_paths`."""
+    if subject_node not in graph.nodes or target_node not in graph.nodes:
+        return []
+    if subject_node == target_node:
+        return []
+
+    results: list[JoinPath] = []
+    nodes_so_far: list[Node] = [subject_node]
+    hops_so_far: list[PathHop] = []
+    visited: set[Node] = {subject_node}
+
+    def backtrack(node: Node) -> None:
+        if len(results) >= max_routes:
+            return
+        if node == target_node:
+            results.append(JoinPath(nodes=tuple(nodes_so_far), hops=tuple(hops_so_far)))
+            return
+        if len(hops_so_far) >= max_hops:
+            return
+        for edge in graph.neighbors(node):
+            for direction, other in _hop_from(edge, node):
+                if other in visited:
+                    continue
+                visited.add(other)
+                hops_so_far.append(PathHop(edge=edge, direction=direction))
+                nodes_so_far.append(other)
+                backtrack(other)
+                nodes_so_far.pop()
+                hops_so_far.pop()
+                visited.discard(other)
+
+    backtrack(subject_node)
+    results.sort(key=lambda p: p.rank_key())
+    return results
+
+
 def find_paths(
     graph: JoinGraph,
     subject_node: Node,
