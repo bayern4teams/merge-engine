@@ -1565,3 +1565,23 @@ this table before any default flip.
   best+2 alternates is a bound, explained in-file).
 - Deliberately NOT changed: any threshold, any default, extraction ordering,
   resolve_dest_table recall semantics, the gateway, the bench DB.
+
+### A2-5 — UI scope-mode picker (O-4 third surface) (2026-12-28)
+
+- frontend/src/api.ts gains MergeTarget/MergeTargetTableRef types = the wire
+  contract verbatim; startWorkflow body carries merge_target (subject kept as
+  legacy spelling only).
+- PipelineScreen: three-mode radio (Company / Everything / Selected tables).
+  Company -> {mode:named, company_name}; Everything -> {mode:full}; Selected
+  tables lists each origin's tables via the existing connection-test endpoint
+  and sends {mode:tables, tables:[{origin_id,table}]} — FK parents are added
+  BACKEND-side (A2-2 auto-include), the UI never guesses closure. Advanced
+  free-text path unchanged (legacy). Banner text follows the active mode.
+  subject field is NOT sent on picker paths (grep-law in parity tests).
+- Parity tests +2 (grep-level, repo pattern of test_d2_acceptance C1):
+  api.ts carries the type; PipelineScreen sends all three modes and never
+  smuggles legacy subject beside the contract.
+- tsc --noEmit PASS; npm run build PASS; parity 21/21.
+- Full suite at this commit (verbatim from the run, proc_5291cf73c804):
+  4257 passed, 29 skipped, 84 xfailed, 35 warnings in 1173.57s (0:19:33),
+  0 failed. docs green.

@@ -17,6 +17,7 @@ for the comparison, because the verdict parity is the law.)
 from __future__ import annotations
 
 import asyncio
+import pathlib
 from typing import Any
 
 import pytest
@@ -25,6 +26,8 @@ from fastapi.testclient import TestClient
 from src.api.main import create_api
 from src.orchestrator import workflow_service as wsvc
 from src.orchestrator.utils.retry import PermanentError
+
+_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 ORIGIN = {"id": "o1", "type": "postgres", "connection": {}}
 DEST = {"type": "postgresql", "host": "h"}
@@ -221,6 +224,26 @@ class TestStatusParity:
         rest = client.get("/api/workflow/wf_9/status").json()
         mcp = _mcp_call("merge_status", {"thread_id": "wf_9"})
         assert rest == mcp
+
+
+class TestUiPayloadIsTheContract:
+    """O-4 third surface: the React client's start payload IS this wire
+    contract (grep-level law, same pattern test_d2_acceptance C1 uses)."""
+
+    def test_api_ts_carries_the_merge_target_type(self) -> None:
+        api = (_ROOT / "src/ui/frontend/src/api.ts").read_text(encoding="utf-8")
+        assert '"named" | "full" | "tables"' in api
+        assert "merge_target?: MergeTarget" in api
+
+    def test_pipeline_screen_sends_the_contract_not_legacy_subject(self) -> None:
+        ps = (_ROOT / "src/ui/frontend/src/components/PipelineScreen.tsx").read_text(
+            encoding="utf-8"
+        )
+        assert 'mode: "named"' in ps
+        assert 'mode: "full"' in ps
+        assert 'mode: "tables"' in ps
+        # the picker paths must not smuggle the legacy subject field back in
+        assert "subject: advancedOpen" not in ps
 
 
 class TestSchemaIsTheModel:

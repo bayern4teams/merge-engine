@@ -207,11 +207,28 @@ export const GATE_LABELS: Record<string, string> = {
   human_final_approval: "Final approval",
 };
 
+// FIX-57 (ruling O-4): the scope-mode wire contract, shared with REST
+// (WorkflowStart.merge_target) and MCP (start_merge's inputSchema IS the
+// same pydantic model). The UI payload below IS this type — no per-surface
+// spelling, no drift.
+export interface MergeTargetTableRef {
+  origin_id: string;
+  table: string;
+}
+
+export interface MergeTarget {
+  mode: "named" | "full" | "tables";
+  company_name?: string;
+  tables?: MergeTargetTableRef[];
+}
+
 export function startWorkflow(body: {
   request: string;
-  /** Subject-first mode (Phase 3.3): when set, the backend derives
-   * merge_scope directly from this name instead of asking the LLM to
-   * extract it from `request`'s free text. */
+  /** Explicit scope contract (FIX-57). When present the backend honors it
+   * in code; the LLM cannot widen or re-guess the scope. */
+  merge_target?: MergeTarget;
+  /** Legacy subject-first spelling (Phase 3.3), kept for old callers: the
+   * backend rejects sending BOTH subject and merge_target (typed 422). */
   subject?: string;
   origins: OriginConfig[];
   destination: DestinationConfig;

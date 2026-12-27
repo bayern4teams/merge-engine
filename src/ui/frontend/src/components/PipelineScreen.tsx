@@ -9,6 +9,8 @@ import {
   listProfiles,
   ProfileSummary,
   WorkflowStatus,
+  testConnection,
+  type MergeTarget,
 } from "../api";
 import type { FeedbackOptions } from "../api";
 import Stepper from "./Stepper";
@@ -64,6 +66,12 @@ export default function PipelineScreen({ origins, destination, reattachRunId }: 
   // this box can't express, not the default.
   const [companyName, setCompanyName] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  // FIX-57 (ruling O-4): the three scope modes the wire contract exposes —
+  // the same merge_target payload REST and MCP validate.
+  const [scopeMode, setScopeMode] = useState<"named" | "full" | "tables">("named");
+  const [tablesByOrigin, setTablesByOrigin] = useState<Record<string, string[]>>({});
+  const [pickedTables, setPickedTables] = useState<Record<string, string[]>>({});
+  const [tableNote, setTableNote] = useState("");
   const [threadId, setThreadId] = useState<string | null>(null);
   const [status, setStatus] = useState<WorkflowStatus | null>(null);
   const [log, setLog] = useState<LogLine[]>([]);
@@ -163,11 +171,60 @@ export default function PipelineScreen({ origins, destination, reattachRunId }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reattachRunId]);
 
+  // ── Scope modes (FIX-57) ───────────────────────────────────────────────
+  // The tables picker lists each configured origin's tables via the same
+  // connection-test endpoint Setup uses; FK-linked parents the selection
+  // needs are auto-included BACKEND-side (deps gate), never guessed here.
+  useEffect(() => {
+    if (scopeMode !== "tables" || advancedOpen || running) return;
+    let cancelled = false;
+    (async () => {
+      setTableNote("Discovering tables…");
+      const next: Record<string, string[]> = {};
+      for (const o of origins) {
+        if (tablesByOrigin[o.id]) {
+          next[o.id] = tablesByOrigin[o.id];
+          continue;
+        }
+        try {
+          const d = await testConnection({ conn_type: o.type, ...o.connection });
+          next[o.id] = d.tables;
+        } catch {
+          next[o.id] = [];
+        }
+      }
+      if (cancelled) return;
+      setTablesByOrigin((prev) => ({ ...prev, ...next }));
+      setTableNote(
+        Object.values(next).some((t) => t.length === 0)
+          ? "Some origins returned no tables — pick from what is listed, or use Advanced."
+          : "",
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // tablesByOrigin intentionally not in deps: fetch once per mode entry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeMode, advancedOpen]);
+
+  function toggleTable(originId: string, table: string) {
+    setPickedTables((prev) => {
+      const have = prev[originId] || [];
+      const next = have.includes(table) ? have.filter((t) => t !== table) : [...have, table];
+      return { ...prev, [originId]: next };
+    });
+  }
+
+  const pickedRefs = origins.flatMap((o) =>
+    (pickedTables[o.id] || []).map((t) => ({ origin_id: o.id, table: t })),
+  );
+
   // ── Actions ────────────────────────────────────────────────────────────
   async function onStart() {
     if (!destination || origins.length === 0) return;
     const subject = companyName.trim();
-    if (advancedOpen ? !request.trim() : !subject) return;
+    if (!canStart) return;
     setBusy(true);
     setLog([]);
     lastStatusKey.current = "";
@@ -178,10 +235,27 @@ export default function PipelineScreen({ origins, destination, reattachRunId }: 
       // rather than asking the LLM to extract it from free text (Phase
       // 3.3) — `request` still needs some text, since it's what parse_request
       // shows the LLM for group naming/explicit-vs-inferred classification.
-      const requestText = advancedOpen ? request : `Merge all information about ${subject}.`;
+      // FIX-57: the non-advanced paths send the explicit merge_target
+      // contract (named/full/tables); Advanced keeps free-text request
+      // semantics untouched.
+      let mergeTarget: MergeTarget | undefined = undefined;
+      let requestText = request;
+      if (!advancedOpen) {
+        if (scopeMode === "named") {
+          mergeTarget = { mode: "named", company_name: subject };
+          requestText = `Merge all information about ${subject}.`;
+        } else if (scopeMode === "full") {
+          mergeTarget = { mode: "full" };
+          requestText = "Merge every table of every configured origin into the destination.";
+        } else {
+          mergeTarget = { mode: "tables", tables: pickedRefs };
+          requestText =
+            "Merge the selected tables (FK-linked parent tables are auto-included) into the destination.";
+        }
+      }
       const { thread_id } = await startWorkflow({
         request: requestText,
-        subject: advancedOpen ? undefined : subject,
+        merge_target: mergeTarget,
         origins,
         destination,
         profile_name: profile || undefined,
@@ -282,7 +356,13 @@ export default function PipelineScreen({ origins, destination, reattachRunId }: 
   const canStart =
     origins.length > 0 &&
     !!destination &&
-    (advancedOpen ? request.trim().length > 0 : companyName.trim().length > 0);
+    (advancedOpen
+      ? request.trim().length > 0
+      : scopeMode === "full"
+        ? true
+        : scopeMode === "named"
+          ? companyName.trim().length > 0
+          : pickedRefs.length > 0);
   const running = ["running", "interrupted"].includes(wfStatus);
 
   return (
@@ -290,18 +370,71 @@ export default function PipelineScreen({ origins, destination, reattachRunId }: 
       <div className="card">
         <h3 className="card-title">Merge request</h3>
         <p className="card-hint">
-          Type a company name — the pipeline discovers every related table across all origins
-          structurally, so there's nothing else to describe. Need something this box can't
-          express? Use Advanced below instead.
+          Pick the merge scope. A company name lets the pipeline discover every related
+          table across all origins structurally; “everything” merges all origins in full;
+          “selected tables” starts from tables you tick (FK-linked parents are added for
+          you). Need something none of these express? Use Advanced below instead.
         </p>
-        <input
-          type="text"
-          value={companyName}
-          disabled={running || advancedOpen}
-          onChange={(e) => setCompanyName(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && !advancedOpen && canStart && onStart()}
-          placeholder="e.g. Airbus"
-        />
+        <div className="btn-row" style={{ gap: 12, marginBottom: 8 }}>
+          {([
+            ["named", "Company"],
+            ["full", "Everything"],
+            ["tables", "Selected tables"],
+          ] as const).map(([mode, label]) => (
+            <label key={mode} style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+              <input
+                type="radio"
+                name="scope-mode"
+                checked={scopeMode === mode}
+                disabled={running || advancedOpen}
+                onChange={() => setScopeMode(mode)}
+              />
+              <span className="field-label">{label}</span>
+            </label>
+          ))}
+        </div>
+        {scopeMode === "named" && (
+          <input
+            type="text"
+            value={companyName}
+            disabled={running || advancedOpen}
+            onChange={(e) => setCompanyName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && !advancedOpen && canStart && onStart()}
+            placeholder="e.g. Airbus"
+          />
+        )}
+        {scopeMode === "full" && !advancedOpen && (
+          <p className="card-hint">
+            Merges every table of every origin. Expect large runs — the gates still pause
+            for your review before anything is written.
+          </p>
+        )}
+        {scopeMode === "tables" && !advancedOpen && (
+          <div className="card-hint">
+            {tableNote && <p>{tableNote}</p>}
+            {origins.map((o) => (
+              <div key={o.id} style={{ marginBottom: 6 }}>
+                <div className="field-label">Origin {o.id}</div>
+                {(tablesByOrigin[o.id] || []).map((t) => (
+                  <label key={t} style={{ display: "block" }}>
+                    <input
+                      type="checkbox"
+                      checked={(pickedTables[o.id] || []).includes(t)}
+                      disabled={running}
+                      onChange={() => toggleTable(o.id, t)}
+                    />{" "}
+                    {t}
+                  </label>
+                ))}
+                {tablesByOrigin[o.id] && tablesByOrigin[o.id].length === 0 && (
+                  <em>no tables listed for this origin</em>
+                )}
+              </div>
+            ))}
+            <p>Selected: {pickedRefs.length} table(s). FK-linked parent tables needed by
+              the selection are auto-included and named at the dependency gate.</p>
+          </div>
+        )}
 
         <details
           className="advanced-request"
@@ -403,10 +536,16 @@ export default function PipelineScreen({ origins, destination, reattachRunId }: 
                   empty request. For a whole-database merge, describe the scope explicitly, e.g.{" "}
                   <em>“merge all companies and people from the exports into the destination”</em>.
                 </>
+              ) : scopeMode === "tables" ? (
+                <>
+                  Start is disabled until you tick at least one table. Parent tables the
+                  selection needs are added for you and named at the dependency gate.
+                </>
               ) : (
                 <>
                   Start is disabled until you type a company name. Want the whole database instead
-                  of one company? Open <strong>Advanced — custom request</strong> below and describe
+                  of one company? Choose <strong>Everything</strong> above, or open{" "}
+                  <strong>Advanced — custom request</strong> and describe
                   it explicitly (e.g.{" "}
                   <em>“merge all companies and people from the exports into the destination”</em>) —
                   a blank box is never a whole-database merge.
