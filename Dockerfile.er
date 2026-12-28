@@ -23,6 +23,9 @@ COPY src/ src/
 RUN groupadd -r eruser && useradd -r -g eruser -d /app -s /sbin/nologin eruser \
     && chown -R eruser:eruser /app
 USER eruser
+# a container's own loopback is not reachable through a published port
+# (live-verified 2026-12-28: without this, /v1/health hangs on the mapping)
+ENV MERGE_ENGINE_HOST=0.0.0.0
 EXPOSE 7860
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD curl -fsS -H "X-API-Key: ${ER_AP…EY}" \

@@ -1819,3 +1819,31 @@ Infra finding (test-hygiene fix in this commit):
   and operating the gateway is out of scope).
 - C1(d) p22-on-bench: BLOCKED HONESTLY — SSH to 10.10.9.41 denied for this
   machine's key (publickey); bench-local p22 gate stays green meanwhile.
+
+## B7 image + B8 staging tier — DONE (deploy halves owner-blocked, disclosed)
+- B7 image: `Dockerfile.er` builds clean after the apt-flag fix; measured
+  199,176,090 B uncompressed / 198,048,396 B gz (runbook §1 table filled
+  verbatim). Boot smoke: binds 0.0.0.0 only after adding
+  `ENV MERGE_ENGINE_HOST=0.0.0.0` (real bug found by smoke: default binds
+  the container's own loopback, published ports hang — law-7 loud, fixed
+  and documented). Health auth gate live: no key 401, wrong key 401,
+  valid key 500 (fail-closed without destination — contract §3).
+- B7 DEPLOY: still owner-blocked — `template@10.10.9.42` SSH
+  Permission denied (publickey,password) for this machine. Not bypassed.
+- B8 (`tests/part1/test_b8_staging.py`, live tier): synthetic
+  handed-over stores INSIDE the session sandbox schema (no server-level
+  objects), conforming + 3 deliberately-broken variants:
+  (1) absent unified table -> conformance refusal, enabled=False, NO key;
+  (2) duplicate ids -> D-7 mapping stays trusted=False with loud notes;
+  (3) wrong password -> typed refusal, enabled=False, NO key.
+  Perf: 200 sequential resolves verbatim in
+  `tests/part1/b8_staging_measured.json`: p50 408.64 / p95 506.76 /
+  p99 558.28 / max 588.66 ms, RSS 202,740 -> 202,964 KB (flat, no leak),
+  rows_after 200 = SQL-truth. 1M-row note: honest scope is 200-op verbatim
+  curve on the shared box; a 1M-row rebuild belongs on the bench box
+  (10.10.9.41 SSH key also denied here) — recorded as owner-follow-up, not
+  faked as done.
+- Test-shape findings: resolve items require item_id+idempotency_key
+  (INVALID otherwise); same idempotency_key replay returns the STORED
+  decision (a second ask for MATCH proof must use a fresh key — correct
+  B1 behavior, caught honestly during B8 authoring).

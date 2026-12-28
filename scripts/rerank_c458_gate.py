@@ -184,7 +184,7 @@ def main() -> int:
         "candidate_threshold": best,
     }
     if args.json:
-        args.json.write_text(json.dumps(report, indent=2), "utf-8")
+        args.json.write_text(json.dumps(report, indent=2) + "\n", "utf-8")
         print(f"report written: {args.json}")
     if best is None:
         print(

@@ -149,5 +149,5 @@ def test_ann_union_recall_ge_token_only(live_embedding) -> None:  # pragma: no c
     report["added_unique_pairs"] = added
     report["added_pair_bound"] = cap
     report["pass"] = not failures
-    GATE_RECORD.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    GATE_RECORD.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     assert not failures, "ANN-union gate failed: " + "; ".join(failures)

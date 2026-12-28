@@ -33,10 +33,11 @@ Consequences of the disk number (non-negotiable):
 
 | Measurement | Value |
 | :--- | :--- |
-| Final image size (uncompressed) | MEASURED PENDING — fill at deploy |
-| Final image size (compressed, as pulled) | MEASURED PENDING — fill at deploy |
-| Container RSS under target load | MEASURED PENDING — fill at deploy |
-| Disk headroom after `docker image prune -f` | MEASURED PENDING — fill at deploy |
+| Final image size (uncompressed) | MEASURED 2026-12-28 (dev-box build, `docker image inspect -f '{{.Size}}'`): **199,176,090 bytes (~190 MiB)** — multi-stage slim, no toolchain in final layers |
+| Final image size (compressed, as pulled) | MEASURED 2026-12-28 (`docker save \| gzip -1`): **198,048,396 bytes** |
+| Container RSS under target load | MEASURED PENDING — fill at deploy on 10.10.9.42 (B8 sandbox proxy: flat RSS 202,740 → 202,964 KB across 200 sequential resolves, `tests/part1/b8_staging_measured.json`) |
+| Disk headroom after `docker image prune -f` | MEASURED PENDING — fill at deploy on 10.10.9.42 (never checked from this dev box) |
+| Image boot smoke (dev-box, 2026-12-28) | container boots, uvicorn binds 0.0.0.0:7860 (`MERGE_ENGINE_HOST=0.0.0.0` in `Dockerfile.er` — a container's own loopback is NOT reachable through published ports); `/v1/health`: missing key → 401, wrong key → 401, valid key → 500 (auth passed, `build_service()` fail-closed with no destination configured — correct for a bare smoke container) |
 
 Co-tenants already on the box: **DBIG stack, normalization,
 search-assistant**. Do not assume spare capacity beyond the numbers above.
