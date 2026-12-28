@@ -1470,51 +1470,64 @@ this table before any default flip.
   bake-off needs the sqlite sources — ratify the verifier running
   scripts/p22_field_mapping_bakeoff.py ON the bench box (10.10.9.41) with
   P22_BENCHMARK_ROOT, or vendor the 3 DBs into tests/eval/fixtures (size cost).
+- Q17 NEW (R4, owner decision — load write-semantics): test_p21_live::g1
+  (P21 acceptance 5 / D-46) is RED at every replayed SHA of fix/round4-2026-12
+  (A1, A2-4, B1) — earlier full-suite gates never saw it because the live tier
+  silently SKIPPED (gate commands lacked MERGE_ENGINE_LIVE_DB; not in .env).
+  Root cause (proven with a failure-time DB dump): unify+history correctly
+  elect the source value 'US' (rule=priority, enrichment origin -1), but the
+  loader's profile-driven per-column overwrite policy PRESERVES existing DB
+  values for columns absent from a destination profile, and g1's state
+  declares no profile — so 'DE' (the test's own PATCH) is kept by design.
+  Ratify one of: (a) g1's destination declares a profile with
+  country:overwrite; (b) no-profile default = overwrite for non-ER writes;
+  (c) retire g1's overwrite half. Not guessed at night; load evidence for
+  other acceptances stays untouched either way.
 
 
-3|## ROUND 4 — WAVE A (2026-12-28)
-4|### A1 — FIX-58 identity hijack (issue #12)  — GREEN
-5|- F1 `src/mcp_server/tools/dest_family.py` (`provisioned_tables`): law-2 no longer
-6|  fires when the PK-FK targets a law-1 super-type captured from OTHER contract
-7|  tables' chains (constraint-graph rule; no name lists). Class-table-inheritance
-8|  roots (company/person/contract/product: PK id -> entity) stay in the
-9|  destination contract; genuine item-provisioned facts (PK is FK into a
-10|  non-super-type) still classify provisioned. This fixes the
-11|  `map_fields_node.py:212-223` secondary vector at its origin (shared helper).
-12|- F2 `src/orchestrator/utils/entity_aliases.py`: NEW `resolve_dest_table_identity`
-13|  — identity renames ride ONLY exact name identity or whole-word alias-group
-14|  membership. `parse_request` rename path switched to it (per-variant strict).
-15|  The compound-token fallback (`concept_matches`/`resolve_dest_table`) stays for
-16|  RECALL call sites only — proven in-file (`resolve_dest_table_identity`
-17|  docstring names the exact leak) — and a regression test asserts the identity
-18|  path no longer references the seq/fallback resolver.
-19|- F3 `src/orchestrator/nodes/parse_request.py` (`_finish` tail): loud identity
-20|  gate re-audits EVERY applied rename independently of the resolver that
-21|  produced it (raw `_norm`/`_group_of` primitives; I-1(b) single-table collapse
-22|  excepted by the ratified rule) + zero-source-table keys + explicit-targets-
-23|  present-in-tree. Violation => errors + `failure{disposition: escalate}` — the
-24|  run stops at the error gate instead of silently presenting alias roots.
-25|- Acceptance fixture `tests/part1/test_fix58_identity_hijack.py` (forensic §6,
-26|  offline — fake v8-layout connector + recorded request_parsing LLM payload):
-27|  (i) class-inheritance roots stay in contract / tree roots source-canonical;
-28|  (ii) explicit_target_entities == source names; (iii) tree byte-identical
-29|  across 3 replays (sha256 of the 3-key payload); (iv) F3 fires loud RED on
-30|  simulated PRE-FIX state (pre-F1 provisioned filter + pre-F2 fuzzy resolver
-31|  restored together) naming `company->company_alias`.
-32|  GREEN: `10 passed in 1.62s`; p6 re-green after rewording the gate message
-33|  around the corpus word-list check (test_p6_acceptance 53 passed).
-34|- RED-before evidence: the bug's own reproduction (`.handoff/fix58_forensic/`,
-35|  6/6) is the RED baseline; the fixture's pre-fix simulation test is the
-36|  committed standing RED witness — it PASSES only while F3 fires.
-37|- Full suite at this commit: 4196 passed, 29 skipped, 84 xfailed, 35 warnings in 682.53s (0:11:22) — TMPDIR=$PWD/.tmp pytest -q -p no:randomly
-38|- Docs: `docs/model_free_boundaries.md` boundary rows updated to the shipped
-39|  anchors (resolve_dest_table_identity / _strict_resolve / F3 gate; F1 note on
-40|  the provisioned row). `check.py docs` green.
-41|- Deliberately NOT changed: `resolve_dest_table` + `concept_matches` recall
-42|  semantics (F2 law says recall call sites keep them — proven in-file);
-43|  load_data's write-path `_resolve_dest_table` (post-F1/F3 the identity keys it
-44|  receives are source-canonical and exact-match; changing it is out of scope);
-45|  all thresholds; all defaults.
+## ROUND 4 — WAVE A (2026-12-28)
+### A1 — FIX-58 identity hijack (issue #12)  — GREEN
+- F1 `src/mcp_server/tools/dest_family.py` (`provisioned_tables`): law-2 no longer
+  fires when the PK-FK targets a law-1 super-type captured from OTHER contract
+  tables' chains (constraint-graph rule; no name lists). Class-table-inheritance
+  roots (company/person/contract/product: PK id -> entity) stay in the
+  destination contract; genuine item-provisioned facts (PK is FK into a
+  non-super-type) still classify provisioned. This fixes the
+  `map_fields_node.py:212-223` secondary vector at its origin (shared helper).
+- F2 `src/orchestrator/utils/entity_aliases.py`: NEW `resolve_dest_table_identity`
+  — identity renames ride ONLY exact name identity or whole-word alias-group
+  membership. `parse_request` rename path switched to it (per-variant strict).
+  The compound-token fallback (`concept_matches`/`resolve_dest_table`) stays for
+  RECALL call sites only — proven in-file (`resolve_dest_table_identity`
+  docstring names the exact leak) — and a regression test asserts the identity
+  path no longer references the seq/fallback resolver.
+- F3 `src/orchestrator/nodes/parse_request.py` (`_finish` tail): loud identity
+  gate re-audits EVERY applied rename independently of the resolver that
+  produced it (raw `_norm`/`_group_of` primitives; I-1(b) single-table collapse
+  excepted by the ratified rule) + zero-source-table keys + explicit-targets-
+  present-in-tree. Violation => errors + `failure{disposition: escalate}` — the
+  run stops at the error gate instead of silently presenting alias roots.
+- Acceptance fixture `tests/part1/test_fix58_identity_hijack.py` (forensic §6,
+  offline — fake v8-layout connector + recorded request_parsing LLM payload):
+  (i) class-inheritance roots stay in contract / tree roots source-canonical;
+  (ii) explicit_target_entities == source names; (iii) tree byte-identical
+  across 3 replays (sha256 of the 3-key payload); (iv) F3 fires loud RED on
+  simulated PRE-FIX state (pre-F1 provisioned filter + pre-F2 fuzzy resolver
+  restored together) naming `company->company_alias`.
+  GREEN: `10 passed in 1.62s`; p6 re-green after rewording the gate message
+  around the corpus word-list check (test_p6_acceptance 53 passed).
+- RED-before evidence: the bug's own reproduction (`.handoff/fix58_forensic/`,
+  6/6) is the RED baseline; the fixture's pre-fix simulation test is the
+  committed standing RED witness — it PASSES only while F3 fires.
+- Full suite at this commit: 4196 passed, 29 skipped, 84 xfailed, 35 warnings in 682.53s (0:11:22) — TMPDIR=$PWD/.tmp pytest -q -p no:randomly
+- Docs: `docs/model_free_boundaries.md` boundary rows updated to the shipped
+  anchors (resolve_dest_table_identity / _strict_resolve / F3 gate; F1 note on
+  the provisioned row). `check.py docs` green.
+- Deliberately NOT changed: `resolve_dest_table` + `concept_matches` recall
+  semantics (F2 law says recall call sites keep them — proven in-file);
+  load_data's write-path `_resolve_dest_table` (post-F1/F3 the identity keys it
+  receives are source-canonical and exact-match; changing it is out of scope);
+  all thresholds; all defaults.
 
 ### A2-4 — FIX-57 scope modes end-to-end + O-4 surface parity (2026-12-28)
 
@@ -1609,3 +1622,81 @@ this table before any default flip.
   ledger-response UPDATE re-applies on retry — the same accepted window the
   shipped resolve idempotency has (per-attempt keys, ledger claim is
   transactional, response store is post-commit). Out of B1's spec; recorded.
+
+## Wave B batch (B1 done; B2+B3+B5+B7 this commit) — 2026-12-28
+
+B3 selector (contract §1 multi-destination):
+- src/orchestrator/er_registrations.py: registration store — connection params
+  as ENV-VAR NAMES only (no literal creds ever), per-registration API key as
+  SHA-256 digest, clear key returned exactly once at activation, conformance
+  floor + D-11 ledger bootstrap inside the served DB before activation is
+  trusted. schema/er_schema are literal identifier-safe values ([a-z_][a-z0-9_]*).
+- src/api/er_routes.py: optional X-Registration selector. Absent header =
+  global ER_API_KEY + config destination, byte-identical to B1. Present header
+  authenticates against the registration key and NEVER falls back to global.
+  Registration-disabled/rotated = typed 401s; missing env names = typed 422.
+- tests: tests/unit/test_er_registrations.py (11), tests/part1/test_b3_selector.py
+  (HTTP matrix incl. typed 429), tests/part1/test_b3_live.py (real Postgres
+  lifecycle: register→verify→activate→serve→rotate(=instant revoke)→disable).
+
+B5 limits (owner 3b package):
+- src/orchestrator/er_limits.py: per-registration token-bucket rate +
+  concurrency gate (default OFF ⇒ byte-identical baseline), 64 KB item clamp
+  (default on), 10 s route timeout; typed 429 + Retry-After, typed 413.
+- Admission wired in the route path ahead of the service call.
+
+B2 review tickets (contract endpoints 5-7 stop being a zombie):
+- ErService.run_resolve(client_kind="enrichment" DEFAULT): enrichment body
+  byte-identical, no review_ticket field, zero tickets — fixture-proven.
+  Non-enrichment + AMBIGUOUS ⇒ open_review() row + review_ticket in the body,
+  on EVERY ask (row 253). GET /v1/reviews/{ticket} serves PENDING (fake + real).
+- Route threads client_kind from the registration; global surface stays enrichment.
+
+B7 runbook: docs/ER_SERVICE_RUNBOOK.md — deploy facts verbatim from ledger
+(template box, disk constraint, MEASURED PENDING placeholders — no invented
+numbers), registration/limits/load-pause/backup/security ops tables.
+
+Full-suite proof (gate includes the LIVE tier, env-exported): 1 failed,
+4302 passed, 11 skipped, 84 xfailed in 335.96s; docs green, arch green,
+`ruff format --check .` green. The one failure is test_p21_live::g1 — see
+the g1 disclosure below; it is NOT introduced by this batch (proven below).
+
+g1 disclosure (loud RED, owner decision — CONSOLIDATED QUESTIONS Q17):
+- g1 ("batch load keeps enriched value", P21 acceptance 5 / D-46) fails at
+  EVERY SHA of this branch I replayed live-tier at: 032bd51 (A1), 54bb477
+  (A2-4), 3c1c16a (B1) — and at every live-tier execution in this session.
+- Gate-evidence correction, disclosed honestly: the earlier A2/B1 full-suite
+  gates DID NOT run the live tier — MERGE_ENGINE_LIVE_DB was not exported in
+  those gate commands (it is not in .env), so p21_live/p21_attack live tests
+  SKIPPED silently. The skip-count drift (29→30) was the visible trace I
+  mis-read. From gate 2 onward every commit gate exports the flag; the live
+  tier is now part of the evidence.
+- Root cause (evidence chain, not a write bug): the load applies the
+  profile-driven per-column overwrite policy (load_data.py:1574-1583); a
+  destination without a profile preserves existing values on conflict. g1's
+  state declares no destination profile, so `country` (existing 'DE', set by
+  the test's own PATCH) is PRESERVED while the unify-time survivorship winner
+  'US' is correctly recorded in er_field_history with rule=priority. Unify,
+  hooks, history, version bumps all behaved to contract; the loader's
+  preserve-by-default is a ratified FIX-4x behavior. g1's expectation
+  predates that semantics flip.
+- Not fixed here because the fix is a decision, not code: (a) the test's
+  destination state should declare a profile with country:overwrite, or
+  (b) the no-profile default should be overwrite for non-ER destinations,
+  or (c) g1 is retired. Any of these changes P21 load-semantics evidence;
+  owner call. No guessing at 4 a.m.
+
+Infra finding (test-hygiene fix in this commit):
+- MERGE_ENGINE_DISABLE_RESOLVE_CACHE only forced READ misses; put() kept
+  writing, and tests/conftest's isolation intent silently accumulated a
+  1.7 GB duckdb at the fixed path (disk hit 95%). Full gate then flaked
+  (11 errors + p15[fitted] MILP arm) — order-independent resource flakes:
+  unit+part1 alone = clean; eval alone = clean. Fix is test-side only:
+  session-scoped conftest fixture redirects resolve_cache.CACHE_PATH to tmp
+  (reads miss AND writes land in tmp); production semantics untouched.
+  Also purged my own os.environ ER_API_KEY leak (→ monkeypatch) and stale
+  246 MB pytest tmp. .tmp/benchmark_runs (32 GB, Dec 10-11 stage-1 APP-run
+  outputs) NOT deleted — owner decision; flagged in reviewer report.
+- Four docs/.handoff markdown files carry a style-only code-fence reformat
+  (repo-wide ruff format scope includes fenced python); content byte-equal,
+  separate style-only commit.

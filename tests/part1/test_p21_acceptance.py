@@ -125,6 +125,7 @@ class FakeErConn:
         self.map_rows: list[Any] = []
         self.registry: dict[str, Any] = {"certifications": CERTS}
         self.idem: dict[str, tuple[Any, ...]] = {}
+        self.reviews: dict[str, dict[str, Any]] = {}
         self.executed: list[str] = []
         self._last_sql = ""
 
@@ -182,8 +183,16 @@ class FakeErConn:
             return []
         if "er_idempotency" in sql:
             return self._idempotency(sql, params)
+        if "er_review" in sql:
+            return self._review(sql, params)
         if "information_schema.columns" in sql:
             return [("id",), ("name",), ("country",), ("notes",)]
+        if sql.lstrip().startswith("SELECT") and "companies" in sql and "WHERE" not in sql.upper():
+            # online-index full-table read (prepare_batch): the whole ledger
+            return [
+                (r["id"], r.get("name"), r.get("country"), r.get("notes"))
+                for r in self.rows["companies"].values()
+            ]
         if "SELECT * FROM" in sql and "companies" in sql:
             row = self.rows["companies"].get(str(params[0]))
             if row is None:
@@ -236,6 +245,22 @@ class FakeErConn:
             self.idem.pop(str(params[0]), None)
             return []
         raise AssertionError(f"unexpected er_idempotency SQL: {sql[:120]}")
+
+    def _review(self, sql: str, params: Any) -> list[Any]:
+        """Faithful-enough er_review: INSERT stores the open ticket, SELECT
+        (get_review) returns (status, decision, decided_id)."""
+        head = sql.lstrip().upper()
+        if head.startswith("INSERT"):
+            self.reviews[str(params[0])] = {
+                "status": "AMBIGUOUS",
+                "entity_type": str(params[1]),
+                "item": str(params[2]),
+            }
+            return []
+        if head.startswith("SELECT"):
+            row = self.reviews.get(str(params[0]))
+            return [(row["status"], None, None)] if row else []
+        return []
 
     def _append(self, sql: str, params: Any) -> None:
         params = tuple(params or ())
@@ -551,3 +576,77 @@ def test_b1_no_header_keeps_v12_semantics_exact(
     # second identical PATCH bumps the version again (lower-priority rejections
     # still record history) — exactly the shipped pre-B1 behavior.
     assert er_routes._service.conn.versions["c-1"] == 3
+
+
+# ── B2: the reviews route stops being a zombie for NON-enrichment clients ─
+
+
+def _twin_item(key: str) -> dict[str, Any]:
+    return {
+        "item_id": key,
+        "idempotency_key": key,
+        "entity_type": "companies",
+        "attributes": {"name": "Twin Mirror Holdings Co", "country": "US"},
+    }
+
+
+def _seed_twins(svc: Any) -> None:
+    for rid in ("twin-a", "twin-b"):
+        svc.conn.rows["companies"][rid] = {
+            "id": rid,
+            "name": "Twin Mirror Holdings Co",
+            "country": "US",
+            "notes": None,
+        }
+        svc.conn.versions[rid] = 1
+    svc.invalidate("companies")
+
+
+def test_b2_enrichment_default_ambiguous_body_has_no_ticket(client: TestClient) -> None:
+    svc = er_routes._service
+    assert svc is not None
+    _seed_twins(svc)
+    status, body = svc.run_resolve({"items": [_twin_item("b2:1")]})
+    assert status == 200
+    res = body["results"][0]
+    assert res["decision"] == "AMBIGUOUS", res
+    # the v1.3 choice-flow body for OUR client is untouched: no ticket field,
+    # no ticket rows — byte-identical to pre-B2 enrich traffic.
+    assert "review_ticket" not in res
+    assert svc.conn.reviews == {}
+
+
+def test_b2_non_enrichment_ambiguous_opens_real_ticket_and_route_serves_it(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    svc = er_routes._service
+    assert svc is not None
+    _seed_twins(svc)
+    status, body = svc.run_resolve({"items": [_twin_item("b2:2")]}, client_kind="review-panel")
+    assert status == 200
+    res = body["results"][0]
+    assert res["decision"] == "AMBIGUOUS"
+    ticket = res["review_ticket"]
+    assert ticket in svc.conn.reviews, "open_review must have written the row"
+    # endpoint 6 for them: the ticket is readable, PENDING until decided.
+    # the reviews GET needs the key — via monkeypatch, never os.environ:
+    # a raw set would leak into every later test's auth path in this worker.
+    monkeypatch.setenv("ER_API_KEY", "b2k")
+    r = client.get(f"/v1/reviews/{ticket}", headers={"X-API-Key": "b2k"})
+    assert r.status_code == 200
+    assert r.json() == {"status": "PENDING"}
+
+
+def test_b2_ticket_opens_on_every_ask_not_only_the_first(client: TestClient) -> None:
+    svc = er_routes._service
+    assert svc is not None
+    _seed_twins(svc)
+    first = svc.run_resolve({"items": [_twin_item("b2:3")]}, client_kind="panel")
+    second = svc.run_resolve({"items": [_twin_item("b2:4")]}, client_kind="panel")
+    t1 = first[1]["results"][0]["review_ticket"]
+    t2 = second[1]["results"][0]["review_ticket"]
+    assert t1
+    assert t2
+    assert t1 != t2, "contract row 253: AMBIGUOUS on EVERY ask"
+    assert len(svc.conn.reviews) == 2

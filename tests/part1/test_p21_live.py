@@ -942,10 +942,16 @@ def test_a8_9_measured_performance_and_recall(
 # tier proves live in test_a3; the loser of that race lands on the exact
 # replay branch asserted here.
 def test_b1_patch_idempotency_replays_without_double_apply(
-    svc: Any, sql: Any, itest_schema: str
+    svc: Any, dest: Any, sql: Any, itest_schema: str
 ) -> None:
     s = itest_schema
-    created = _resolve_one(svc, "b1:seed", {"name": "Idempotency Test GmbH", "country": "DE"})
+    # The earlier band-search test LEAVES a near-universal review band on
+    # the stored companies model (a10 "choice" persists). Pin a deterministic
+    # strict band so this test's resolves are CREATE-or-MERGE only, never
+    # REVIEW — order-independence, not luck.
+    _plant_band(dest, s, auto=0.99, review=0.9)
+    svc.invalidate("companies")
+    created = _resolve_one(svc, "b1:seed", {"name": "Qorvex Foundry", "country": "NZ"})
     rid = created["id"]
 
     body = {"set": {"notes": "first write"}}
@@ -976,7 +982,7 @@ def test_b1_patch_idempotency_replays_without_double_apply(
     assert sql.fetchone()[0] == v_after
 
     # ledger scoping: the same client key for another entity applies fresh
-    other = _resolve_one(svc, "b1:seed2", {"name": "Gamma Ledgerworks Inc", "country": "US"})
+    other = _resolve_one(svc, "b1:seed2", {"name": "Trilith Bakery", "country": "SG"})
     assert other["decision"] == "CREATED", other
     fresh = svc.patch_entity_idempotent("companies", other["id"], body, None, "attempt-1")
     assert fresh.get("idempotent_replay") is None  # different entity, fresh apply

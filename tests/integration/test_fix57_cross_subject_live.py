@@ -100,6 +100,7 @@ async def test_second_scoped_run_updates_instead_of_duplicating(connector, monke
     )
     state = {
         "run_id": "fix57-live-run2",
+        "merge_target": {"mode": "named", "company_name": "acme"},
         "merge_scope": {"active": True, "subject": "Globex", "scope_type": "company"},
         "destination": {**PG, "type": "postgresql", "schema": _SCHEMA},
     }

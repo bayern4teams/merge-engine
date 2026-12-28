@@ -36,6 +36,28 @@ os.environ.setdefault(
 # isolation and would mask a bug in the CACHE ITSELF behind "still passed".
 os.environ.setdefault("MERGE_ENGINE_DISABLE_RESOLVE_CACHE", "1")
 
+# Same isolation, other half: the flag only forces READS to miss (by ratified
+# design — a production run under it still warms the cache). Every pytest
+# tier writes through put() regardless, so the fixed-path duckdb grew to
+# 1.7 GB during one full-suite run on a 95 %-full disk. Redirect the module's
+# CACHE_PATH at session scope: reads miss (flag) AND writes land in tmp.
+# Production behavior is untouched — this is a test-fixture boundary.
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _resolve_cache_path_to_tmp():
+    from pathlib import Path
+
+    from src.mcp_server.tools import resolve_cache as _rc
+
+    mp = pytest.MonkeyPatch()
+    tmp = Path(tempfile.gettempdir()) / f"me_test_cache_{_xdist_worker}"
+    tmp.mkdir(parents=True, exist_ok=True)
+    mp.setattr(_rc, "CACHE_PATH", tmp / "_resolve_cache.duckdb")
+    yield
+    mp.undo()
+
+
 from src.utils.config_loader import (  # noqa: E402 - must follow the env var above
     Config,
     load_config,

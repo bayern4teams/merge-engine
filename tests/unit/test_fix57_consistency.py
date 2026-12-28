@@ -49,7 +49,16 @@ class _FakeSpool:
 def _state(active: bool = True) -> dict[str, Any]:
     return {
         "run_id": "run-test",
-        "merge_scope": {"active": active, "subject": "DISH", "scope_type": "company"},
+        # FIX-57 contract rides ONLY a scoped run: a legacy run (active
+        # False) carries neither key and stays byte-identical (g1 law).
+        **(
+            {
+                "merge_target": {"mode": "named", "company_name": "acme"},
+                "merge_scope": {"active": True, "subject": "DISH", "scope_type": "company"},
+            }
+            if active
+            else {"merge_scope": {"active": False, "subject": "DISH", "scope_type": "company"}}
+        ),
         "destination": {"type": "postgresql", "host": "x"},
     }
 

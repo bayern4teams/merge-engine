@@ -620,11 +620,21 @@ class ErService:
 
     # ── batch entry points (what the /v1 routes call) ───────────────────
 
-    def run_resolve(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    def run_resolve(
+        self, body: dict[str, Any], client_kind: str = "enrichment"
+    ) -> tuple[int, dict[str, Any]]:
         """POST /v1/entities:resolve. The whole request is one unit for the
         load-pause 503 (v1.3 §5.4: 'the WHOLE request is rejected, we resend
         all of it later'), while items stay independent for every other
-        outcome (one bad item never fails the batch)."""
+        outcome (one bad item never fails the batch).
+
+        B2 (non-enrichment clients): v1.3 keeps endpoint 6 for them and
+        says tickets open 'on every ask' — an AMBIGUOUS answer for a
+        NON-enrichment client opens a real review ticket and carries
+        ``review_ticket``. Enrichment is the default and sees the v1.3
+        choice-flow body EXACTLY as before: no ticket field, no behavior
+        change (contract: no tickets for us; byte-identical law).
+        """
         items = body.get("items") or []
         if not isinstance(items, list) or not items:
             raise ErError(400, "VALIDATION_FAILED", "items[] is required")
@@ -679,6 +689,16 @@ class ErService:
                     result["truncated"] = True
                 result.pop("_status", None)
                 result["item_id"] = item_id
+                if result.get("decision") == "AMBIGUOUS" and client_kind != "enrichment":
+                    # B2: the ticket machinery is real for non-enrichment
+                    # clients (contract row 6), opened on EVERY ask. The
+                    # decision stays AMBIGUOUS — PENDING_REVIEW remains a
+                    # dead word (v1.3 you-7).
+                    result["review_ticket"] = self.open_review(
+                        str(item.get("entity_type") or ""),
+                        item,
+                        list(result.get("candidates") or []),
+                    )
                 results.append(result)
             return 200, {"results": results}
         finally:

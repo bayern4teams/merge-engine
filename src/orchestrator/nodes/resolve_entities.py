@@ -26,6 +26,7 @@ from src.mcp_server.tools.resolve_entities import (
     resolve_entities_impl,
 )
 from src.orchestrator.decision_memory import DecisionMemory
+from src.orchestrator.scope_modes import merge_target_from_state
 from src.orchestrator.spool import (
     RunSpool,
     clusters_for,
@@ -721,13 +722,19 @@ def _inject_subject_destination_rows(
                     subject,
                 )
 
-        # --- pass 2 (FIX-57 design §4): independent of pass 1's outcome — a
-        # subject that matched nothing must not disable the all-entity dedup.
-        # Cross-subject destination dedup for ALL entities
-        # the run touches, bounded to lineage rows (ids this engine issued in
-        # earlier runs). Without this, two scoped runs whose closures share a
-        # contact fork two destination rows for it — the cross-subject defect
-        # the Option-Y ruling requires closed.
+        # --- pass 2 (FIX-57 design §4): scoped runs only. Legacy runs
+        # (no merge_target contract on state) keep the pre-FIX-57 pool
+        # byte-identically — injected destination rows would otherwise
+        # join clusters and flip survivorship (proven by the P21-g1 live
+        # tier). Within a scoped run: independent of pass 1's outcome — a
+        # subject that matched nothing must not disable the all-entity
+        # dedup. Cross-subject destination dedup for ALL entities the run
+        # touches, bounded to lineage rows (ids this engine issued in
+        # earlier runs). Without this, two scoped runs whose closures share
+        # a contact fork two destination rows for it — the cross-subject
+        # defect the Option-Y ruling requires closed.
+        if merge_target_from_state(state) is None:
+            return
         injected_other: list[str] = []
         for entity_type in sorted(extracted_data):
             if entity_type == subject_entity:
