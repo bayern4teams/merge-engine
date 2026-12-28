@@ -1,0 +1,21 @@
+{
+  "true_match_pairs": 2,
+  "ann_added_pairs": 6,
+  "budgets": {
+    "budget_25pct": {
+      "token_only_recall": 0.5,
+      "union_recall": 0.5
+    },
+    "budget_50pct": {
+      "token_only_recall": 1.0,
+      "union_recall": 1.0
+    },
+    "budget_100pct": {
+      "token_only_recall": 1.0,
+      "union_recall": 1.0
+    }
+  },
+  "added_unique_pairs": 0,
+  "added_pair_bound": 60,
+  "pass": true
+}

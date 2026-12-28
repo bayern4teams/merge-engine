@@ -96,19 +96,27 @@ scope:
 # from CI — an unbounded client hangs the run, so timeout/max_retries are
 # never left unset here either.
 embedding:
-  model: "qwen3-embedding-4b"
-  api_key: "${EMBEDDING_API_KEY}"
-  base_url: "http://10.10.9.45:8001/v1"
+  # Wave C repoint (2026-12-28): .45:8001 serving retired from the path; the
+  # gateway is the single door. Arm CHOSEN BY MEASUREMENT, not taste: the
+  # per-arm ANN table in tests/eval/wave_c_gateway_2026-12-28.json (gate
+  # semantics of tests/eval/test_ann_recall_gate.py) — this arm maximizes
+  # union recall at every budget while adding the fewest candidate pairs.
+  model: "pagani/jina-embeddings-v5-text-small"
+  api_key: "${GATEWAY_API_KEY}"
+  base_url: "http://10.10.9.28:4000/v1"
   timeout: 30
   max_retries: 2
   # Vectors are stored against this id: bump it only together with a full
   # re-embed, never mid-corpus.
-  dimensions: 2560   # measured against the live endpoint, 2026-11-23
+  dimensions: 1024   # measured against the gateway arm, 2026-12-28
 
 reranker:
-  model: "qwen3-reranker-4b"
-  api_key: "${RERANKER_API_KEY}"
-  base_url: "http://10.10.9.45:8002/v1"   # /v1/rerank (Cohere-style body)
+  # Same repoint; arm measured green on the 339 owner c458 pairs through the
+  # gateway (artifact same file: precision 1.0 / recall 0.2 at the
+  # gate-derived candidate threshold; rerank_mode stays OFF per D-53).
+  model: "pagani/jina-reranker-v3.5"
+  api_key: "${GATEWAY_API_KEY}"
+  base_url: "http://10.10.9.28:4000/v1"   # /v1/rerank (Cohere-style body)
   timeout: 30
   max_retries: 2
 

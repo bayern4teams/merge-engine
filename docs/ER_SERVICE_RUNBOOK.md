@@ -62,7 +62,7 @@ below drops the Node stage; if the dashboard must ship too, use the repo
 FROM python:3.11-slim AS deps
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
-RUN apt-get update && apt-get install -y --no-cache-dir gcc libpq-dev
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev
 COPY requirements.txt ./
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
@@ -70,7 +70,7 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-cache-dir libpq5 curl \
+RUN apt-get update && apt-get install -y --no-install-recommends libpq5 curl \
     && rm -rf /var/lib/apt/lists/* && apt-get clean
 COPY --from=deps /install /usr/local
 COPY pyproject.toml ./

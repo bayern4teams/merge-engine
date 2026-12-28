@@ -50,15 +50,39 @@ def _endpoint(host: str, port: int, timeout: float = 3.0) -> bool:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="S3 reranker precision gate on the c458 owner pairs")
-    ap.add_argument("--host", default="10.10.9.45")
-    ap.add_argument("--port", type=int, default=8002)
+    ap.add_argument("--host", default=None)
+    ap.add_argument("--port", type=int, default=None)
     ap.add_argument(
         "--model",
-        default="qwen3-reranker-4b",  # config/config.yaml reranker.model — keep in lockstep
-        help="model pin sent in the rerank request (record it in the gate receipt)",
+        default=None,
+        help="model pin sent in the rerank request (record it in the gate receipt); "
+        "defaults to config/config.yaml reranker.model — derived, never drifted",
     )
     ap.add_argument("--json", type=Path, default=None, help="write report JSON here")
     args = ap.parse_args()
+
+    # Lockstep with config BY CONSTRUCTION (Wave C): endpoint, model and key
+    # come from the reranker section; --host/--port/--model override for
+    # ad-hoc probing only. The gate LOGIC (floor, sweep) is untouched.
+    sys.path.insert(0, str(ROOT))
+    from src.utils.config_loader import load_config
+
+    try:
+        reranker_cfg = load_config().reranker
+    except Exception:
+        reranker_cfg = None
+    if reranker_cfg is not None:
+        from urllib.parse import urlparse
+
+        parsed = urlparse(str(reranker_cfg.base_url))
+        args.host = args.host or parsed.hostname or "10.10.9.45"
+        args.port = args.port or parsed.port or 8002
+        args.model = args.model or str(reranker_cfg.model)
+    else:
+        args.host = args.host or "10.10.9.45"
+        args.port = args.port or 8002
+        args.model = args.model or "qwen3-reranker-4b"
+        reranker_cfg = None
 
     if not _endpoint(args.host, args.port):
         print(
@@ -76,7 +100,16 @@ def main() -> int:
 
     fixture = json.loads((ROOT / "tests/eval/fixtures/replay_c458.json").read_text("utf-8"))
     pairs = fixture["pairs"]
-    client = RerankerClient({"model": args.model, "base_url": f"http://{args.host}:{args.port}/v1"})
+    client = RerankerClient(
+        {
+            "model": args.model,
+            "base_url": f"http://{args.host}:{args.port}/v1",
+            # the gateway needs the Bearer credential from the SAME config
+            # section the base_url was derived from (never a second source)
+            "api_key": str(getattr(reranker_cfg, "api_key", "") or "") if reranker_cfg else "",
+            "timeout": getattr(reranker_cfg, "timeout", 30) if reranker_cfg else 30,
+        }
+    )
     scores: dict[str, float | None] = {}
     t0 = time.perf_counter()
     failures = 0
@@ -103,7 +136,7 @@ def main() -> int:
     if not scored:
         print("RED: every pair failed — endpoint answered connect but not score.", file=sys.stderr)
         return 2
-    merged_expect = sum(1 for p, _ in pairs if p["expect"] == "merge")
+    merged_expect = sum(1 for p in pairs if p["expect"] == "merge")
     print(
         f"\n{len(scored)}/{len(pairs)} pairs scored "
         f"({failures} failures) in {wall:.1f}s — "

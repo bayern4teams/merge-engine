@@ -21,6 +21,7 @@ import pytest
 
 from src.mcp_server.tools.resolve_entities import (
     _generate_candidate_pairs,
+    _record_id,
     embedding_candidate_pairs,
 )
 
@@ -82,13 +83,18 @@ def test_ann_union_recall_ge_token_only(live_embedding) -> None:  # pragma: no c
     id_of: dict[str, str] = {}
 
     def _tag(rec: dict, origin: str) -> str:
+        # the id MUST be the pair generators' `_record_id` composite
+        # (`origin:table:row`), not the bare origin: with the bare origin
+        # every "a"-side record shared one label, the labelled edge set
+        # collapsed, and recall computed a VACUOUS 0>=0 (B6-era audit find —
+        # it hid because the endpoint this gate targets was always down).
         key = json.dumps(rec, sort_keys=True, default=str)
         if key not in id_of:
             tagged = dict(rec)
             tagged["_origin_id"] = origin
             tagged["_origin_table"] = "golden_staff"
             tagged["_origin_id_row"] = str(len(id_of) + 1)
-            id_of[key] = tagged["_origin_id"]
+            id_of[key] = _record_id(tagged)
             records.append(tagged)
         return id_of[key]
 
@@ -137,7 +143,7 @@ def test_ann_union_recall_ge_token_only(live_embedding) -> None:  # pragma: no c
             failures.append(f"{name}: union {uni:.4f} < token-only {tok:.4f}")
 
     added = len(set(ann_list) - set(token_list))
-    cap = len(cfg.matching.ann_blocking_top_k) * len(records)
+    cap = int(cfg.matching.ann_blocking_top_k) * len(records)
     if added > cap:
         failures.append(f"added-pair bound breached: {added} > top_k*N={cap}")
     report["added_unique_pairs"] = added

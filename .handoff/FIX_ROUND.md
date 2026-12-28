@@ -1789,3 +1789,33 @@ Infra finding (test-hygiene fix in this commit):
   whenever the endpoint was live. Never noticed: the endpoint it targets
   was always down. Fixed to use `_record_id` (STRICTER direction only);
   Wave C repoint makes this gate run live on every suite.
+
+## C0/C1 — Wave C gateway repoint + measured gates — DONE (repo half)
+- C0 repoint (config/config.yaml): embedding -> gateway
+  `pagani/jina-embeddings-v5-text-small` (1024d, `${GATEWAY_API_KEY}`),
+  reranker -> gateway `pagani/jina-reranker-v3.5`. Model/arm chosen BY THE
+  GATE TABLE, not taste: per-arm ANN sweep on the REAL 1500-row golden
+  staff data (560 pairs / 200 MATCH), 4 gateway arms x 5 similarity
+  settings — every arm passes the union>=token-only law; jina-v5-small
+  maximizes union recall at every budget (0.960-0.985 @25%) with the
+  leanest added-pair set. `ann_blocking_enabled` stays false; `rerank_mode`
+  stays "" (D-53). Truth CSV NOT vendored (precedent: P22 sources not
+  vendored) — the in-repo gate runs against golden's stub unless the owner
+  drops `tests/eval/pagila_staff.csv`; the full-data numbers live in
+  `tests/eval/wave_c_gateway_2026-12-28.json` (verbatim artifact).
+- Gate machinery found DEAD on first-ever live run (all pre-existing, all
+  fixed STRICTER, gate LOGIC untouched): (1) S2 gate labelled edges with
+  bare `_origin_id` vs composite `_record_id` pair ids => vacuous 0>=0;
+  (2) S2 added-pair bound `len(top_k)` crashed (int); (3) rerank harness
+  unpacked dict pairs as tuples and defaulted to the retired .45 endpoint
+  despite "lockstep with config" — now derives host/port/model/key FROM
+  config. Both gates now pass LIVE through the gateway:
+  `tests/eval/ann_last_gate.json` + `tests/eval/rerank_c458_last_gate.json`
+  (339/339 scored, 0 failures, 7.65 ms/pair, candidate threshold 0.77 =
+  lowest meeting the 0.933 precision floor: merged 3, P 1.0, R 0.2).
+- vela3 `/v1/systemone` arm measured on the same 339 pairs: precision
+  0.0536@margin0 .. ~0.04@0.3, 152 tokens/pair — ELIMINATED for the gray
+  band (curve in the artifact; no rerank route exists for it gateway-side
+  and operating the gateway is out of scope).
+- C1(d) p22-on-bench: BLOCKED HONESTLY — SSH to 10.10.9.41 denied for this
+  machine's key (publickey); bench-local p22 gate stays green meanwhile.
