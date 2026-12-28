@@ -297,6 +297,47 @@ async def list_tools() -> list[Tool]:
             inputSchema=status_schema,
         ),
         Tool(  # type: ignore[call-arg]  # mcp SDK Tool is a Pydantic model with alias kwargs mypy cannot see
+            name="er_register_db",
+            description=(
+                "Register a handed-over unified DB with the ER service "
+                "(B3/B4/B6): name + connection_env (ENV VAR NAMES, never "
+                "values) + optional B5 limits and B4 mapping doc (upload "
+                "shape or DBIG ask-A1 edges — leads until live-verified). "
+                "Runs live verification before activation; the clear "
+                "per-DB API key is returned exactly once, here. Input IS "
+                "the REST POST /v1/registrations body (parity law O-4)."
+            ),
+            inputSchema=_ER_REGISTER_SCHEMA,
+        ),
+        Tool(  # type: ignore[call-arg]  # mcp SDK Tool is a Pydantic model with alias kwargs mypy cannot see
+            name="er_list_dbs",
+            description=(
+                "List registered ER DBs with health + last conformance "
+                "verdict (same rows the REST GET /v1/registrations route "
+                "returns; key material stripped identically)."
+            ),
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(  # type: ignore[call-arg]  # mcp SDK Tool is a Pydantic model with alias kwargs mypy cannot see
+            name="er_db_admin",
+            description=(
+                "enable | disable | rotate_key | set_limits for one "
+                "registration — the same actions, guards, and responses as "
+                "the REST /v1/registrations/{id}/... admin routes."
+            ),
+            inputSchema=_ER_ADMIN_SCHEMA,
+        ),
+        Tool(  # type: ignore[call-arg]  # mcp SDK Tool is a Pydantic model with alias kwargs mypy cannot see
+            name="er_conformance_test",
+            description=(
+                "Dry-run conformance probe of a candidate connection_env "
+                "(nothing stored, nothing activated): the whole machine-"
+                "readable gap report in one answer, identical computation "
+                "to REST POST /v1/registrations/conformance-test."
+            ),
+            inputSchema=_ER_CONFORMANCE_SCHEMA,
+        ),
+        Tool(  # type: ignore[call-arg]  # mcp SDK Tool is a Pydantic model with alias kwargs mypy cannot see
             name="merge_feedback",
             description=(
                 "A decision at the run's current HITL gate (approve/edit/"
@@ -306,6 +347,162 @@ async def list_tools() -> list[Tool]:
             inputSchema=feedback_schema,
         ),
     ]
+
+
+# ── ER-service admin tools (B6: REST ⇄ MCP ⇄ UI parity, law O-4) ───────────
+# Same validator (er_admin_contract) and the same store functions the REST
+# admin routes call; rejections carry the identical 422/409 messages with the
+# bracketed code convention MCP already uses for start_merge.
+
+_ER_REGISTER_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "name": {"type": "string", "description": "short label, [a-z0-9-]"},
+        "connection_env": {
+            "type": "object",
+            "description": (
+                "ENV VAR NAMES for host/port/user/password/database "
+                "(+ optional schema/er_schema) — never values"
+            ),
+        },
+        "client_kind": {"type": "string", "enum": ["enrichment", "other"]},
+        "limits": {"type": "object", "description": "B5 per-registration limits"},
+        "mapping": {"type": "object", "description": "B4 mapping doc (upload or DBIG edges)"},
+    },
+    "required": ["name", "connection_env"],
+}
+_ER_ADMIN_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "registration": {"type": "string", "description": "registration id or name"},
+        "action": {"type": "string", "enum": ["enable", "disable", "rotate_key", "set_limits"]},
+        "limits": {"type": "object", "description": "required for set_limits only"},
+    },
+    "required": ["registration", "action"],
+}
+_ER_CONFORMANCE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "name": {"type": "string", "description": "ignored probe label"},
+        "connection_env": {"type": "object"},
+        "mapping": {"type": "object"},
+    },
+    "required": ["name", "connection_env"],
+}
+
+_er_central_cache: list[Any] = []
+
+
+def _er_central() -> Any:
+    """Central destination connector for the registry (same construction as
+    the REST surface's build_service, minus the service wrapper)."""
+    if not _er_central_cache:
+        from src.mcp_server.tools.load_data import _get_destination_connector
+        from src.orchestrator.er_registrations import ensure_registration_table
+
+        connector = _get_destination_connector({})
+        ensure = getattr(connector, "ensure_er_side_tables", None)
+        if ensure is not None:
+            ensure()
+        ensure_registration_table(connector)
+        _er_central_cache.append(connector)
+    return _er_central_cache[0]
+
+
+def _er_public_row(row: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in row.items() if k != "api_key_sha256"}
+
+
+async def _er_register_db_handler(arguments: dict[str, Any]) -> dict[str, Any]:
+    from src.orchestrator.er_admin_contract import parse_register_body
+    from src.orchestrator.er_registrations import RegistrationError, register
+    from src.orchestrator.er_service import ErError
+    from src.orchestrator.utils.retry import PermanentError
+
+    try:
+        kwargs = parse_register_body(arguments)
+    except ErError as exc:
+        raise PermanentError(f"[{exc.status}] er_register_db: {exc.message}") from exc
+    try:
+        row = register(_er_central(), **kwargs)
+    except RegistrationError as exc:
+        raise PermanentError(f"[{exc.status}] er_register_db: {exc.message}") from exc
+    return _er_public_row(row)
+
+
+async def _er_list_dbs_handler(arguments: dict[str, Any]) -> dict[str, Any]:
+    from src.orchestrator.er_registrations import list_registrations
+    from src.orchestrator.utils.retry import PermanentError
+
+    if arguments:
+        raise PermanentError("[400] er_list_dbs: takes no arguments.")
+    rows = list_registrations(_er_central())
+    return {"registrations": [_er_public_row(r) for r in rows]}
+
+
+async def _er_db_admin_handler(arguments: dict[str, Any]) -> dict[str, Any]:
+    from src.orchestrator.er_registrations import (
+        RegistrationError,
+        rotate_key,
+        set_enabled,
+        set_limits,
+    )
+    from src.orchestrator.utils.retry import PermanentError
+
+    ident = str(arguments.get("registration") or "")
+    action = str(arguments.get("action") or "")
+    if not ident or action not in ("enable", "disable", "rotate_key", "set_limits"):
+        raise PermanentError("[400] er_db_admin: registration + one of the four actions.")
+    extra = {k: v for k, v in arguments.items() if k not in ("registration", "action", "limits")}
+    if extra:
+        raise PermanentError(f"[400] er_db_admin: unexpected fields {sorted(extra)}")
+    central = _er_central()
+    try:
+        if action == "enable":
+            row = set_enabled(central, ident, True)
+        elif action == "disable":
+            row = set_enabled(central, ident, False)
+        elif action == "rotate_key":
+            row, clear_key = rotate_key(central, ident)
+            out = _er_public_row(row)
+            out["api_key"] = clear_key  # exactly once, same as REST
+            return out
+        else:
+            limits = arguments.get("limits")
+            if not isinstance(limits, dict):
+                raise PermanentError("[422] er_db_admin: set_limits needs a limits object.")
+            row = set_limits(central, ident, dict(limits))
+    except RegistrationError as exc:
+        raise PermanentError(f"[{exc.status}] er_db_admin: {exc.message}") from exc
+    return _er_public_row(row)
+
+
+async def _er_conformance_test_handler(arguments: dict[str, Any]) -> dict[str, Any]:
+    from src.orchestrator.er_admin_contract import parse_conformance_body
+    from src.orchestrator.er_registrations import (
+        RegistrationError,
+        conformance_floor,
+        default_connector_factory,
+        expand_connection,
+    )
+    from src.orchestrator.er_service import ErError, build_entity_type_catalog
+    from src.orchestrator.utils.retry import PermanentError
+
+    try:
+        kwargs = parse_conformance_body(arguments)
+        conn = default_connector_factory(
+            expand_connection({"connection_env": kwargs["connection_env"]})
+        )
+    except (ErError, RegistrationError) as exc:
+        raise PermanentError(f"[{exc.status}] er_conformance_test: {exc.message}") from exc
+    try:
+        conn._ensure_connection()
+        verdict = conformance_floor(conn, build_entity_type_catalog(conn))
+        return {"conformance": verdict}
+    except Exception as exc:
+        raise PermanentError(f"[503] er_conformance_test: {exc}") from exc
+    finally:
+        conn.close()
 
 
 # ── Workflow-level tools (FIX-57 A2: "MCP gains workflow-start per design") ─
@@ -476,6 +673,11 @@ _TOOL_HANDLERS: dict[str, Any] = {
     "start_merge": _start_merge_handler,
     "merge_status": _merge_status_handler,
     "merge_feedback": _merge_feedback_handler,
+    # B6 ER-service admin surface (O-4 parity with REST/UI).
+    "er_register_db": _er_register_db_handler,
+    "er_list_dbs": _er_list_dbs_handler,
+    "er_db_admin": _er_db_admin_handler,
+    "er_conformance_test": _er_conformance_test_handler,
 }
 
 

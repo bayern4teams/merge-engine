@@ -10,6 +10,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": "http://localhost:7860",
+      "/v1": "http://localhost:7860", // ER-service surface (B6 admin + contract API)
     },
   },
   build: {

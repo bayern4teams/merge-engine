@@ -646,3 +646,94 @@ export function splinkCompare(
     version_b: versionB,
   });
 }
+
+
+// ── ER-service registration admin (B6) ─────────────────────────────────
+// Mirrors src/orchestrator/er_admin_contract.py (the ONE validator behind
+// REST/MCP/UI — law O-4): keep these field names in lockstep with it.
+// The ER admin key is typed per session; it is never persisted anywhere.
+
+export interface ErConformanceVerdict {
+  ok: boolean;
+  missing_tables: string[];
+  unknown_tables: string[];
+  ledger_note?: string;
+  checked_at?: string;
+}
+
+export interface ErRegistration {
+  registration_id: string;
+  name: string;
+  client_kind: "enrichment" | "other";
+  connection_env: Record<string, string>; // ENV VAR NAMES, never values
+  enabled: boolean;
+  limits: Record<string, unknown>;
+  health: string;
+  conformance: ErConformanceVerdict | null;
+  mapping?: Record<string, unknown> | null;
+  api_key?: string; // present ONLY on register/rotate responses
+}
+
+export interface ErRegisterBody {
+  name: string;
+  connection_env: Record<string, string>;
+  client_kind?: "enrichment" | "other";
+  limits?: Record<string, unknown>;
+  mapping?: Record<string, unknown>;
+}
+
+async function erCall<T>(
+  method: string,
+  path: string,
+  key: string,
+  body?: unknown
+): Promise<T> {
+  const headers: Record<string, string> = { "X-API-Key": key };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(`/v1${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    // surface the SAME words REST/MCP produce (parity law O-4)
+    const err = await res.json().catch(() => ({ message: res.statusText }));
+    throw new Error(err.message || err.detail || `${res.status}`);
+  }
+  return res.json();
+}
+
+export function erListRegistrations(key: string): Promise<{ registrations: ErRegistration[] }> {
+  return erCall("GET", "/registrations", key);
+}
+
+export function erRegister(key: string, body: ErRegisterBody): Promise<ErRegistration> {
+  return erCall("POST", "/registrations", key, body);
+}
+
+export function erSetEnabled(
+  key: string,
+  ident: string,
+  enabled: boolean
+): Promise<ErRegistration> {
+  return erCall("POST", `/registrations/${encodeURIComponent(ident)}/${enabled ? "enable" : "disable"}`, key, {});
+}
+
+export function erRotateKey(key: string, ident: string): Promise<ErRegistration> {
+  return erCall("POST", `/registrations/${encodeURIComponent(ident)}/rotate-key`, key, {});
+}
+
+export function erSetLimits(
+  key: string,
+  ident: string,
+  limits: Record<string, unknown>
+): Promise<ErRegistration> {
+  return erCall("POST", `/registrations/${encodeURIComponent(ident)}/limits`, key, { limits });
+}
+
+export function erConformanceTest(
+  key: string,
+  body: ErRegisterBody
+): Promise<{ conformance: ErConformanceVerdict }> {
+  return erCall("POST", "/registrations/conformance-test", key, body);
+}

@@ -30,6 +30,11 @@ from typing import Any
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from src.orchestrator.er_admin_contract import (
+    parse_admin_action,
+    parse_conformance_body,
+    parse_register_body,
+)
 from src.orchestrator.er_limits import UNLIMITED, Admission, RateLimited
 from src.orchestrator.er_registrations import (
     RegistrationError,
@@ -38,6 +43,11 @@ from src.orchestrator.er_registrations import (
     expand_connection,
 )
 from src.orchestrator.er_registrations import get as registration_get
+from src.orchestrator.er_registrations import list_registrations as registration_list
+from src.orchestrator.er_registrations import register as registration_register
+from src.orchestrator.er_registrations import rotate_key as registration_rotate_key
+from src.orchestrator.er_registrations import set_enabled as registration_set_enabled
+from src.orchestrator.er_registrations import set_limits as registration_set_limits
 from src.orchestrator.er_registrations import verify_key as registration_verify_key
 from src.orchestrator.er_service import ErError, ErService, MongoUnavailable, WritePaused
 
@@ -355,6 +365,156 @@ def build_er_router() -> APIRouter:
             return JSONResponse(status_code=status, content=result, headers=headers)
 
         return _call(request, x_api_key, run)
+
+    # ── B6: ER-service registration ADMIN surface ───────────────────────
+    # Global-key only (X-Registration is rejected here on purpose: a
+    # per-DB key must never be able to create, disable, or rotate peers).
+    # Bodies run through the SAME validator the MCP tools and the UI use
+    # (er_admin_contract, A2 parity law O-4).
+
+    def _admin_guard(request: Request, x_api_key: str | None, fn: Callable[[], Any]) -> Any:
+        if request.headers.get("x-registration"):
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "error": "ADMIN_GLOBAL_ONLY",
+                    "message": "registration admin runs on the service-admin key only",
+                },
+            )
+        try:
+            _check_api_key(x_api_key)
+        except HTTPException as exc:
+            return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+        try:
+            return fn()
+        except (ErError, RegistrationError) as exc:
+            return JSONResponse(status_code=exc.status, content=exc.body())
+
+    def _public_row(row: dict[str, Any]) -> dict[str, Any]:
+        # key material NEVER leaves the admin surface except as the clear
+        # one-time 'api_key' on register/rotate responses.
+        out = {k: v for k, v in row.items() if k != "api_key_sha256"}
+        return out
+
+    @router.post("/registrations")
+    def create_registration(
+        body: dict[str, Any], request: Request, x_api_key: str | None = Header(default=None)
+    ) -> Any:
+        def run() -> Any:
+            kwargs = parse_register_body(body)
+            row = registration_register(get_service().conn, **kwargs)
+            return JSONResponse(status_code=201, content=_public_row(row))
+
+        return _admin_guard(request, x_api_key, run)
+
+    @router.get("/registrations")
+    def list_registrations_route(
+        request: Request, x_api_key: str | None = Header(default=None)
+    ) -> Any:
+        def run() -> Any:
+            rows = registration_list(get_service().conn)
+            return {"registrations": [_public_row(r) for r in rows]}
+
+        return _admin_guard(request, x_api_key, run)
+
+    @router.get("/registrations/{ident}")
+    def get_registration_route(
+        ident: str, request: Request, x_api_key: str | None = Header(default=None)
+    ) -> Any:
+        def run() -> Any:
+            row = registration_get(get_service().conn, ident)
+            if row is None:
+                return JSONResponse(
+                    status_code=404, content={"error": "NOT_FOUND", "message": ident}
+                )
+            return _public_row(row)
+
+        return _admin_guard(request, x_api_key, run)
+
+    @router.post("/registrations/{ident}/disable")
+    def disable_registration_route(
+        ident: str,
+        request: Request,
+        body: dict[str, Any] | None = None,
+        x_api_key: str | None = Header(default=None),
+    ) -> Any:
+        def run() -> Any:
+            parse_admin_action(body, name="disable")
+            row = registration_set_enabled(get_service().conn, ident, False)
+            _services.pop(str(row["registration_id"]), None)
+            return _public_row(row)
+
+        return _admin_guard(request, x_api_key, run)
+
+    @router.post("/registrations/{ident}/enable")
+    def enable_registration_route(
+        ident: str,
+        request: Request,
+        body: dict[str, Any] | None = None,
+        x_api_key: str | None = Header(default=None),
+    ) -> Any:
+        def run() -> Any:
+            parse_admin_action(body, name="enable")
+            row = registration_set_enabled(get_service().conn, ident, True)
+            _services.pop(str(row["registration_id"]), None)
+            return _public_row(row)
+
+        return _admin_guard(request, x_api_key, run)
+
+    @router.post("/registrations/{ident}/rotate-key")
+    def rotate_key_route(
+        ident: str,
+        request: Request,
+        body: dict[str, Any] | None = None,
+        x_api_key: str | None = Header(default=None),
+    ) -> Any:
+        def run() -> Any:
+            parse_admin_action(body, name="rotate-key")
+            row, clear_key = registration_rotate_key(get_service().conn, ident)
+            _services.pop(str(row["registration_id"]), None)
+            out = _public_row(row)
+            out["api_key"] = clear_key  # returned exactly once, right here
+            return out
+
+        return _admin_guard(request, x_api_key, run)
+
+    @router.post("/registrations/{ident}/limits")
+    def set_limits_route(
+        ident: str,
+        body: dict[str, Any],
+        request: Request,
+        x_api_key: str | None = Header(default=None),
+    ) -> Any:
+        def run() -> Any:
+            if not isinstance(body.get("limits"), dict):
+                raise ErError(422, "VALIDATION_FAILED", "body.limits must be an object", {})
+            row = registration_set_limits(get_service().conn, ident, dict(body["limits"]))
+            _services.pop(str(row["registration_id"]), None)  # admission rebuilt from new caps
+            return _public_row(row)
+
+        return _admin_guard(request, x_api_key, run)
+
+    @router.post("/registrations/conformance-test")
+    def conformance_test_route(
+        body: dict[str, Any], request: Request, x_api_key: str | None = Header(default=None)
+    ) -> Any:
+        def run() -> Any:
+            from src.orchestrator.er_registrations import conformance_floor
+            from src.orchestrator.er_service import build_entity_type_catalog
+
+            kwargs = parse_conformance_body(body)
+            conn = default_connector_factory(
+                expand_connection({"connection_env": kwargs["connection_env"]})
+            )
+            try:
+                conn._ensure_connection()
+                types = build_entity_type_catalog(conn)
+                verdict = conformance_floor(conn, types)
+                return {"conformance": verdict}
+            finally:
+                conn.close()
+
+        return _admin_guard(request, x_api_key, run)
 
     return router
 

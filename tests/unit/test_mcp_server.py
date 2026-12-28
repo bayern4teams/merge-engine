@@ -57,6 +57,11 @@ class TestListTools:
             "start_merge",
             "merge_status",
             "merge_feedback",
+            # B6 ER-service admin surface (O-4 parity with REST).
+            "er_register_db",
+            "er_list_dbs",
+            "er_db_admin",
+            "er_conformance_test",
         ]
 
         for name in expected_tools:
@@ -73,7 +78,10 @@ class TestListTools:
         # FIX-57 A2 added the workflow-level trio (start_merge/merge_status/
         # merge_feedback), ratified by DESIGN_scope_modes_FIX57 (MCP gains
         # workflow-start; symmetry law ⇒ built, not waived).
-        assert len(tools) == 10
+        # B6 adds the ER-service admin quartet (er_register_db/er_list_dbs/
+        # er_db_admin/er_conformance_test) — the REST⇄MCP parity surface of
+        # FIXER_PROMPT_ROUND4 §B6 (law O-4 again: same contract, both doors).
+        assert len(tools) == 14
 
     @pytest.mark.asyncio
     async def test_list_tools_discover_schema_schema(self) -> None:
@@ -199,6 +207,11 @@ class TestToolHandlersRegistry:
             "start_merge",
             "merge_status",
             "merge_feedback",
+            # B6 ER-service admin surface (O-4 parity with REST).
+            "er_register_db",
+            "er_list_dbs",
+            "er_db_admin",
+            "er_conformance_test",
         ]
 
         for name in expected_handlers:

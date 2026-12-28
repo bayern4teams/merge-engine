@@ -1754,3 +1754,38 @@ Infra finding (test-hygiene fix in this commit):
   again via the wipe. Live tier re-run green ×2 random orders; only g1
   (Q17) remains red. Earlier "band leak" note above was the visible
   symptom, not the root cause — kept verbatim for the audit trail.
+
+## B6 — ER-service setup/admin surface (REST ⇄ MCP ⇄ UI, law O-4) — DONE
+- Shared validator `src/orchestrator/er_admin_contract.py` is the ONE body
+  contract behind all three doors (A2/O-4 law carried to ER admin):
+  REST admin routes (`POST /v1/registrations`, GET list/one, enable,
+  disable, rotate-key, limits, conformance-test), MCP mirror tools
+  (`er_register_db`, `er_list_dbs`, `er_db_admin`, `er_conformance_test` —
+  server now 14 tools, tool-count law updated honestly), UI panel
+  (Settings -> "ER service databases"; TS types mirror the contract;
+  vite proxies /v1 like /api).
+- Guard law proven by test: admin = global key ONLY; `X-Registration` on
+  an admin route is refused (400 ADMIN_GLOBAL_ONLY) — a per-DB key can
+  never administer peers. Key secrecy: `api_key_sha256` never leaves any
+  response; clear key appears only in register/rotate responses (tests
+  assert absence across every admin read).
+- Wiring test found a REAL bug: conformance floor compared schema-qualified
+  catalog names (`public.companies`) against bare probe rows, so every
+  route-side registration would report phantom-missing tables and never
+  activate. Space-normalized comparison; report keeps the caller's naming
+  space (store tier bare-in/bare-out pinned). Live tier re-run green.
+- O-4 parity proven mechanically: identical 422 words REST vs MCP for five
+  bad-body shapes (pytest), UI field mirror asserted against the contract
+  module (grep-check test). Runbook section 3.1 documents the three doors.
+- p6 corpus-word law fired twice on added quoted "global" — reworded
+  (service-admin), checker untouched.
+- Gate (exact staged tree, live tier on): 1 failed, 4322 passed, 11
+  skipped, 84 xfailed in 351.22s — sole failure the disclosed g1/Q17;
+  docs/arch/format/ruff/types all green; tsc clean.
+- NEXT (found here, fixed next commit): the S2 ANN gate
+  (tests/eval/test_ann_recall_gate.py) was VACUOUS — its edge labels use
+  bare `_origin_id` ("a"/"b") while pair generators emit
+  `_record_id` composites ("a:golden_staff:7"), so recall computed 0>=0
+  whenever the endpoint was live. Never noticed: the endpoint it targets
+  was always down. Fixed to use `_record_id` (STRICTER direction only);
+  Wave C repoint makes this gate run live on every suite.

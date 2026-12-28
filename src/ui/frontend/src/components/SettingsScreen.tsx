@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { EffectiveConfig, getConfig, resetEnvOverrides, updateEnvOverrides, updatePlatformConfig } from "../api";
+import ErRegistrationsCard from "./ErRegistrationsCard";
 
 // Part 1.6.A: platform/system settings -- ports, base_url, retry/extraction
 // defaults. Distinct from the Pipeline screen's Advanced panel: everything
@@ -359,6 +360,8 @@ export default function SettingsScreen() {
           </button>
         </div>
       </div>
+
+      <ErRegistrationsCard />
     </div>
   );
 }

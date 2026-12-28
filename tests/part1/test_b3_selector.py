@@ -98,9 +98,23 @@ class RegConn(FakeErConn):
                     row["enabled"] = bool(params[0])
                 elif "health = %s" in sql:
                     row["health"] = str(params[0])
+                elif "limits = " in sql:
+                    row["limits"] = json.loads(params[0])
+                elif "conformance = " in sql:
+                    row["conformance"] = json.loads(params[0]) if params[0] else None
+                elif "mapping = " in sql:
+                    row["mapping"] = json.loads(params[0]) if params[0] else None
                 return []
             if head.startswith("SELECT"):
-                ident = str(params[0]) if params else ""
+                if not params:  # full-list read (B6 list route/MCP tool)
+                    rows = list(self.regs.values())
+                else:
+                    ident = str(params[0])
+                    rows = [
+                        r
+                        for r in self.regs.values()
+                        if r["registration_id"] == ident or r["name"] == ident
+                    ]
                 return [
                     (
                         r["registration_id"],
@@ -114,8 +128,7 @@ class RegConn(FakeErConn):
                         r["conformance"],
                         r.get("mapping"),
                     )
-                    for r in self.regs.values()
-                    if r["registration_id"] == ident or r["name"] == ident
+                    for r in rows
                 ]
         return super()._query(sql, params)
 

@@ -171,6 +171,30 @@ as unknown even with a valid key. Use disable (not rotation) for planned
 maintenance, rotation for suspected compromise; disable + rotate together
 for a full cut-off.
 
+### 3.1 The admin surface (B6 — same contract on all three doors)
+
+The registration lifecycle above is driven through ONE shared validator
+(`src/orchestrator/er_admin_contract.py`); REST, MCP and the UI panel are
+three doors onto the same body shape, the same rejections, and the same
+success payloads (law O-4 — a body that fails on one door fails
+identically on the others):
+
+| Door | Calls |
+| :--- | :--- |
+| REST | `POST /v1/registrations` · `GET /v1/registrations[/{id-or-name}]` · `POST /v1/registrations/{id}/enable\|disable\|rotate-key\|limits` · `POST /v1/registrations/conformance-test` |
+| MCP tools | `er_register_db` · `er_list_dbs` · `er_db_admin` (enable/disable/rotate_key/set_limits) · `er_conformance_test` |
+| UI | Settings → “ER service databases” panel (`src/ui/frontend/src/components/ErRegistrationsCard.tsx`; TS types mirror the contract field-for-field) |
+
+Guard law: admin runs on the **global key only** — a request carrying
+`X-Registration` on an admin route is refused (`400 ADMIN_GLOBAL_ONLY`),
+so a per-DB key can never create, disable, rotate, or enumerate peers.
+`conformance-test` is a dry probe: it answers the same verdict the
+activation gate computes, without storing or enabling anything — use it
+from the UI panel *before* register when a partner sends connection names.
+Key secrecy: `api_key_sha256` never leaves any response; the clear key
+appears only in register/rotate responses (the UI shows it once, in the
+session, and keeps nothing).
+
 ---
 
 ## 4. Limits tuning (B5 — per-registration, adaptable by ruling 3b)

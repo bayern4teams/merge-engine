@@ -210,10 +210,24 @@ def conformance_floor(served_conn: Any, unified_types: dict[str, dict[str, Any]]
         "WHERE table_schema = %s AND table_type = 'BASE TABLE'",
         (served_conn._schema,),
     )
-    present = {str(r[0]) for r in rows}
-    ledger = {REG_TABLE, "er_idempotency", "er_review", "er_model", "er_field_history"}
-    missing = sorted(expected - present)
-    extra = sorted(present - expected - ledger)
+    # The catalog's table names are schema-qualified (`_qualify`), the probe
+    # rows are bare — compare in ONE normalized space or every route-side
+    # registration reports phantom-missing tables (found by the B6 wiring
+    # test; store-tier callers pass bare names, so BOTH shapes normalize).
+    schema = str(getattr(served_conn, "_schema", "public"))
+
+    def _q(name: str) -> str:
+        return name if "." in name else f"{schema}.{name}"
+
+    present = {_q(str(r[0])) for r in rows}
+    ledger = {
+        _q(t) for t in (REG_TABLE, "er_idempotency", "er_review", "er_model", "er_field_history")
+    }
+    # report missing tables in the CALLER's naming space (bare in, bare out;
+    # qualified in, qualified out) — normalization is for comparing, not for
+    # changing what the verdict says.
+    missing = sorted(e for e in expected if _q(e) not in present)
+    extra = sorted(present - {_q(e) for e in expected} - ledger)
     return {
         "ok": not missing,
         "missing_tables": missing,
