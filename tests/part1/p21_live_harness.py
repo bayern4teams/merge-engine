@@ -290,14 +290,16 @@ def _reset_planted_band(request: Any) -> Iterator[None]:
     schema = request.getfixturevalue("itest_schema")
 
     def _wipe() -> None:
+        # EVERY base table in the session schema, not a fixed list: a
+        # hardcoded list went stale the day B8's resolves started writing
+        # er_enrichment_record rows (a2's full-table count saw 202==1).
         sql.execute(
             "SELECT table_name FROM information_schema.tables "
-            "WHERE table_schema = %s AND table_name IN "
-            "('companies','er_model')",
+            "WHERE table_schema = %s AND table_type = 'BASE TABLE'",
             (schema,),
         )
         for (t,) in sql.fetchall():
-            sql.execute(f'DELETE FROM "{schema}"."{t}"')
+            sql.execute(f'DELETE FROM "{schema}"."{t}" CASCADE')
 
     _wipe()
     yield
