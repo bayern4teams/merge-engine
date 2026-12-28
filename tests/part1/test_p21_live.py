@@ -932,3 +932,55 @@ def test_a8_9_measured_performance_and_recall(
     # only the mechanical parts are asserted: the service answers at all
     assert p95 > 0
     assert 0.0 <= recall5 <= 1.0
+
+
+# B1 (round 4): PATCH Idempotency-Key over the REAL store — the ledger row
+# is a real er_idempotency PK row, so a replayed key cannot double-apply:
+# version bumps exactly once, history gets no phantom row, and same key +
+# different body answers typed 409 without touching the entity. Concurrent
+# same-key serialization rides the same INSERT-PK mechanism the resolve
+# tier proves live in test_a3; the loser of that race lands on the exact
+# replay branch asserted here.
+def test_b1_patch_idempotency_replays_without_double_apply(
+    svc: Any, sql: Any, itest_schema: str
+) -> None:
+    s = itest_schema
+    created = _resolve_one(svc, "b1:seed", {"name": "Idempotency Test GmbH", "country": "DE"})
+    rid = created["id"]
+
+    body = {"set": {"notes": "first write"}}
+    first = svc.patch_entity_idempotent("companies", rid, body, None, "attempt-1")
+    assert first.get("idempotent_replay") is None
+    v_after = first["version"]
+    sql.execute(f'SELECT COUNT(*) FROM "{s}".er_field_history WHERE id = %s', (rid,))
+    h_after = sql.fetchone()[0]
+
+    again = svc.patch_entity_idempotent("companies", rid, body, None, "attempt-1")
+    assert again.get("idempotent_replay") is True
+    assert again["version"] == v_after
+    sql.execute(f'SELECT version FROM "{s}".er_entity_version WHERE id = %s', (rid,))
+    assert sql.fetchone()[0] == v_after  # exactly ONE bump
+    sql.execute(f'SELECT COUNT(*) FROM "{s}".er_field_history WHERE id = %s', (rid,))
+    assert sql.fetchone()[0] == h_after  # no phantom history row
+
+    # same key, different body -> typed 409, entity untouched
+    from src.orchestrator.er_service import ErError
+
+    with pytest.raises(ErError) as raised:
+        svc.patch_entity_idempotent(
+            "companies", rid, {"set": {"notes": "other"}}, None, "attempt-1"
+        )
+    assert raised.value.status == 409
+    assert raised.value.code == "IDEMPOTENCY_PAYLOAD_MISMATCH"
+    sql.execute(f'SELECT version FROM "{s}".er_entity_version WHERE id = %s', (rid,))
+    assert sql.fetchone()[0] == v_after
+
+    # ledger scoping: the same client key for another entity applies fresh
+    other = _resolve_one(svc, "b1:seed2", {"name": "Gamma Ledgerworks Inc", "country": "US"})
+    assert other["decision"] == "CREATED", other
+    fresh = svc.patch_entity_idempotent("companies", other["id"], body, None, "attempt-1")
+    assert fresh.get("idempotent_replay") is None  # different entity, fresh apply
+    sql.execute(
+        f'SELECT COUNT(*) FROM "{s}".er_idempotency WHERE key LIKE %s', ("patch:companies:%",)
+    )
+    assert sql.fetchone()[0] == 2

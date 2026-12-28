@@ -124,6 +124,7 @@ class FakeErConn:
         self.enrichment_records: list[Any] = []
         self.map_rows: list[Any] = []
         self.registry: dict[str, Any] = {"certifications": CERTS}
+        self.idem: dict[str, tuple[Any, ...]] = {}
         self.executed: list[str] = []
         self._last_sql = ""
 
@@ -179,6 +180,8 @@ class FakeErConn:
             return [(v,)] if v else []
         if "er_redirect" in sql:
             return []
+        if "er_idempotency" in sql:
+            return self._idempotency(sql, params)
         if "information_schema.columns" in sql:
             return [("id",), ("name",), ("country",), ("notes",)]
         if "SELECT * FROM" in sql and "companies" in sql:
@@ -203,6 +206,36 @@ class FakeErConn:
         if sql.lstrip().startswith("SELECT"):
             return []  # unknown read: honest empty
         raise AssertionError(f"unexpected SQL on the fake: {sql[:200]}")
+
+    def _idempotency(self, sql: str, params: Any) -> list[Any]:
+        """B1: a faithful er_idempotency ledger over a dict — INSERT enforces
+        the PK (a second INSERT on a live key raises like Postgres would),
+        UPDATE stores the response, DELETE releases a crashed claim. Same
+        key + different payload resolves to the 409/422 path in the service,
+        so the tests below exercise the REAL replay/conflict logic."""
+        head = sql.lstrip().upper()
+        if head.startswith("INSERT"):
+            key = str(params[0])
+            if key in self.idem:
+                raise RuntimeError(
+                    f"duplicate key value violates unique constraint "
+                    f'"er_idempotency_pkey" — Key (key)=({key}) already exists.'
+                )
+            self.idem[key] = (str(params[1]), -1, None)
+            return []
+        if head.startswith("SELECT"):
+            row = self.idem.get(str(params[0]))
+            return [row] if row else []
+        if head.startswith("UPDATE"):
+            stored = self.idem.get(str(params[2]))
+            if stored is not None:
+                response = json.loads(params[1]) if params[1] else None
+                self.idem[str(params[2])] = (stored[0], int(params[0]), response)
+            return []
+        if head.startswith("DELETE"):
+            self.idem.pop(str(params[0]), None)
+            return []
+        raise AssertionError(f"unexpected er_idempotency SQL: {sql[:120]}")
 
     def _append(self, sql: str, params: Any) -> None:
         params = tuple(params or ())
@@ -405,3 +438,116 @@ def test_e4_patch_over_the_wire_carries_the_etag(
     assert r.status_code == 200
     assert re.fullmatch(r'"\d+"', r.headers.get("etag", "")), "PATCH must carry the ETag"
     assert int(r.headers["etag"].strip('"')) == 2  # version advanced exactly once
+
+
+# ── B1 (round 4): PATCH Idempotency-Key — replay, conflict, per-entity key ──
+#
+# Contract §9 (their guarantee 4): "`Idempotency-Key` on every PATCH." The
+# ledger row is scoped per entity (patch:<type>:<id>:<key>), so a seen key
+# replays the FIRST response without re-applying (no second version bump, no
+# second history row), same key + different body answers 409, and the same
+# client key may legitimately exist for different entities. No header keeps
+# v1.2 semantics exactly (apply once, no ledger row) — old clients unchanged.
+
+
+def test_b1_retry_after_lost_response_replays_without_reapplying(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ER_API_KEY", "k")
+    key = {"X-API-Key": "k", "Idempotency-Key": "attempt-1"}
+    body = {"set": {"notes": "hello"}}
+    first = client.patch("/v1/entities/companies/c-1", headers=key, json=body)
+    assert first.status_code == 200, first.text
+    assert first.json().get("idempotent_replay") is None
+    svc: Any = er_routes._service
+    versions_after_first = dict(svc.conn.versions)
+    history_after_first = len(svc.conn.history)
+
+    # The client's response was lost; it retries the SAME key + SAME body.
+    again = client.patch("/v1/entities/companies/c-1", headers=key, json=body)
+    assert again.status_code == 200, again.text
+    assert again.json().get("idempotent_replay") is True
+    # Replay must be byte-level the stored answer, not a re-apply:
+    assert again.json().get("version") == first.json().get("version")
+    assert svc.conn.versions == versions_after_first  # no second version bump
+    assert len(svc.conn.history) == history_after_first  # no phantom history
+    assert svc.conn.rows["companies"]["c-1"]["notes"] == "hello"
+
+
+def test_b1_same_key_different_body_is_typed_409_and_applies_nothing(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ER_API_KEY", "k")
+    key = {"X-API-Key": "k", "Idempotency-Key": "attempt-2"}
+    first = client.patch("/v1/entities/companies/c-1", headers=key, json={"set": {"notes": "a"}})
+    assert first.status_code == 200
+    svc: Any = er_routes._service
+    v_after_first = svc.conn.versions["c-1"]
+
+    clash = client.patch("/v1/entities/companies/c-1", headers=key, json={"set": {"notes": "b"}})
+    assert clash.status_code == 409
+    assert clash.json()["error"] == "IDEMPOTENCY_PAYLOAD_MISMATCH"
+    assert svc.conn.versions["c-1"] == v_after_first  # nothing applied
+    assert svc.conn.rows["companies"]["c-1"]["notes"] == "a"
+
+
+def test_b1_keys_are_scoped_per_entity(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ER_API_KEY", "k")
+    svc: Any = er_routes._service
+    svc._mongo_coll("certifications").docs["x-1"] = {
+        "_id": "x-1",
+        "name": "ISO-9001",
+        "issuer": "TUV",
+        "_version": 1,
+    }
+    same_key = {"X-API-Key": "k", "Idempotency-Key": "shared-across-entities"}
+    r1 = client.patch("/v1/entities/companies/c-1", headers=same_key, json={"set": {"notes": "n1"}})
+    # same client key, different ENTITY — a different resource's namespace,
+    # so this is a first application, never a replay of the other's answer.
+    r2 = client.patch(
+        "/v1/entities/certifications/x-1", headers=same_key, json={"set": {"issuer": "TUV-Nord"}}
+    )
+    assert r1.status_code == 200
+    assert r2.status_code == 200
+    assert r1.json().get("idempotent_replay") is None
+    assert r2.json().get("idempotent_replay") is None
+    assert len(svc.conn.idem) == 2  # two ledger rows, one per entity+key
+
+
+def test_b1_crashed_claim_makes_the_key_rerunnable(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The first attempt claimed the key but its response never stored
+    # (crash before the ledger UPDATE): status -1. The key must then be
+    # re-runnable rather than poison — and the retry is honestly flagged.
+    monkeypatch.setenv("ER_API_KEY", "k")
+    key = {"X-API-Key": "k", "Idempotency-Key": "attempt-3"}
+    first = client.patch("/v1/entities/companies/c-1", headers=key, json={"set": {"notes": "z"}})
+    assert first.status_code == 200
+    svc: Any = er_routes._service
+    ledger_key = next(k for k in svc.conn.idem if k.endswith("attempt-3"))
+    sha, _status, _resp = svc.conn.idem[ledger_key]
+    svc.conn.idem[ledger_key] = (sha, -1, None)  # simulate the crashed claim
+
+    retry = client.patch("/v1/entities/companies/c-1", headers=key, json={"set": {"notes": "z"}})
+    assert retry.status_code == 200
+    assert retry.json().get("idempotent_replay") is True
+
+
+def test_b1_no_header_keeps_v12_semantics_exact(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # No Idempotency-Key => apply, no ledger row, no replay flag — the knob-
+    # off shape byte-identical for clients that never adopted §9 guarantee 4.
+    monkeypatch.setenv("ER_API_KEY", "k")
+    key = {"X-API-Key": "k"}
+    body = {"set": {"notes": "plain"}}
+    r1 = client.patch("/v1/entities/companies/c-1", headers=key, json=body)
+    r2 = client.patch("/v1/entities/companies/c-1", headers=key, json=body)
+    assert r1.status_code == 200
+    assert r2.status_code == 200
+    assert r2.json().get("idempotent_replay") is None
+    assert er_routes._service.conn.idem == {}
+    # second identical PATCH bumps the version again (lower-priority rejections
+    # still record history) — exactly the shipped pre-B1 behavior.
+    assert er_routes._service.conn.versions["c-1"] == 3

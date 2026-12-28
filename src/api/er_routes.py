@@ -195,6 +195,7 @@ def build_er_router() -> APIRouter:
         body: dict[str, Any],
         request: Request,
         x_api_key: str | None = Header(default=None),
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     ) -> Any:
         _check_api_key(x_api_key)
         raw_match = request.headers.get("if-match")
@@ -219,7 +220,17 @@ def build_er_router() -> APIRouter:
             )
         try:
             try:
-                result = service.patch_entity(entity_type, entity_id, body, if_match)
+                if idempotency_key:
+                    # B1 (§9 guarantee 4): a seen key replays the stored
+                    # answer WITHOUT re-applying; same key + different body
+                    # answers 409. No header = apply once, as v1.2 did —
+                    # the guarantee is on the client to send it, the server
+                    # never invents a key, and old clients are unaffected.
+                    result = service.patch_entity_idempotent(
+                        entity_type, entity_id, body, if_match, idempotency_key
+                    )
+                else:
+                    result = service.patch_entity(entity_type, entity_id, body, if_match)
             except MongoUnavailable as exc:
                 return JSONResponse(
                     status_code=503,

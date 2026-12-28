@@ -1585,3 +1585,27 @@ this table before any default flip.
 - Full suite at this commit (verbatim from the run, proc_5291cf73c804):
   4257 passed, 29 skipped, 84 xfailed, 35 warnings in 1173.57s (0:19:33),
   0 failed. docs green.
+
+### B1 — PATCH Idempotency-Key (contract §9 guarantee 4) (2026-12-28)
+
+- `idempotent_take` gains `mismatch_status` (resolve keeps 422 — the attempt-
+  key rule is a validation clash; PATCH's is a resource-space conflict => 409).
+- `ErService.patch_entity_idempotent`: ledger key `patch:<type>:<id>:<key>`
+  — PER-ENTITY scoping (two entities may reuse a client key), seen key
+  replays the stored answer WITHOUT re-applying (no second version bump, no
+  phantom history row — proven on real Postgres), crashed claim (status -1)
+  makes the key re-runnable with an honest idempotent_replay flag.
+- Route: `Idempotency-Key` header OPTIONAL; absent = v1.2 apply-once
+  semantics byte-identical (no ledger row, no flag) — knob-off law honored.
+- Mocked tier (fake gains a faithful er_idempotency ledger incl. PK-collision
+  raise): retry-after-lost-response, typed-409-applies-nothing, per-entity
+  scoping, crashed-claim-rerunnable, no-header-unchanged — 5 tests, file
+  tests/part1/test_p21_acceptance.py. Live tier: same replay/409/scoping on
+  REAL Postgres (local docker stack; guarded bench DB NOT touched) —
+  tests/part1/test_p21_live.py::test_b1_patch_idempotency_replays_without_double_apply.
+- Full suite at this commit (verbatim, proc_2f2e9cb9002c): 4262 passed,
+  29 skipped, 84 xfailed, 35 warnings in 692.02s, 0 failed; docs green.
+- Crash window note (honest): a kill between the PATCH commit and the
+  ledger-response UPDATE re-applies on retry — the same accepted window the
+  shipped resolve idempotency has (per-attempt keys, ledger claim is
+  transactional, response store is post-commit). Out of B1's spec; recorded.

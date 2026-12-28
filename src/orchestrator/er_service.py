@@ -905,6 +905,7 @@ class ErService:
         sha: str,
         handler: Any,
         *args: Any,
+        mismatch_status: int = 422,
     ) -> dict[str, Any]:
         """Run ``handler`` at most once per key, replay its stored answer.
 
@@ -939,7 +940,7 @@ class ErService:
             stored_sha, status, stored_response = rows[0]
             if stored_sha != sha:
                 raise ErError(
-                    422,
+                    mismatch_status,
                     "IDEMPOTENCY_PAYLOAD_MISMATCH",
                     "idempotency key reused with a different payload",
                 ) from exc
@@ -962,6 +963,37 @@ class ErService:
             (int(result.get("_status", 200)), json.dumps(result, default=str), key),
         )
         return dict(result)
+
+    def patch_entity_idempotent(
+        self,
+        entity_type: str,
+        entity_id: str,
+        body: dict[str, Any],
+        if_match: int | None,
+        idempotency_key: str,
+    ) -> dict[str, Any]:
+        """B1 (contract §9 guarantee 4: `Idempotency-Key` on every PATCH).
+
+        The ledger row is scoped PER ENTITY — key ``patch:<type>:<id>:<key>``
+        — so two entities may reuse the same client key (the test named in the
+        work order), while a REPEAT of this exact PATCH replays the stored
+        answer without re-applying: no second version bump, no second history
+        row, no second enrichment ledger entry. Same key + different body is
+        a conflict on the RESOURCE identity space, not a validation mistake,
+        so it answers 409 (typed), unlike resolve's 422 attempt-key rule.
+        """
+        key = f"patch:{entity_type}:{entity_id}:{idempotency_key}"
+        sha = request_sha256(body)
+        return self.idempotent_take(
+            key,
+            sha,
+            self.patch_entity,
+            entity_type,
+            entity_id,
+            body,
+            if_match,
+            mismatch_status=409,
+        )
 
     # ── locks (P21e step 4, D-49) ───────────────────────────────────────
 
