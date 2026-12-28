@@ -100,9 +100,7 @@ if "name" in available_cols:
     # INTEGRATED DEFENSE SY" vs "Boeing Defense & Space Group" would
     # otherwise fail to share a 4-char prefix purely on case ("BOEI" !=
     # "Boei"), which is exactly the live bug caught in §3 below.
-    blocking_rules.append(
-        'substr(lower(l."name"), 1, 4) = substr(lower(r."name"), 1, 4)'
-    )
+    blocking_rules.append('substr(lower(l."name"), 1, 4) = substr(lower(r."name"), 1, 4)')
 
 if "domain" in available_cols:
     comparisons.append(cl.ExactMatch("domain").configure(term_frequency_adjustments=True))
@@ -115,8 +113,8 @@ if "email" in available_cols:
 for col in available_cols:
     if col not in ("name", "domain", "email"):
         comparisons.append(cl.ExactMatch(col))
-        if not blocking_rules:      # unchanged fallback for entities with
-            blocking_rules.append(block_on(col))   # none of the three above
+        if not blocking_rules:  # unchanged fallback for entities with
+            blocking_rules.append(block_on(col))  # none of the three above
 ```
 
 Every one of `name`/`domain`/`email` that is present now contributes its own
@@ -345,7 +343,9 @@ which derives each record's unique id like this:
 ```python
 def _unique_id_of(rec):
     from src.mcp_server.tools.resolve_entities import _record_id
+
     return str(_record_id(rec))
+
 
 # resolve_entities.py:
 def _record_id(rec):

@@ -715,17 +715,40 @@ Measured against this 339-pair sample: R1 auto-decides 250 pairs, R2 +50, R3 +16
 
 ### R1 — scope-key gate for company-scoped record types (kills 250/339 = 74%)
 ```python
-SCOPED = {company_location, company_technographic, company_contact, company_employee_category,
-          company_financial, company_investment_round, company_experience, relation_ship_type}
+SCOPED = {
+    company_location,
+    company_technographic,
+    company_contact,
+    company_employee_category,
+    company_financial,
+    company_investment_round,
+    company_experience,
+    relation_ship_type,
+}
+
+
 def r1(a, b):
     if etype in SCOPED:
-        if a.companyid != b.companyid:            return EXCLUDE          # fact of a different company
+        if a.companyid != b.companyid:
+            return EXCLUDE  # fact of a different company
         else:  # same scope → payload identity decides:
-            if etype == company_contact            and digits(a.contactstring) != digits(b.contactstring): return EXCLUDE
-            if etype == company_location           and norm(a.addressfull)     != norm(b.addressfull):     return EXCLUDE
-            if etype == company_financial          and (a.year,a.amount,a.currency)!=(b.year,b.amount,b.currency): return EXCLUDE
-            if etype == company_experience         and (a.personname,a.role)   != (b.personname,b.role):   return EXCLUDE
-            if etype == relation_ship_type         and (a.relatedcompanyid,a.relationtype)!=(b.relatedcompanyid,b.relationtype): return EXCLUDE
+            if etype == company_contact and digits(a.contactstring) != digits(b.contactstring):
+                return EXCLUDE
+            if etype == company_location and norm(a.addressfull) != norm(b.addressfull):
+                return EXCLUDE
+            if etype == company_financial and (a.year, a.amount, a.currency) != (
+                b.year,
+                b.amount,
+                b.currency,
+            ):
+                return EXCLUDE
+            if etype == company_experience and (a.personname, a.role) != (b.personname, b.role):
+                return EXCLUDE
+            if etype == relation_ship_type and (a.relatedcompanyid, a.relationtype) != (
+                b.relatedcompanyid,
+                b.relationtype,
+            ):
+                return EXCLUDE
             return MERGE  # identical (scope-key, payload) ⇒ true duplicate
 ```
 Never run name/vector similarity before the scope gate: label equality across companyids is *expected* (thousands of firms share one category/tech/city) and produced every false candidate in these four entities (202/202 pairs had different companyids). For company_technographic require (companyid, technologyname); for person-scope (experience): merge the *person* records in the person pass instead — never fuse two role rows.
@@ -733,14 +756,18 @@ Never run name/vector similarity before the scope gate: label equality across co
 ### R2 — name-normalized equality + hard org proof (company/person/investor/industry; +50 pairs)
 ```python
 def r2(a, b):
-    na, nb = norm(strip(a.name)), norm(strip(b.name))   # case, &, punctuation, honorifics (Mr./Dr.),
-                                                        # credentials (M.Sc. PMP), middle initials, typos: token-equal & edit-distance<=2
+    na, nb = norm(strip(a.name)), norm(strip(b.name))  # case, &, punctuation, honorifics (Mr./Dr.),
+    # credentials (M.Sc. PMP), middle initials, typos: token-equal & edit-distance<=2
     if na == nb or typo_equal(na, nb):
-        wa, wb = org_domain(a.website), org_domain(b.website)   # registrable domain, NOT raw URL
-        if a.companyid and a.companyid == b.companyid:        return MERGE
-        if wa and wa == wb:                                   return MERGE_PROPOSAL   # near-identical name + same website
-        if wa and wb and wa != wb:                            return EXCLUDE          # brand owner vs authorized retailer (DISH×34), same generic name different firms (×1)
-        if etype == company_industry and norm(a.name)==norm(b.name): return MERGE_PROPOSAL  # taxonomy dedupe by label
+        wa, wb = org_domain(a.website), org_domain(b.website)  # registrable domain, NOT raw URL
+        if a.companyid and a.companyid == b.companyid:
+            return MERGE
+        if wa and wa == wb:
+            return MERGE_PROPOSAL  # near-identical name + same website
+        if wa and wb and wa != wb:
+            return EXCLUDE  # brand owner vs authorized retailer (DISH×34), same generic name different firms (×1)
+        if etype == company_industry and norm(a.name) == norm(b.name):
+            return MERGE_PROPOSAL  # taxonomy dedupe by label
         # no website on either side → NEEDS_HUMAN (Main Street pair)
 ```
 Coverage: 34 DISH-vs-retailer auto-separates, 1 Satellite Services, 9 industry merges, 2 person merges, 4 JP-Morgan auto-alias merges.

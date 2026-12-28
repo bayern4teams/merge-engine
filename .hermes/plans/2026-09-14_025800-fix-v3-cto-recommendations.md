@@ -223,7 +223,9 @@ Per the audit's 5 steps:
 2. In `resolve_entities.py`, add exactly the audit's function (bounded additive boost, never sole justification):
    ```python
    def _relational_agreement(
-       rec1: dict, rec2: dict, relationship_index: dict[str, set[str]],
+       rec1: dict,
+       rec2: dict,
+       relationship_index: dict[str, set[str]],
    ) -> float:
        n1 = relationship_index.get(_record_id(rec1), set())
        n2 = relationship_index.get(_record_id(rec2), set())

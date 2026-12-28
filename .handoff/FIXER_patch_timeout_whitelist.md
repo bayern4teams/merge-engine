@@ -28,6 +28,7 @@ Pins the wiring that was silently dropped by the _load_llm_config whitelist,
 which made a documented config knob dead (dependency-analysis calls died at
 the 60 s client default on a congested shared host).
 """
+
 from __future__ import annotations
 
 import textwrap
@@ -66,7 +67,7 @@ def test_defaults_when_absent(tmp_path):
     p = tmp_path / "config.yaml"
     p.write_text("llm:\n  provider: openai\n  model: m\n  api_key: k\n")
     cfg = _load_llm_config(str(p))
-    assert cfg["timeout"] == 60.0   # LLMConfig default
+    assert cfg["timeout"] == 60.0  # LLMConfig default
     assert cfg["max_retries"] == 2
 ```
 If `_load_llm_config` is considered private for direct testing, mirror how existing tests import it (grep `tests/` for `_load_llm_config` — several orchestrator tests import private helpers directly); otherwise expose nothing new.
