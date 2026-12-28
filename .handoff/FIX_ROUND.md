@@ -1847,3 +1847,11 @@ Infra finding (test-hygiene fix in this commit):
   (INVALID otherwise); same idempotency_key replay returns the STORED
   decision (a second ask for MATCH proof must use a fresh key — correct
   B1 behavior, caught honestly during B8 authoring).
+
+## ROUND 4 closeout
+- Reviewer report: .handoff/FIX_ROUND4_REVIEWER_REPORT.md (final commit).
+- Final exact-tree gate: 1 failed, 4327 passed — sole RED = Q17 g1 (owner).
+  docs/arch/format/ruff/types all green at tip.
+- Owner open items: Q17 (load-overwrite policy), Q18 (SSH access for B7
+  deploy + 1M-row benchmark + p22-on-bench), Q19 (32 GB benchmark_runs
+  retention; disk at 99% flakes the preflight unit probe below 512 MB).
