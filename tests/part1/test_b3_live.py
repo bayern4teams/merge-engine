@@ -118,3 +118,71 @@ def test_b3_registration_lifecycle_on_real_postgres(
     off = reg.get(dest, name)
     assert off is not None
     assert off["enabled"] is False
+
+
+def test_b4_mapping_live_verified_on_real_postgres(
+    seeded: Any,
+    dest: Any,
+    sql: Any,
+    itest_schema: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-7 on live data: a conforming mapping comes back TRUSTED; a mapping
+    naming a column the served DB does not have stays a lead — activation
+    never promotes it, and nothing half-verified is stored as trusted."""
+    _point_env_at_live_db(monkeypatch)
+    reg.ensure_registration_table(dest)
+
+    # live verification reads LIVE rows — seed one so the name-column probe
+    # has something honest to find (an empty table is a real verification
+    # failure, and the test must not pretend otherwise).
+    sql.execute(
+        f'INSERT INTO "{itest_schema}".companies (id, name, country) VALUES (%s, %s, %s)',
+        (f"b4-{uuid.uuid4().hex}", "B4 Verification Co", "NL"),
+    )
+
+    conforming = {
+        "entity_tables": {
+            "companies": {
+                "table": "companies",
+                "id_column": "id",
+                "name_column": "name",
+                "fields": {"country": "country"},
+            }
+        }
+    }
+    name_ok = f"b4map-{uuid.uuid4().hex[:8]}"
+    env = dict(_LIVE_ENV)
+    env["schema"] = itest_schema
+    env["er_schema"] = itest_schema
+    row = reg.register(
+        dest,
+        name=name_ok,
+        connection_env=env,
+        unified_types={"companies": {"table": "companies"}},
+        mapping=conforming,
+    )
+    assert row["enabled"] is True, f"{row['health']} {row['conformance']}"
+    mapping = row["mapping"]
+    assert mapping is not None
+    assert mapping["trusted"] is True, f"D-7 live verify must pass: {mapping['notes']}"
+
+    broken = {
+        "entity_tables": {
+            "companies": {
+                "table": "companies",
+                "id_column": "id",
+                "name_column": "legal_name_not_here",
+            }
+        }
+    }
+    name_bad = f"b4map-{uuid.uuid4().hex[:8]}"
+    row_bad = reg.register(
+        dest,
+        name=name_bad,
+        connection_env=env,
+        unified_types={"companies": {"table": "companies"}},
+        mapping=broken,
+    )
+    assert row_bad["mapping"]["trusted"] is False
+    assert any("legal_name_not_here" in n for n in row_bad["mapping"]["notes"])

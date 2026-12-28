@@ -100,17 +100,21 @@ def ensure_registration_table(conn: Any) -> None:
             limits JSONB NOT NULL DEFAULT '{{}}'::jsonb,
             health TEXT NOT NULL DEFAULT 'unknown',
             conformance JSONB,
+            mapping JSONB,
             created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )
         """
     )
+    # B4: registries created before mappings existed get the column added —
+    # idempotent, so re-running ensure on an old deployment is a no-op.
+    conn.execute_sql(f'ALTER TABLE "{s}".{REG_TABLE} ADD COLUMN IF NOT EXISTS mapping JSONB')
 
 
 def _row_cols() -> str:
     return (
         "registration_id, name, client_kind, connection_env, api_key_sha256, "
-        "enabled, limits, health, conformance"
+        "enabled, limits, health, conformance, mapping"
     )
 
 
@@ -125,6 +129,7 @@ def _as_row(t: tuple[Any, ...]) -> dict[str, Any]:
         limits,
         health,
         conformance,
+        mapping,
     ) = t
     return {
         "registration_id": registration_id,
@@ -136,6 +141,7 @@ def _as_row(t: tuple[Any, ...]) -> dict[str, Any]:
         "limits": {**dict(DEFAULT_LIMITS), **(limits or {})},
         "health": health,
         "conformance": conformance,
+        "mapping": mapping,
     }
 
 
@@ -217,6 +223,17 @@ def conformance_floor(served_conn: Any, unified_types: dict[str, dict[str, Any]]
     }
 
 
+def _read_sql_of(connector: Any) -> Callable[[str, Any], list[Any]]:
+    """Read-only executor over a live connector (D-7 verification path)."""
+
+    def _read(sql: str, params: Any) -> list[Any]:
+        with connector._ensure_connection().cursor() as cur:
+            cur.execute(sql, params)
+            return list(cur.fetchall())
+
+    return _read
+
+
 def register(
     central: Any,
     *,
@@ -226,6 +243,7 @@ def register(
     limits: dict[str, Any] | None = None,
     connector_factory: Callable[[dict[str, Any]], Any] | None = None,
     unified_types: dict[str, dict[str, Any]] | None = None,
+    mapping: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Create + LIVE-verify + activate. Returns the row plus the clear API
     key — the single time it ever exists in clear."""
@@ -262,6 +280,16 @@ def register(
                 "connection_env values must be ENV-VAR NAMES (values never stored)",
                 {field: str(env_name)},
             )
+    mapping_doc: dict[str, Any] | None = None
+    mapping_built = None
+    if mapping is not None:
+        from src.orchestrator.er_mappings import from_dbig_edges, from_upload_document
+
+        if "relationships" in mapping:
+            mapping_built = from_dbig_edges(mapping, origin=f"registration:{name}")
+        else:
+            mapping_built = from_upload_document(mapping, origin=f"registration:{name}")
+        mapping_doc = mapping_built.as_dict()
     if get(central, name) is not None:
         raise RegistrationError(409, "REGISTRATION_EXISTS", f"a registration named '{name}' exists")
 
@@ -275,6 +303,7 @@ def register(
         "limits": {**dict(DEFAULT_LIMITS), **(limits or {})},
         "health": "unknown",
         "conformance": None,
+        "mapping": mapping_doc,
     }
     config = expand_connection(record)  # fails typed if env names are unset
 
@@ -298,6 +327,18 @@ def register(
         else:
             types = unified_types
         verdict = conformance_floor(served, types)
+        if mapping_built is not None:
+            from src.orchestrator.er_mappings import verify_mapping
+
+            mapping_doc = verify_mapping(
+                mapping_built,
+                read_sql=_read_sql_of(served),
+                schema=getattr(served, "_schema", None),
+            ).as_dict()
+            # the STORED record must carry the post-verification state — the
+            # pre-activation dict said "unverified"; trusting it is exactly
+            # what D-7 forbids.
+            record["mapping"] = mapping_doc
     except RegistrationError:
         raise
     except Exception as exc:  # connection/auth/DDL failure => loud, typed, NOT enabled
@@ -345,13 +386,14 @@ def _store(
         f"""
         INSERT INTO "{central._er_schema}".{REG_TABLE}
             (registration_id, name, client_kind, connection_env, api_key_sha256,
-             enabled, limits, health, conformance)
-        VALUES (%s, %s, %s, %s::jsonb, %s, %s, %s::jsonb, %s, %s::jsonb)
+             enabled, limits, health, conformance, mapping)
+        VALUES (%s, %s, %s, %s::jsonb, %s, %s, %s::jsonb, %s, %s::jsonb, %s::jsonb)
         ON CONFLICT (registration_id) DO UPDATE SET
             api_key_sha256 = EXCLUDED.api_key_sha256,
             enabled = EXCLUDED.enabled,
             health = EXCLUDED.health,
             conformance = EXCLUDED.conformance,
+            mapping = COALESCE(EXCLUDED.mapping, {REG_TABLE}.mapping),
             updated_at = now()
         """,
         (
@@ -364,6 +406,7 @@ def _store(
             json.dumps(record["limits"], default=str),
             health,
             json.dumps(verdict, default=str),
+            json.dumps(record.get("mapping"), default=str) if record.get("mapping") else None,
         ),
     )
 

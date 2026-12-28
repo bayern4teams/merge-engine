@@ -72,7 +72,7 @@ class RegConn(FakeErConn):
         if "er_registration" in sql:
             self.executed.append(sql.split("\n", 1)[0].strip()[:120])
             head = sql.lstrip().upper()
-            if head.startswith("CREATE"):
+            if head.startswith("CREATE") or head.startswith("ALTER"):
                 return []
             if head.startswith("INSERT"):
                 row = {
@@ -85,6 +85,7 @@ class RegConn(FakeErConn):
                     "limits": json.loads(params[6]),
                     "health": str(params[7]),
                     "conformance": json.loads(params[8]) if params[8] else None,
+                    "mapping": json.loads(params[9]) if len(params) > 9 and params[9] else None,
                 }
                 self.regs[row["registration_id"]] = row
                 return []
@@ -111,6 +112,7 @@ class RegConn(FakeErConn):
                         r["limits"],
                         r["health"],
                         r["conformance"],
+                        r.get("mapping"),
                     )
                     for r in self.regs.values()
                     if r["registration_id"] == ident or r["name"] == ident

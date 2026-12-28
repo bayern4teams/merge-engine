@@ -273,6 +273,37 @@ def itest_schema() -> Iterator[str]:
         conn.close()
 
 
+@pytest.fixture(autouse=True)
+def _reset_planted_band(request: Any) -> Iterator[None]:
+    """The session schema is shared by every live test — the random-order
+    seed proved absolute-count assertions and candidate-set assertions
+    break as soon as a sibling test's rows (or UPSERTed er_model bands)
+    predate them (gate flakes: a2 saw count 2==1 rows; a10's
+    differing_fields picked a stray candidate). Every live test therefore
+    starts (and ends) on an empty live state; each test seeds exactly what
+    it asserts on, like a10/B1 already plant their own bands. Mock-tier
+    tests never see this (no sql fixture)."""
+    if "sql" not in request.fixturenames or "itest_schema" not in request.fixturenames:
+        yield
+        return
+    sql = request.getfixturevalue("sql")
+    schema = request.getfixturevalue("itest_schema")
+
+    def _wipe() -> None:
+        sql.execute(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema = %s AND table_name IN "
+            "('companies','er_model')",
+            (schema,),
+        )
+        for (t,) in sql.fetchall():
+            sql.execute(f'DELETE FROM "{schema}"."{t}"')
+
+    _wipe()
+    yield
+    _wipe()
+
+
 @pytest.fixture
 def dest(itest_schema: str) -> Iterator[Any]:
     """A PostgreSQLDestinationConnector bound to the session schema.

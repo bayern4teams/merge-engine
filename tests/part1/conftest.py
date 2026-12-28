@@ -4,6 +4,7 @@ automatically; the live tests never import fixture names as symbols)."""
 from __future__ import annotations
 
 from tests.part1.p21_live_harness import (  # noqa: F401
+    _reset_planted_band,
     dest,
     itest_schema,
     mongo_db,

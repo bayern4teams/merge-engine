@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import threading
 import time
+import uuid
 from typing import Any
 
 import pytest
@@ -402,6 +403,14 @@ def test_a10_12_13_band_search_and_choice(svc: Any, sql: Any, itest_schema: str)
     svc.invalidate("companies")
     a = _resolve_one(svc, "band:a", {"name": "Epsilon Foundry"})
     assert a["decision"] == "CREATED"
+    # differing_fields compares candidates WITH EACH OTHER (contract §5.3,
+    # <2 candidates is []) — plant our own second in-band row now, AFTER a's
+    # resolve (which must stay a clean CREATED), so b's assertion tests its
+    # intent instead of whichever sibling rows the order left behind.
+    sql.execute(
+        f'INSERT INTO "{s}".companies (id, name) VALUES (%s, %s)',
+        (f"decoy-{uuid.uuid4().hex}", "Depot Co"),
+    )
     b = _resolve_one(svc, "band:b", {"name": "Epsilon Foundry Co"})
     assert b["decision"] == "AMBIGUOUS", b
     assert b["candidates"]
@@ -435,8 +444,13 @@ def test_a10_12_13_band_search_and_choice(svc: Any, sql: Any, itest_schema: str)
     )
     assert before == after, "search wrote something"
 
-    # item 13: choice {id} beats the bars, decided_by client
-    chosen = b["candidates"][0]["id"]
+    # item 13: choice {id} beats the bars, decided_by client. Choose the
+    # DECOY deliberately (and its name is load-bearing): token blocking
+    # means only 'co' ties it to b's query — a's clean CREATED and r3's
+    # over==1 MATCH_APPEARED both depend on it NOT sharing epsilon/foundry
+    # tokens. Merging into candidates[0] would consume a's row instead.
+    decoy_id = next(c["id"] for c in b["candidates"] if c["attributes"]["name"] == "Depot Co")
+    chosen = decoy_id
     r = _resolve_one(svc, "band:c", {"name": "Epsilon Foundry Co"}, choice={"id": chosen})
     assert r["decision"] == "MATCHED"
     assert r["id"] == chosen

@@ -27,7 +27,7 @@ class FakeCentral:
     def execute_sql(self, sql: str, params: Any = ()) -> list[Any]:
         params = tuple(params or ())
         head = sql.lstrip().upper()
-        if head.startswith("CREATE"):
+        if head.startswith("CREATE") or head.startswith("ALTER"):
             return []
         if head.startswith("INSERT"):
             row = {
@@ -72,6 +72,7 @@ class FakeCentral:
                         r["limits"],
                         r["health"],
                         r["conformance"],
+                        r.get("mapping"),
                     )
                     for r in self.rows.values()
                     if r["registration_id"] == ident or r["name"] == ident
@@ -87,6 +88,7 @@ class FakeCentral:
                     r["limits"],
                     r["health"],
                     r["conformance"],
+                    r.get("mapping"),
                 )
                 for r in sorted(self.rows.values(), key=lambda x: x["name"])
             ]

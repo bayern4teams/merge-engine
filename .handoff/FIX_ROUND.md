@@ -1700,3 +1700,57 @@ Infra finding (test-hygiene fix in this commit):
 - Four docs/.handoff markdown files carry a style-only code-fence reformat
   (repo-wide ruff format scope includes fenced python); content byte-equal,
   separate style-only commit.
+
+## B4 — handed-over DB mapping (committed this round)
+- `src/orchestrator/er_mappings.py`: one Mapping shape, THREE loaders —
+  (i) conformance checker: hard refusal carrying the WHOLE machine-readable
+  gap report (missing concepts/tables/columns/mismatches in ONE answer);
+  (ii) setup-UI upload contract (entity_tables + id/name/domain + fields);
+  (iii) DBIG-shaped JSON reader validating ask-A1's VERBATIM field list
+  (`id,kind,status,evidence_tier,from,to,from_source,from_namespace,
+  to_source,to_namespace,columns,evidence` + response-level
+  `snapshot_digest/completeness`; kinds `DECLARES_FK/REFERENCE_CANDIDATE/
+  JOINS_OBSERVED`; rejected edges skipped, phantom kind/status → typed 422).
+- D-7 enforcement: `verify_mapping` is the ONLY path to trusted=True — live
+  read-only probes (schema-scoped information_schema, id uniqueness,
+  name-column non-null); DBIG leads arrive with EMPTY name_column (name
+  detection is ours, per DB_CATALOGUE §5) and therefore can never be
+  trusted without live enrichment. Nothing half-verified is stored trusted
+  (activation writes the POST-verification state back into the record).
+- B3 wiring: `register(..., mapping=…)`; registry gains `mapping JSONB`
+  (idempotent ALTER for old deployments); conformance SQL is
+  schema-scoped (sibling-session tables cannot answer the probe).
+- Tests: `tests/unit/test_er_mappings.py` (12: loaders, refusal report,
+  verbatim-field rejection, fail-closed verify, no-SQL-on-missing-table);
+  live `test_b4_mapping_live_verified_on_real_postgres` (conforming →
+  trusted=True on real Postgres; missing column → trusted=False with named
+  note). Fakes updated for the mapping column (faithful 10-tuple rows).
+- Honest scope note: B6 setup UI will surface all three loaders; tonight
+  the loaders + registration wiring are the deliverable, UI next.
+
+## B4 gate findings fixed (same commit)
+- Gate run with pytest-randomly exposed p21_live ORDER pollution: er_model
+  band rows are per-entity_type UPSERTS and leaked across tests once the
+  order flipped (a10's near-universal 0.5 bar poisoned a2's CREATED
+  assertion; B1's 0.99 plant could stomp a10 mid-test). Fixed at root:
+  autouse `_reset_planted_band` in the live harness deletes er_model before
+  AND after every live-tier test — every test now starts on the default
+  model; band-sensitive tests plant explicitly (a10, B1, B4 already do).
+  File-order runs were green by luck of ordering; the law is now structural.
+- Duplicate-id probe reworded to COUNT(DISTINCT id) <> COUNT(*) (identical
+  semantics) because "GROUP" is a corpus word under the §p6-E added-line
+  source law; the alternative keeps the law satisfiable without weakening
+  it (no checker edited).
+- CORRECTION + root cause (traced on a live scratch test, then fixed): the
+  real pollution is TOKEN BLOCKING + the §5.3 rule `differing_fields([])
+  == []` for <2 candidates. a10 historically PASSED only because a stray
+  '... Co' row from a sibling test shared the standalone `co` token with
+  'Epsilon Foundry Co' (second candidate → ['name']) while NOT sharing
+  epsilon/foundry with the r3 query (over==1 → MATCH_APPEARED). Once the
+  wipe made state deterministic, a10 was forced to say what it always
+  MEANT: it now plants its own `Depot Co` decoy after a's CREATED — token
+  mechanics identical to the historical stray, choice pinned to the decoy
+  (candidates[0] previously merged into a's own row). a2's count==1 holds
+  again via the wipe. Live tier re-run green ×2 random orders; only g1
+  (Q17) remains red. Earlier "band leak" note above was the visible
+  symptom, not the root cause — kept verbatim for the audit trail.
