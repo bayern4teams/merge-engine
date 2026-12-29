@@ -247,6 +247,16 @@ def test_g1_batch_load_keeps_enriched_value(
             "database": dest._config["database"],
             "schema": s,
         },
+        # Q17 owner ruling (a): THIS destination declares its overwrite
+        # policy — country re-states may overwrite (survivorship decided by
+        # unify, recorded as HIGHER_PRIORITY_SOURCE). Everything else, notes
+        # included, keeps the ratified preserve default: the enriched value
+        # survives (D-46 / acceptance 5). Product default untouched; other
+        # destinations' behavior stays byte-identical.
+        "destination_profile": {
+            "name": "p21-g1-test",
+            "overwrite_policy": {"columns": {"companies.country": "overwrite"}},
+        },
         "field_mappings": {
             "companies": {
                 "name": {"dest_column": "name"},

@@ -1855,3 +1855,11 @@ Infra finding (test-hygiene fix in this commit):
 - Owner open items: Q17 (load-overwrite policy), Q18 (SSH access for B7
   deploy + 1M-row benchmark + p22-on-bench), Q19 (32 GB benchmark_runs
   retention; disk at 99% flakes the preflight unit probe below 512 MB).
+
+## Q17 RESOLVED by owner ruling (a) — g1 GREEN
+- Owner chose (a): g1's destination DECLARES its overwrite policy
+  (destination_profile.overwrite_policy.columns companies.country=overwrite,
+  pinned in the test state — the ratified saved-run channel). Product
+  default untouched; notes/other columns stay preserve (D-46 intact).
+- tests/part1/test_p21_live.py: 19 passed (live tier), 0 failed — first
+  fully-green live tier of the wave. Q17 removed from CONSOLIDATED QUESTIONS.
