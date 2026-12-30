@@ -219,6 +219,19 @@ def main() -> None:
         logging.error("Failed to load config: %s", exc)
         sys.exit(1)
 
+    # Seed the global server config for every production mode. The MCP tool
+    # layer and the ER service's global (unregistered) surface read config
+    # through mcp_server.server._get_config(), which raises until
+    # initialize_server() has run — and until 2026-12-30 NO production entry
+    # point ever called it (only tests did). First live consequence: the ER
+    # deployment on 10.10.9.42 answered every authenticated global-surface
+    # request with a 500 "MCP server not initialized" (found during the
+    # deploy verification, not by the suite, because the HTTP tests inject
+    # the service object directly). One call here covers both modes.
+    from src.mcp_server.server import initialize_server
+
+    initialize_server(config)
+
     # Merge workflows always execute in-process (WorkflowManager). Tracing
     # goes to a self-hosted Langfuse stack (docker/langfuse-compose.yml),
     # started separately — nothing to launch here.
