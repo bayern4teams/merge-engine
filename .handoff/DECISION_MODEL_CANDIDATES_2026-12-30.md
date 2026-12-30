@@ -87,3 +87,43 @@ ce_score --band pattern) keeps 4090 occupancy bounded.
   re-tuned to our fields, e.g. same-website-different-name negatives).
 - Combined-system accounting per CTO §4: candidate may only ADD matches
   beyond jina's accepted set; never disturb them.
+
+## Amendment 2026-12-30 (2): serving composition + serialization parity (deleg_60da6d65 + fetched code)
+
+**Serialization parity VERIFIED from publisher code (not card text):**
+DeeAxe `src/neural/ce_score.py` scores pairs with exactly
+`seg(n, a) = f"{n} | {a if a else '-'}"`, NO e5 query:/passage: prefixes,
+max_length 128, fp16 on GPU, official score = sigmoid(raw_logit). Our
+gate scorer matches this byte-for-byte; answer sheets are trustworthy.
+
+**Architectural fact-corrections (configs fetched):** mmBERT-base is
+ModernBERT (`model_type: modernbert`), NOT deberta-v2 as assumed;
+bge-reranker-v2-m3 head = XLMRobertaForSequenceClassification, num_labels=1
+(single LABEL_0). All 12 checkpoints are one-branch seq-cls cross-encoders.
+
+**Serving composition for .47 (owner-ratified shape: new compose service +
+one nginx route; llama-qwen never used; er-vela untouched):**
+- PRIMARY: HuggingFace TEI CUDA (image `89-1.10`, Ada/sm_89, --dtype
+  float16) — native /rerank scalar endpoint (chatless), XLM-RoBERTa +
+  ModernBERT rerankers supported, smallest host-RAM profile (mmap
+  safetensors, <1 GB RSS) — the only engine-class plausibly safe on .47's
+  7 GB RAM (≈3 GB free). DeeAxe needs a one-time merge of model.pt into a
+  proper HF dir (XLMRobertaForSequenceClassification num_labels=1,
+  id2label {'0':'LABEL_0'}) saved as fp16 safetensors.
+- SECONDARY: vLLM --runner pooling /v1/score (natively lists
+  bge-reranker-v2-m3 + ModernBERT CEs) — must cap
+  --gpu-memory-utilization ~0.10-0.15 + --enforce-eager co-tenant; heaviest
+  host-RAM. Deberta-v2 unsupported there (issue #42091) — moot now.
+- FALLBACK/eval harness: transformers+FastAPI single worker (already what
+  our transient eval containers run). ONNX Runtime: skipped (per-checkpoint
+  export+parity friction; ModernBERT export unverified).
+- Load law on .47: torch_dtype=float16 + low_cpu_mem_usage=True always;
+  naive fp32 two-copy load of the 2.3 GB bge checkpoints exceeds free RAM.
+Key sources: github.com/huggingface/text-embeddings-inference;
+huggingface.co/docs/text-embeddings-inference/supported_models;
+docs.vllm.ai/en/stable/models/pooling_models/scoring/; github.com/
+vllm-project/vllm/issues/42091; docs.vllm.ai conserving_memory;
+huggingface.co/BAAI/bge-reranker-v2-m3 (+config); jhu-clsp/mmBERT-base
+(+config); intfloat/multilingual-e5-base; transformers big_models docs;
+raw.githubusercontent.com/Deep-Axe/business-entity-matching/main/
+src/neural/ce_score.py.
