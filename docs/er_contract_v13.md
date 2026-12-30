@@ -1,5 +1,7 @@
 # Entity Resolution (ER) Service — Integration Contract v1.3
 
+> **Amendment 2026-12-30 (owner ruling, ratified):** the ER service runtime has NO human in the merge/no-merge decision path. `AMBIGUOUS` no longer terminates a resolve on the deployed service: the gray band and 2+-over-`auto_match` ties terminate as `CREATED` (fail-closed toward split) with `unmerged_candidates` machine hints; model-down/error never merges. The §5.4 human flow and `review_ticket` exist ONLY when the optional human merge path is explicitly enabled (the merge-engine app UI toggle, default OFF) — the ER service never enables it. Scores ride every answer for machine consumption.
+
 | | |
 | :--- | :--- |
 | **From** | Enrichment Engine team |

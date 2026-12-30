@@ -1951,3 +1951,21 @@ both boxes.
   .47 at ~300 KB/s with mid-file collapse; laptop sustains ~3 MB/s, LAN rsync
   to .47:/opt/er-inference/models/gate-eval; partials on .47 kept for rsync
   resume; nothing deleted).
+
+## No-human merge contract — GREEN (2026-12-30 second half, Track B)
+
+Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
+- Deployed ER service default `human_merge_path=False`: the gray band and
+  2+-over-`auto_match` cases terminate as `CREATED` (fail-closed toward
+  split; a missed duplicate is machine-recoverable, a false merge is not),
+  with `unmerged_candidates` + `differing_fields` as machine-readable hints.
+  `AMBIGUOUS` and `review_ticket` are gone from the resolve contract.
+- `human_merge_path=True` restores contract §5.4 byte-identically (the
+  merge-engine app's opt-in UI toggle, default OFF; the ER service never
+  enables it). Config: `er_scale.human_path`.
+- Pinned tests: `tests/unit/test_no_human_merge.py` (7, both modes);
+  B2 acceptance tests + live harness now enable the toggle to pin §5.4.
+- Docs: `docs/er_contract_v13.md` amendment note; `docs/ER_CLIENT_GUIDE.md`
+  resolve answers rewritten for the human-free contract.
+- Evidence: unit+part1 battery after change: 4127 passed, 31 skipped,
+  84 xfailed; make lint ok.

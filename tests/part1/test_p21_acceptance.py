@@ -605,6 +605,8 @@ def _seed_twins(svc: Any) -> None:
 def test_b2_enrichment_default_ambiguous_body_has_no_ticket(client: TestClient) -> None:
     svc = er_routes._service
     assert svc is not None
+    svc.human_merge_path = True  # pins contract §5.4 with the UI toggle ON; the
+    # no-human ER default is pinned by tests/unit/test_no_human_merge.py
     _seed_twins(svc)
     status, body = svc.run_resolve({"items": [_twin_item("b2:1")]})
     assert status == 200
@@ -622,6 +624,7 @@ def test_b2_non_enrichment_ambiguous_opens_real_ticket_and_route_serves_it(
 ) -> None:
     svc = er_routes._service
     assert svc is not None
+    svc.human_merge_path = True  # §5.4 human flow with the toggle ON (see above)
     _seed_twins(svc)
     status, body = svc.run_resolve({"items": [_twin_item("b2:2")]}, client_kind="review-panel")
     assert status == 200
@@ -641,6 +644,7 @@ def test_b2_non_enrichment_ambiguous_opens_real_ticket_and_route_serves_it(
 def test_b2_ticket_opens_on_every_ask_not_only_the_first(client: TestClient) -> None:
     svc = er_routes._service
     assert svc is not None
+    svc.human_merge_path = True  # §5.4 human flow with the toggle ON (see above)
     _seed_twins(svc)
     first = svc.run_resolve({"items": [_twin_item("b2:3")]}, client_kind="panel")
     second = svc.run_resolve({"items": [_twin_item("b2:4")]}, client_kind="panel")

@@ -237,11 +237,20 @@ class ErService:
         blocking_max_candidates: int | None = None,
         index_freshness_probe: bool = False,
         index_max_age_s: float | None = None,
+        human_merge_path: bool = False,
     ):
         self.conn = connector
         self._types_provider = entity_types_provider
         self.mongo_db = mongo_db
         self.mongo_database = mongo_database
+        # Owner ruling 2026-12-30 (ratified): the ER service has NO human in
+        # the merge/no-merge decision path — the gray band and any
+        # indistinguishable over-threshold tie terminate as NOT-the-same
+        # (CREATED), fail-closed toward split, never toward a false merge.
+        # human_merge_path=True restores the contract §5.4 human flow byte-
+        # identically (the merge-engine app's opt-in UI toggle; the ER
+        # service never enables it).
+        self.human_merge_path = bool(human_merge_path)
         # FIX-60 destination-scale knobs. ALL default OFF (None sentinels —
         # the P10-F guard forbids hidden numeric defaults on threshold-like
         # parameters, so every value must be an explicit, gate-derived
@@ -625,8 +634,36 @@ class ErService:
         over = [c for c in candidates if c["score"] >= auto]
         in_band = [c for c in candidates if review <= c["score"] < auto]
         differing = differing_fields(candidates)
-        if len(over) >= 2:
-            return {"decision": "AMBIGUOUS", "candidates": over[:10], "differing_fields": differing}
+        if self.human_merge_path:
+            # contract §5.4 human flow (opt-in UI toggle; NEVER the ER
+            # service) — byte-identical to the pre-ruling behavior:
+            if len(over) >= 2:
+                return {
+                    "decision": "AMBIGUOUS",
+                    "candidates": over[:10],
+                    "differing_fields": differing,
+                }
+            if len(over) == 1:
+                top = over[0]
+                return {
+                    "decision": "MATCHED",
+                    "id": top["id"],
+                    "score": top["score"],
+                    "matched_fields": matched_fields(item, top["attributes"]),
+                }
+            if in_band:
+                return {
+                    "decision": "AMBIGUOUS",
+                    "candidates": candidates[:10],
+                    "differing_fields": differing,
+                }
+            return {"decision": "CREATED", "candidates_below_review": len(candidates)}
+        # No-human contract (owner ruling 2026-12-30, ratified): every pair
+        # terminates here. Exactly one candidate over auto_match -> MATCHED;
+        # anything a human used to be asked about (2+ over, gray band)
+        # terminates as NOT-the-same (CREATED) — fail-closed toward split,
+        # recoverable later by machine when stronger evidence arrives. The
+        # competing rows ride along as machine-readable hints only.
         if len(over) == 1:
             top = over[0]
             return {
@@ -635,10 +672,11 @@ class ErService:
                 "score": top["score"],
                 "matched_fields": matched_fields(item, top["attributes"]),
             }
-        if in_band:
+        if len(over) >= 2 or in_band:
             return {
-                "decision": "AMBIGUOUS",
-                "candidates": candidates[:10],
+                "decision": "CREATED",
+                "candidates_below_review": len(candidates),
+                "unmerged_candidates": over[:10] or candidates[:10],
                 "differing_fields": differing,
             }
         return {"decision": "CREATED", "candidates_below_review": len(candidates)}
@@ -787,11 +825,15 @@ class ErService:
                 raise ErError(503, "EXTENSION_STORE_DOWN", str(exc)) from exc
             decision = verdict["decision"]
             entry: dict[str, Any] = {"item_id": item_id, "would_decide": decision}
-            if decision in ("AMBIGUOUS", "MATCHED"):
-                cands = verdict.get("candidates") or (
-                    [{"id": verdict["id"], "score": verdict["score"], "attributes": {}}]
-                    if decision == "MATCHED"
-                    else []
+            if decision in ("AMBIGUOUS", "MATCHED") or verdict.get("unmerged_candidates"):
+                cands = (
+                    verdict.get("candidates")
+                    or verdict.get("unmerged_candidates")
+                    or (
+                        [{"id": verdict["id"], "score": verdict["score"], "attributes": {}}]
+                        if decision == "MATCHED"
+                        else []
+                    )
                 )
                 entry["candidates"] = [
                     {"id": c["id"], "score": c["score"], "attributes": c.get("attributes", {})}

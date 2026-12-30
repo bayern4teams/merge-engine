@@ -373,7 +373,8 @@ def svc(seeded: Any) -> Any:
     their own)."""
     from src.orchestrator.er_service import ErService
 
-    return ErService(seeded)
+    return ErService(seeded, human_merge_path=True)  # live tier pins contract §5.4
+    # with the UI toggle ON; no-human ER default: tests/unit/test_no_human_merge.py
 
 
 @pytest.fixture

@@ -53,8 +53,8 @@ Per-item answers:
 
 - `{"decision":"CREATED","id":"..."}` — genuinely new; a canonical row now exists under `id`.
 - `{"decision":"MATCHED","id":"...","score":0.94,"matched_fields":[...]}` — already known; use `id`.
-- `{"decision":"AMBIGUOUS","candidates":[...],"differing_fields":[...]}` — the service refuses to guess.
-  Enrichment clients: pick from candidates and re-resolve or PATCH; other client kinds additionally get `review_ticket` (fetch it via `GET /v1/reviews/{ticket}`).
+- `{"decision":"AMBIGUOUS",...}` — **no longer emitted by the deployed service.** Owner ruling 2026-12-30 (ratified): the ER service has no human in the merge/no-merge path. Anything a human used to adjudicate — the gray band (`review` ≤ score < `auto_match`) or two+ candidates over `auto_match` — now terminates as `CREATED` with `unmerged_candidates` (machine-readable hints; the rows were NOT merged) and `differing_fields`. A missed duplicate can be machine-merged later when stronger evidence arrives; a false merge cannot be un-mixed, so ties split.
+  The `AMBIGUOUS`/`review_ticket` flow survives only behind the merge-engine app's opt-in human toggle (default OFF), which the ER service never enables.
 
 Items are independent: one bad item never fails the batch.
 

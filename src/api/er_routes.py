@@ -109,6 +109,7 @@ def _scale_knobs() -> dict[str, Any]:
         ("max_candidates", "blocking_max_candidates"),
         ("freshness_probe", "index_freshness_probe"),
         ("max_age_s", "index_max_age_s"),
+        ("human_path", "human_merge_path"),
     ):
         if cfg_key in s:
             out[ctor] = s[cfg_key]
