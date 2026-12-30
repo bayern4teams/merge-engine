@@ -59,6 +59,13 @@ def main() -> int:
         "defaults to config/config.yaml reranker.model — derived, never drifted",
     )
     ap.add_argument("--json", type=Path, default=None, help="write report JSON here")
+    ap.add_argument(
+        "--per-pair",
+        type=Path,
+        default=None,
+        help="also write a jsonl answer sheet (pair_id, ground_truth, raw_score) "
+        "for offline threshold/calibration comparison against model sheets",
+    )
     args = ap.parse_args()
 
     # Lockstep with config BY CONSTRUCTION (Wave C): endpoint, model and key
@@ -186,6 +193,25 @@ def main() -> int:
     if args.json:
         args.json.write_text(json.dumps(report, indent=2) + "\n", "utf-8")
         print(f"report written: {args.json}")
+    if args.per_pair:
+        with args.per_pair.open("w", encoding="utf-8") as fh:
+            for p in pairs:
+                s = scores[p["pair_id"]]
+                fh.write(
+                    json.dumps(
+                        {
+                            "pair_id": p["pair_id"],
+                            "ground_truth": p["expect"],
+                            "model_name": args.model,
+                            "raw_logit": None,
+                            "raw_score": s,
+                            "calibrated_probability": None,
+                            "error_status": None if s is not None else "rerank_failed",
+                        }
+                    )
+                    + "\n"
+                )
+        print(f"per-pair scores written: {args.per_pair}")
     if best is None:
         print(
             f"\nRED: no threshold on {SWEEP[0]:.2f}..{SWEEP[-1]:.2f} reaches "

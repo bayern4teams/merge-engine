@@ -1969,3 +1969,17 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   resolve answers rewritten for the human-free contract.
 - Evidence: unit+part1 battery after change: 4127 passed, 31 skipped,
   84 xfailed; make lint ok.
+
+## Track A harness — Phase 1 baseline reproduced + Phase-4 evaluator (2026-12-30)
+
+- `scripts/rerank_c458_gate.py --per-pair` (additive flag, default OFF):
+  dumps the jina answer sheet; rerun green: threshold 0.77, merged 3,
+  TP 3, P 1.0000, R 0.2000 — identical to the pinned receipt.
+- `.47` eval harness ready (additive-only): transient CUDA container off the
+  already-present vllm-sr image, deps in `models/gate-eval/.pydeps`,
+  receipts in `models/gate-eval/scores/`; scorer emits the CTO §3 schema
+  (raw_logit/raw_score/null-calibrated/latency) with the publishers' own
+  `{name} | {address or -}` serialization; evaluator computes max recall at
+  P>=0.933 (binary + strict variants) and incremental-true vs jina.
+- Checkpoint mirror running on the laptop (parallel curl), LAN rsync to
+  `.47` as files complete; first scoring: deeaxe-e5_cont1300k.
