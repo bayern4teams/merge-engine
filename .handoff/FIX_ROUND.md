@@ -1983,3 +1983,16 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   P>=0.933 (binary + strict variants) and incremental-true vs jina.
 - Checkpoint mirror running on the laptop (parallel curl), LAN rsync to
   `.47` as files complete; first scoring: deeaxe-e5_cont1300k.
+
+## Owner ratifications #2 (2026-12-30, clarify):
+- Production serving shape for a gate-passing decision model on .47 = NEW
+  named compose service (e.g. er-decision) + ONE nginx upstream route;
+  existing services byte-identical. Only after gate pass + owner approval.
+- llama-qwen: NEVER use at all — no requests in eval, not a candidate,
+  excluded from serving design.
+- er-vela.service (:8082): keep running untouched during evaluation; if
+  GPU memory is ever needed, ask the owner BEFORE any stop.
+- .47 fact correction (measured): host RAM is 7 GB total (~3 GB available),
+  NOT the 24 GB the CTO brief assumed; GPU ~18 GB free of 24. Big-RAM
+  loads use mmap/low-CPU path or CPU fallback; live-service interference
+  is probed (er-rerank latency before/after every scoring run).
