@@ -1928,3 +1928,26 @@ both boxes.
    gate + UI toggle + contract change (item 1) + no-human resolve semantics,
    gated by the same law: tests first, gate-derived thresholds, full suite
    green per push.
+
+## FIX-60 destination-scale blocking — GREEN (2026-12-30 second half, Track B)
+- RED first: tests/unit/test_fix60_scale_blocking.py (golden-off byte-identity
+  vs inline reference; stop-guard; hard cap; freshness probe) — then green.
+- Mechanisms (all default-OFF None-sentinels per P10-F guard; overlay opts in
+  with explicit gate-derived numbers via config `er_scale:`):
+  * blocking_df_stop_fraction: postings over the df threshold are dropped
+    (they cost the 38-63 s/op at 1M); a stopword-only query yields NO
+    candidates -> fails closed to CREATED (not-the-same), per the ratified
+    no-human decision.
+  * blocking_max_candidates: scores at most N rows, deterministic order
+    (shared-count desc, id asc).
+  * index_freshness_probe: COUNT(*) probe replaces per-request full reload;
+    count change or max-age breach reloads. Honest staleness boundary for
+    external direct-SQL UPDATEs documented in the code + runbook owed.
+- Pinned by 5 passed + 1 documented skip (write-path in-place upsert is an
+  unmeasured optimization; the probe path already sees our own writes).
+- Wiring: er_routes build_service + registration service pass `er_scale:`
+  config knobs. Deploy overlay enables ONLY after the B8 + er1m re-gate.
+- Track A in flight: checkpoints mirroring via laptop (HF CDN stalls from
+  .47 at ~300 KB/s with mid-file collapse; laptop sustains ~3 MB/s, LAN rsync
+  to .47:/opt/er-inference/models/gate-eval; partials on .47 kept for rsync
+  resume; nothing deleted).

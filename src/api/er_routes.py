@@ -91,6 +91,30 @@ def _shared_mongo_db() -> Any:
         return None
 
 
+def _scale_knobs() -> dict[str, Any]:
+    """FIX-60 destination-scale knobs from config `er_scale:` (ABSENT => all
+    OFF => byte-identical pre-FIX-60 behavior; the deploy overlay sets
+    gate-measured values only)."""
+    try:
+        from src.mcp_server.server import _get_config
+
+        cfg = _get_config() or {}
+    except Exception:
+        return {}
+    s = cfg.get("er_scale") or {}
+    out: dict[str, Any] = {}
+    for cfg_key, ctor in (
+        ("df_stop_fraction", "blocking_df_stop_fraction"),
+        ("min_df", "blocking_min_df"),
+        ("max_candidates", "blocking_max_candidates"),
+        ("freshness_probe", "index_freshness_probe"),
+        ("max_age_s", "index_max_age_s"),
+    ):
+        if cfg_key in s:
+            out[ctor] = s[cfg_key]
+    return out
+
+
 def build_service() -> ErService:
     """Destination connector from the app config + their Mongo from env."""
     from src.mcp_server.tools.load_data import _get_destination_connector
@@ -102,7 +126,7 @@ def build_service() -> ErService:
     # B3 registry lives ONLY in the central owned schema (D-11): served DBs
     # own their ledger side tables, never the registry.
     ensure_registration_table(connector)
-    return ErService(connector, mongo_db=_shared_mongo_db())
+    return ErService(connector, mongo_db=_shared_mongo_db(), **_scale_knobs())
 
 
 def _check_api_key(x_api_key: str | None) -> None:
@@ -137,7 +161,7 @@ def _registration_service(
     except RegistrationError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message) from exc
     connector = default_connector_factory(config)
-    svc = ErService(connector, mongo_db=_shared_mongo_db())
+    svc = ErService(connector, mongo_db=_shared_mongo_db(), **_scale_knobs())
     admission = Admission(reg["limits"])
     _services[str(reg["registration_id"])] = (svc, admission)
     return svc, admission, str(reg["client_kind"])

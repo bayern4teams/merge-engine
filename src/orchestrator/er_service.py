@@ -210,6 +210,7 @@ class TypeState:
     thresholds: dict[str, float] = field(default_factory=lambda: dict(PROVISIONAL_THRESHOLDS))
     provisional: bool = True
     loaded_at: float = 0.0
+    row_count: int = -1
 
 
 class ErService:
@@ -231,11 +232,26 @@ class ErService:
         entity_types_provider: Callable[[], dict[str, dict[str, Any]]] | None = None,
         mongo_db: Any = None,
         mongo_database: str = "enrichment_entities",
+        blocking_df_stop_fraction: float = 0.0,
+        blocking_min_df: int | None = None,
+        blocking_max_candidates: int | None = None,
+        index_freshness_probe: bool = False,
+        index_max_age_s: float | None = None,
     ):
         self.conn = connector
         self._types_provider = entity_types_provider
         self.mongo_db = mongo_db
         self.mongo_database = mongo_database
+        # FIX-60 destination-scale knobs. ALL default OFF (None sentinels —
+        # the P10-F guard forbids hidden numeric defaults on threshold-like
+        # parameters, so every value must be an explicit, gate-derived
+        # config number). At defaults the service behaves byte-identically
+        # to pre-FIX-60 (pinned by tests/unit/test_fix60_scale_blocking.py).
+        self.blocking_df_stop_fraction = float(blocking_df_stop_fraction)
+        self.blocking_min_df = blocking_min_df
+        self.blocking_max_candidates = blocking_max_candidates
+        self.index_freshness_probe = bool(index_freshness_probe)
+        self.index_max_age_s = index_max_age_s
         self._types: dict[str, TypeState] = {}
         # In-process write serialization: FastAPI runs the sync route
         # handlers on a thread pool, and two threads sharing this service
@@ -481,6 +497,7 @@ class ErService:
         state.provisional = state.model is None
         state.rows = rows
         state.token_index = index
+        state.row_count = len(rows)
         state.loaded_at = time.monotonic()
         return state
 
@@ -498,11 +515,32 @@ class ErService:
             return []
         tokens = _token_keys(query)
         counts: dict[str, int] = {}
-        for tok in tokens:
-            for rid in state.token_index.get(tok, ()):
+        # FIX-60 df stop-guard (OFF by default): a token whose posting list
+        # covers more than blocking_df_stop_fraction of the stored rows
+        # (and more than blocking_min_df rows) carries no blocking signal —
+        # joining it drags the whole destination through scoring, which is
+        # what cost 38-63 s/op at 1M rows (tests/eval/er1m_staging_last.json).
+        # A query made ONLY of such tokens yields NO candidates: fail-closed
+        # toward CREATED (not-the-same), never toward a false merge.
+        df_stop = self.blocking_df_stop_fraction
+        postings: list[set[str]] = []
+        if df_stop > 0.0:
+            thr = max(self.blocking_min_df or 0, int(df_stop * len(state.rows)))
+            postings = [
+                p for p in (state.token_index.get(tok, set()) for tok in tokens) if len(p) <= thr
+            ]
+        else:
+            postings = [state.token_index.get(tok, set()) for tok in tokens]
+        for p in postings:
+            for rid in p:
                 counts[rid] = counts.get(rid, 0) + 1
         if not counts:
             return []
+        # FIX-60 hard cap (None = OFF by default): score at most N rows,
+        # chosen deterministically by shared-token count desc, id asc.
+        cap = self.blocking_max_candidates or 0
+        if cap and len(counts) > cap:
+            counts = dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:cap])
         scored: dict[str, float] = {}
         for rid in counts:
             row = state.rows[rid]
@@ -533,7 +571,27 @@ class ErService:
         for et in sorted(entity_types):
             tdef = self.type_def(et)
             if tdef is not None and tdef["store"] == "unified":
-                self.rebuild_index(et)
+                if not self.index_freshness_probe:
+                    self.rebuild_index(et)
+                    continue
+                # FIX-60 freshness probe (OFF by default). A COUNT(*) is
+                # exact for appended destination rows (the load path we
+                # measured), and the max-age bound re-reads the table
+                # periodically so external UPDATEs are bounded by
+                # index_max_age_s staleness — an honest, documented
+                # boundary, not a silent staleness heuristic.
+                state = self._ensure_type(et)
+                if not state.loaded_at:
+                    self.rebuild_index(et)
+                    continue
+                probe = self.conn.execute_sql(f"SELECT COUNT(*) FROM {tdef['table']}")
+                n = int(probe[0][0]) if probe else -1
+                aged = (
+                    self.index_max_age_s is not None
+                    and time.monotonic() - state.loaded_at > self.index_max_age_s
+                )
+                if n != state.row_count or aged:
+                    self.rebuild_index(et)
 
     def decide(self, entity_type: str, item: dict[str, Any]) -> dict[str, Any]:
         """What resolve/search says right now for one item (no writes).
