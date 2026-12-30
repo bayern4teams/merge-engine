@@ -1,0 +1,74 @@
+# The ER machine: contract-v13 entity-resolution API with its own database
+# and the extension-document store (Mongo). Every address, port and password
+# is a setting in deploy/.env (copy deploy/.env.example); change it and run
+# `docker compose --env-file .env up -d` again from this folder.
+#
+# The API is a released image pulled from the private registry (ER_IMAGE),
+# never built here. Guide: docs/ER_SERVICE_RUNBOOK.md in the merge-engine repo.
+
+name: er-service
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: er_owner
+      POSTGRES_PASSWORD: ${ER_DB_PASSWORD:?set ER_DB_PASSWORD in deploy/.env}
+      POSTGRES_DB: er_served
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U er_owner -d er_served"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: er
+      MONGO_INITDB_ROOT_PASSWORD: ${ER_MONGO_PASSWORD:?set ER_MONGO_PASSWORD in deploy/.env}
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    image: ${ER_IMAGE:?set ER_IMAGE in deploy/.env to the release image}
+    restart: unless-stopped
+    # ER_API_KEY, GATEWAY_API_KEY and the first-registration connection env
+    # NAMES reach the app from deploy/.env (env_file). Container wiring that
+    # is NOT a setting lives below.
+    env_file: .env
+    environment:
+      ER_ENRICHMENT_MONGO_URI: mongodb://er:${ER_MONGO_PASSWORD:?}@mongo:27017/?authSource=admin
+      # The first served registration stores these env NAMEs (B3 law: values
+      # live only in deploy/.env, never in the registration row).
+      ER_FIRST_DB_HOST: postgres
+      ER_FIRST_DB_PORT: "5432"
+      ER_FIRST_DB_USER: er_owner
+      ER_FIRST_DB_PASSWORD: ${ER_DB_PASSWORD:?}
+      ER_FIRST_DB_DATABASE: er_served
+    ports:
+      # Keyed API on one private address, never 0.0.0.0 (runbook §7 upgrade:
+      # proxy + TLS + allow-list).
+      - "${ER_BIND_ADDR:?set ER_BIND_ADDR in deploy/.env}:${ER_PORT:-7860}:7860"
+    mem_limit: ${ER_MEM_LIMIT:-2g}
+    volumes:
+      # Per-machine config overlay (deep-merged over the baked config.yaml).
+      - ./config/platform_overrides.yaml:/app/config/platform_overrides.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    # image carries its own HEALTHCHECK on /v1/health (B7 build)
+
+volumes:
+  pg_data:
+  mongo_data:

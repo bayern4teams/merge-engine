@@ -1863,3 +1863,27 @@ Infra finding (test-hygiene fix in this commit):
   default untouched; notes/other columns stay preserve (D-46 intact).
 - tests/part1/test_p21_live.py: 19 passed (live tier), 0 failed — first
   fully-green live tier of the wave. Q17 removed from CONSOLIDATED QUESTIONS.
+
+## ER SERVICE DEPLOYED LIVE — 10.10.9.42 (2026-12-30, owner-approved plan)
+- /srv/stacks/er-service/deploy (house compose convention); api image
+  ghcr.io/bayern4teams/merge-engine/er:v0.1.1 (v0.1.0 = B7 measured build,
+  ghcr digest sha256:aaf41398..; v0.1.1 = + entry fix 2df68dd layered by
+  docker cp/commit while Hub egress was TLS-blocked — hash-verified, proper
+  rebuild owed). postgres:16-alpine + mongo:7. Bind 10.10.9.42:7860 LAN.
+- Deploy found a REAL latent defect (FIX-59 class): no production entry
+  point ever called initialize_server() -> every authenticated ER
+  global-surface request 500'd; suite blind (HTTP tests inject service
+  objects). Fixed in src/main.py + tests/unit/test_main_entry.py; runbook
+  B7-smoke row corrected honestly.
+- Overlay enables ONLY gate-justified knobs: rerank auto_merge_only @0.77
+  (c458 green on gateway arm); auto_split/ANN stay OFF.
+- Owner ruling (b) verified on the live box: client schema public holds
+  ONLY companies + entity map; ALL 11 er_* ledger tables in the separate
+  merge_engine schema.
+- E2E proof scripts/verify_er_deploy.py ALL-PASS on the live service
+  (health auth 401/200, register conformance ok, CREATED -> persisted ->
+  MATCHED same id, search, GET+ETag, idempotent PATCH -> history).
+  Load: 800 resolves, 0 failures, ~60 ms/op. RSS 213.0 idle -> 214.5 MiB
+  under load; /home 213G free post-prune. Runbook §1 + §1.1 filled.
+- Network caveats at ship time: GitHub push + ghcr v0.1.1 push retried on
+  TLS timeouts; commits 067af20/2df68dd/+ safe locally until pushed.

@@ -35,12 +35,27 @@ Consequences of the disk number (non-negotiable):
 | :--- | :--- |
 | Final image size (uncompressed) | MEASURED 2026-12-28 (dev-box build, `docker image inspect -f '{{.Size}}'`): **199,176,090 bytes (~190 MiB)** — multi-stage slim, no toolchain in final layers |
 | Final image size (compressed, as pulled) | MEASURED 2026-12-28 (`docker save \| gzip -1`): **198,048,396 bytes** |
-| Container RSS under target load | MEASURED PENDING — fill at deploy on 10.10.9.42 (B8 sandbox proxy: flat RSS 202,740 → 202,964 KB across 200 sequential resolves, `tests/part1/b8_staging_measured.json`) |
-| Disk headroom after `docker image prune -f` | MEASURED PENDING — fill at deploy on 10.10.9.42 (never checked from this dev box) |
+| Container RSS under target load | MEASURED 2026-12-30 ON 10.10.9.42 (`er-service-api-1`, `docker stats` cgroup samples while driving 250 sequential `entities:resolve` calls, 0 failures): **idle 213.0 MiB → under-load min 213.4 / max 214.5 MiB, last 214.5** (n=6 samples, 1.5 s spacing) — flat profile, consistent with the B8 sandbox proxy (202.7 → 203.0 MB over 200 ops, `tests/part1/b8_staging_measured.json`). Throughput same box: 800 resolves total, 0 failures, ~60 ms/op wall sequential |
+| Disk headroom after `docker image prune -f` | MEASURED 2026-12-30 ON 10.10.9.42 after deploy+prune: `/home` (where docker data-root + containerd now live post 12-30 reorg) **231G total, 8.6G used, 213G free (4%)**. The old ≤6.4G root-FS constraint is retired — the box cutover moved docker storage to the 231G volume; containerd root is `/home/docker-data/containerd` |
 | Image boot smoke (dev-box, 2026-12-28) | container boots, uvicorn binds 0.0.0.0:7860 (`MERGE_ENGINE_HOST=0.0.0.0` in `Dockerfile.er` — a container's own loopback is NOT reachable through published ports); `/v1/health`: missing key → 401, wrong key → 401. **Correction (2026-12-30):** the "valid key → 500" observed in the bare smoke was NOT correct fail-closed behavior — the real defect was that no production entry point ever called `initialize_server()`, so `build_service()` raised "MCP server not initialized" even WITH a destination configured. Fixed at the entry point (`src/main.py` seeds the global config for both modes; pinned by `tests/unit/test_main_entry.py`). Images ≥ `v0.1.1` carry the fix; a correctly booted container answers valid-key `/v1/health` with 200. |
 
 Co-tenants already on the box: **DBIG stack, normalization,
 search-assistant**. Do not assume spare capacity beyond the numbers above.
+
+### 1.1 DEPLOYED 2026-12-30 (owner-approved plan) — live record
+
+| Item | Value |
+| :--- | :--- |
+| Project home | `/srv/stacks/er-service/deploy/` (house convention post box-reorg; `compose.yaml` + `.env` 600 + `config/platform_overrides.yaml`) |
+| Services | `er-service-api-1` (image `ghcr.io/bayern4teams/merge-engine/er:v0.1.1`), `er-service-postgres-1` (`postgres:16-alpine`), `er-service-mongo-1` (`mongo:7`) — named volumes, restart `unless-stopped` |
+| Bind | `10.10.9.42:7860` LAN (owner-ratified interim; §7 proxy+TLS+allow-list still the upgrade path) |
+| Release images | `v0.1.0` = B7 measured build, pushed to ghcr, digest `sha256:aaf41398…`. `v0.1.1` = v0.1.0 + the entry-point fix (`src/main.py`, commit `2df68dd`) layered via `docker cp`+`docker commit` because Docker Hub was TLS-blocked for a full base rebuild at deploy time; the in-image `main.py` sha256 verified equal to the repo file. **Proper rebuild due once registry egress works.** |
+| Config overlay | destination → service postgres (`er_served`, schema `public`); `rerank_mode: auto_merge_only` + `rerank_auto_merge: 0.77` (c458 gate green on the gateway arm — precision 1.0 / recall 0.2 @0.77, `tests/eval/wave_c_gateway_2026-12-28.json`); `rerank_auto_split` UNSET and `ann_blocking_enabled: false` stay off (never gate-measured / ungated placeholder) |
+| Ledger placement (owner ruling) | served client schema carries ONLY client data (`public.companies`, `public.merge_engine_entity_map`); all 11 ER ledger tables live in the separate `merge_engine` schema (connector `er_schema` default) |
+| First served registration | `first-served-db` → own er-postgres, `schema=public`, `er_schema=merge_engine`; conformance `ok=true` at registration; per-registration key returned once at activation, stored `deploy/first-registration-key` (mode 600) |
+| E2E proof (all live, 2026-12-30) | no-key `/v1/health` → 401; keyed → 200 `{"status":"ok"}`; `resolve` → `CREATED`; re-ask of same company (fresh idempotency key) → `MATCHED` same id; `entities:search` finds it; `GET` 200 + ETag; `PATCH {"set":…}` with `Idempotency-Key` → 200; `…/history` shows the patched field. Load: 800 resolves, 0 failures, ~60 ms/op |
+| Secrets | `ER_API_KEY`/`ER_DB_PASSWORD`/`ER_MONGO_PASSWORD` generated on-box (`openssl rand`); `GATEWAY_API_KEY` = the same gateway key the merge-engine uses, piped via stdin; no value ever in chat/log/commit |
+
 
 Hard rule: **no host mutation beyond the container.** No apt packages, no
 systemd units, no host-level nginx/ports reconfiguration, no edits to
