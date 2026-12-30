@@ -57,3 +57,45 @@ nice-to-have. Revisit this file's assumptions at that time.
 3. Trigger point: after zero-shot serve-only round, or independent of it.
 4. Which mixture weights (public vs owner pairs) — needs the R2 research
    digest (deleg_852868d3) as input.
+
+## Research digest appended 2026-12-30 (deleg_852868d3, 4 analysts, 79 pages fetched)
+The mixture-recipe got PUBLISHED BACKING, with numbers:
+- Cross-encoder is the right seat: 1,215-run factorial study (arXiv 2607.24688) —
+  cross-encoders keep a consistent advantage; generative matchers beat them only
+  under distribution shift. Ditto (arXiv 2004.00584) fine-tuned PLM hit F1 96.5
+  matching 789K x 412K REAL COMPANY records — the direct analog of our seat.
+- Fine-tuning ONE set is measurably bad: fine-tuned matchers lose 22–61 F1 on
+  cross-dataset transfer (arXiv 2310.11244); on unseen products DeepMatcher
+  −16 F1, word-co-occurrence −40 F1, ALL models <0.9 F1 (WIMS2020, Peeters).
+  Cure = noisy web-cluster intermediate training (Peeters DI2KG2020: >90 F1 on
+  unseen WITHOUT fine-tune) + mixed-corpus pool + active learning: 500–2,000
+  AL-picked pairs per new domain beat fully-supervised budgets (ALMatcher,
+  Battleship). LLM-as-teacher labeling of a whole training set: ~$6–8 (arXiv
+  2606.28823), students 34–459x faster than the teacher.
+- Calibration is mandatory before ANY threshold: PLM matchers overconfident
+  (ECE up to 0.055), temperature scaling −24% ECE (arXiv 2509.19557); Platt on
+  disjoint split <2–3k pairs, isotonic above; threshold = bootstrap LOWER bound
+  of precision ≥ 0.933 (our over-merge law ⇒ pessimistic bound).
+- Concrete build path (license-clean): sentence-transformers CrossEncoder API +
+  BAAI/bge-reranker-v2-m3 (Apache-2.0, JSONL pair fine-tune entrypoints in
+  FlagEmbedding) or ms-marco-MiniLM/jina-reranker-v1 (Apache-2.0) for sub-100ms;
+  Ditto serialization (COL/VAL fields, pair-TSV) + hard-negative augmentation;
+  pre-fine-tune on WDC Products + ER-Magellan mix, owner labels second stage;
+  serve via `vllm serve <ckpt> --runner pooling` → /v1/score + /v1/rerank =
+  EXACTLY the surface our LiteLLM gateway already consumes.
+- LICENSE WARNING for the current production seat: jina-reranker-v2/v3/v3.5 are
+  CC-BY-NC-4.0 (non-commercial; commercial use only via Jina cloud/marketplace).
+  We are self-hosting v3.5 internally today — OWNER must be aware (internal use
+  may be defensible, a commercial product shipping it is not). Apache alternatives
+  measured-ready: bge-reranker-v2-m3, gte-multilingual-reranker-base, jina-v1.
+- Persian: RESEARCH CONFIRMS the correction — NO public benchmark tests Persian-
+  script vs Latin-transliterated matching; jina-v3's tuned-language list omits
+  fa entirely; ecosystem solves it as PREPROCESSING (GlobalVoice-fa transliteration
+  corpus, 9.8M Finglish→Persian pairs, ALA-LC tables). Plan: half-space/ZWNJ +
+  transliteration-folded name variants fed alongside originals; build our own
+  Persian↔Latin gate fixture before ever claiming Persian support.
+- Anti-pattern confirmed: 'profile accretion' (arXiv 2611.22485) — showing an LLM
+  judge more cluster members makes it merge more similarly-named companies; our
+  pair-only input + code-decides law is the right defense.
+- Negative result kept honest: 'mEHR' could not be resolved to any public
+  repo/model/paper; excluded.
