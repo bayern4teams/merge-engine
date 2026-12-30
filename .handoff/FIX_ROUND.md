@@ -1887,3 +1887,17 @@ Infra finding (test-hygiene fix in this commit):
   under load; /home 213G free post-prune. Runbook §1 + §1.1 filled.
 - Network caveats at ship time: GitHub push + ghcr v0.1.1 push retried on
   TLS timeouts; commits 067af20/2df68dd/+ safe locally until pushed.
+
+## ER1M STAGING BENCHMARK — 2026-12-30 (owner-approved option A, throwaway pattern)
+Isolated `compose-bench` instance (port 7861, own overlay) against new disposable
+`bm_er1m_destination` in bench-pg (10.10.9.41:5405): 1,000,000 synthetic rows
+(COPY 1.3 s) with planted variants. RESULT: 38–63 s/op at 1M scale; warm==cold ⇒
+cost is per-query candidate scoring (`candidates_for()` scores every row sharing
+any token, no frequency/cap guard before WNP), rebuild+2GiB saturation is a second
+finding; Postgres idle. Safety: AMBIGUOUS everywhere, 0/10 look-alike exposure,
+0 errors. recall@10 on planted variants 5/10. VERDICT: 1M-row destinations
+UNSUPPORTED until FIX-60-class work (incremental index + capped meta-blocking);
+small-store floors unchanged (~60 ms/op, 214 MiB). Artifact:
+tests/eval/er1m_staging_last.json (verbatim), runs/ copy on bench box. Cleanup done
+per storage law: DB dropped, container removed, CSVs/overlays/scripts deleted on
+both boxes.

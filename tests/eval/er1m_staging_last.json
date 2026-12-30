@@ -1,0 +1,60 @@
+{
+ "benchmark": "er1m_staging",
+ "date": "2026-12-30",
+ "git_sha": "2ee1d90",
+ "run_kind": "owner-approved throwaway staging benchmark (isolated instance; live service untouched)",
+ "setup": {
+  "image": "ghcr.io/bayern4teams/merge-engine/er:v0.1.1 (isolated compose-bench container, port 7861)",
+  "destination": "10.10.9.41:5405 bm_er1m_destination (bench-pg, trust, disposable; DB + CSV deleted after run)",
+  "rows_seeded": 1000000,
+  "seed_load_seconds": 1.3,
+  "planted": {"must_match_variants": 100, "lookalike_negatives": 50},
+  "matching_knobs": "production overlay parity: rerank_mode=auto_merge_only, rerank_auto_merge=0.77",
+  "mem_limit": "2g"
+ },
+ "round1_resolve_mutating": {
+  "captured_probes": [
+   {"id": "m7", "decision": "AMBIGUOUS", "wall_s": 54.87},
+   {"id": "m8", "decision": "AMBIGUOUS", "wall_s": 44.07},
+   {"id": "m9", "decision": "AMBIGUOUS", "wall_s": 59.73},
+   {"id": "m10", "decision": "AMBIGUOUS", "wall_s": 38.12},
+   {"id": "m11", "decision": "AMBIGUOUS", "wall_s": 50.06},
+   {"id": "m12", "decision": "AMBIGUOUS", "wall_s": 56.94}
+  ],
+  "server_committed_items": 14,
+  "note": "driver client-timeout 60s aborted the run at item ~15; earlier probe lines were lost to a tail window on the capture, NOT to the service. Throughput phase (6000 ops) never started: at 38-60 s/op it could not complete in any reasonable window and would measure the same O(N) path repeatedly.",
+  "decisions": "AMBIGUOUS everywhere; zero auto-merges; zero errors (all captured items HTTP 200)"
+ },
+ "round2_search_readonly": {
+  "cold_first_ms": 42496,
+  "warm_ms_all": [38491, 54412, 45888, 50136, 62763, 43384, 40215, 43313, 42423, 58875],
+  "warm_p50_ms": 44636,
+  "conclusion": "warm == cold => full-table rebuild is NOT the dominant cost; per-query candidate scoring is",
+  "planted_recall_at_10_must_match": {"hit": 5, "miss": 5, "of": 10},
+  "lookalikes_surfacing_planted_original": {"hit": 0, "of": 10},
+  "note": "search-item 'decision' key is absent by shape (candidates only); correctness read from candidate lists"
+ },
+ "resources": {
+  "api_container": "pinned at the 2 GiB mem_limit throughout; never OOM-killed",
+  "bench_pg": "213 MiB, ~0% CPU - Postgres never a bottleneck",
+  "small_store_floor_for_comparison": "~60 ms/op sequential, RSS ~214 MiB flat (deploy 2026-12-30, small destination)"
+ },
+ "root_cause": {
+  "code": "src/orchestrator/er_service.py",
+  "findings": [
+   "rebuild_index(): SELECT of the WHOLE destination table + Python re-tokenization, invalidating on every created row (matters for memory + mutation latency)",
+   "candidates_for(): scores EVERY row sharing ANY query token in Python with no token-frequency cap and no candidate-count cap before the WNP cut - degenerate at high token frequency (this data: 30-word name pool => ~33k rows per token; real corpora are Zipf but still unbounded)"
+  ],
+  "class": "FIX-60-class product work: incremental index maintenance + frequency/cap-guarded meta-blocking (or DB-side trigram prefilter) + re-gate at scale"
+ },
+ "verdict": {
+  "safety": "fail-safe confirmed: degraded scale => AMBIGUOUS (human path), never false merges (0/10 look-alike exposure)",
+  "capability": "1,000,000-row destination is UNSUPPORTED by the current index architecture: 38-63 s/op and recall@10 50% on name variants; the 2 GiB budget is saturated",
+  "supported_today": "small destinations: ~60 ms/op, RSS flat (measured at deploy)",
+  "claim_law": "report measured floors; never claim 'deployed at scale'"
+ },
+ "caveats": [
+  "synthetic seed amplifies token degeneracy (30-word pool); real names are Zipf-distributed - the unbounded candidate set is the product flaw, the exact latencies here are a pessimistic bound",
+  "single deterministic seed (20261230), sequential client, n=6 mutating + 21 readonly operations captured"
+ ]
+}
