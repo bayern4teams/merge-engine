@@ -1901,3 +1901,30 @@ small-store floors unchanged (~60 ms/op, 214 MiB). Artifact:
 tests/eval/er1m_staging_last.json (verbatim), runs/ copy on bench box. Cleanup done
 per storage law: DB dropped, container removed, CSVs/overlays/scripts deleted on
 both boxes.
+
+## OWNER RATIFICATIONS 2026-12-30 (post-CTO-brief) — scope of fix-round 4 SECOND HALF
+1. NO-HUMAN MERGE PATH (critical, confirmed by example): at runtime every
+   merge/no-merge pair terminates in the automated system. Gray band or model
+   down => NOT-the-same (query keeps/becomes its own entity). AMBIGUOUS as a
+   terminal merge state and merge-review tickets leave the resolve contract;
+   candidates may remain as machine-readable hints only. Fail-closed on error.
+2. UI toggle (merge-engine app): "human in merge decisions" default OFF;
+   when ON, choices become the labeling faucet for future training data.
+   ER SERVICE: never human, no toggle. Labeling loop stays human.
+3. Gate becomes binary: the 23 human-review pairs exported to
+   tests/eval/gate23_relabel_2026-12-30.csv for owner to mark same/separate.
+4. Model evaluation host: pagani@10.10.9.47 (noro4tech, RTX 4090 24G ~6.5G
+   used; er-embed/er-rerank/er-gateway/litellm/vllm-sr live; er-vela.service
+   present). LAWS on .47: delete NOTHING; every important decision owner-
+   approved; NEVER touch llama-qwen services; work under /opt/er-inference
+   following its existing structure (models/ empty, HF cache under cache/
+   huggingface, docs/MODEL_PROVENANCE.md pins + LICENSES.md + PREFLIGHT.md,
+   tests/decision harness, scripts/preflight.sh etc.); downloads follow the
+   existing placement conventions.
+5. CTO brief absorbed (339-gate floor 0.933; phases 1-6; candidates OpenX/
+   DeeAxe/Medallion; codebase audit §6 — our own er1m findings (unbounded
+   candidates_for + rebuild-all) are the §6A/§6B evidence). Second half of
+   fix round 4 = FIX-60 + calibration layer + candidate evaluation on the
+   gate + UI toggle + contract change (item 1) + no-human resolve semantics,
+   gated by the same law: tests first, gate-derived thresholds, full suite
+   green per push.
