@@ -2122,3 +2122,11 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   the key-read probe was consent-blocked; no retry per law. Bench :7862
   carries the identical code path provenance (29 exact_match, 11
   rerank_rejected receipts).
+- Latency receipts (bench :7862, v0.1.6, post-swap): fresh single 114 ms,
+  exact-twin MATCHED(exact_match=true) 125 ms, warm batch10 72 ms/pair. The
+  24 ms/pair v0.1.1 floor was measured WITHOUT the reranker ever running on
+  HTTP; honest cost of the ratified pipeline is ~70-125 ms/item LAN-side.
+- Cleanup law: benchmark@.41 /tmp/appcheck removed. develop@.42 temp removal
+  was CONSENT-BLOCKED (not retried per law) — /tmp/erbld build contexts and
+  two stray files remain there pending owner GO. GitLab mirror still
+  unreachable (empty ls-remote); origin verified.
