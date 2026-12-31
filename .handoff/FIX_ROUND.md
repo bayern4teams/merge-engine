@@ -1996,3 +1996,28 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   NOT the 24 GB the CTO brief assumed; GPU ~18 GB free of 24. Big-RAM
   loads use mmap/low-CPU path or CPU fallback; live-service interference
   is probed (er-rerank latency before/after every scoring run).
+
+## APPCHECK 2026-12-31 — real-app validation on diffbot + zoominfo + combination (owner-ordered)
+- Sources (read-only extraction, .41 bench-pg): diffbot 3,941 company rows + zoominfo 7,716 rows;
+  400+400 sample -> combined 600-row destination store. Full cross-source dup scan over the
+  ENTIRE overlap found only 4 true near-duplicate pairs: the two vendors' portfolios are largely
+  DISJOINT — combination value is coverage, not duplicate density (honest finding).
+- Isolated bench stack `er-appcheck` on .42 (own compose project, port 10.10.9.42:7862, own new
+  secrets, same v0.1.1 image + green-gate knobs). Live `er-service` untouched.
+- 175 probes driven end-to-end (4 real combos, 21 planted variants, 10 look-alikes, 140 fresh):
+  ~24 ms/pair floor. Mechanical verdicts: planted MATCHED 14/21; combos MATCHED 0/4 (3 AMBIGUOUS,
+  1 CREATED); look-alikes: 10/10 AMBIGUOUS (no false merges); fresh: 95 CREATED, 7 MATCHED,
+  38 AMBIGUOUS.
+- CRITICAL deployment gap: the running image v0.1.1 PREDATES the ratified no-human contract —
+  the deployed service still terminates the gray band as AMBIGUOUS/human-review, exactly the
+  behavior the owner ratified away. FIX-60 + no-human + docs are NOT live until the image moves.
+- v0.1.2 built on .42 FROM the v0.1.1 layers (Docker Hub egress blocked -> two-stage rebuild
+  owed; reconstructed docker/Dockerfile.er committed). Image staged locally on .42.
+  SWAP + bench-data reset is consent-blocked (destructive TRUNCATE chain timed out unanswered,
+  per consent law not retried). Owner GO needed: repoint ER_IMAGE, restart api, reseed 600 rows,
+  rerun probes (non-destructive to live stack; bench tables only).
+- Multi-agent line-by-line audit of the 120 captured decision lines dispatched (5 agents:
+  dup/miss 11, fresh-MATCHED 7, planted pairs 24, fresh-CREATED sample 40, fresh-AMBIGUOUS 38);
+  results land in .handoff consumers under /home/bayern/gate-eval-mirror/audit-*-result.jsonl.
+- Cleanup owed after owner decision: /tmp/appcheck*, /tmp/erbld on .42; /tmp/appcheck* on .41;
+  tear down er-appcheck stack.

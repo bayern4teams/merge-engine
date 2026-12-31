@@ -1,0 +1,33 @@
+# ER service image build (parity with the shipped v0.1.x layout).
+# Stage 1 builds the site-packages prefix tree ONCE (layer-reusable: releases
+# that do not touch requirements reuse the cached /install layer, so only the
+# src/config layers are pushed/pulled — see skill docker-release-layering).
+# Stage 2 is the runtime: slim base + libpq5 + curl (healthcheck) only.
+#
+# NOTE: when Docker Hub egress is blocked on the build host, the pragmatic
+# fallback used for v0.1.2 was `FROM ghcr.io/bayern4teams/merge-engine/er:v0.1.1`
+# + COPY src/ + COPY config/config.yaml. That keeps dependency parity but is
+# NOT the release line — a proper two-stage build from this file is owed the
+# first time Hub egress works. See .handoff/FIX_ROUND.md ledger 2026-12-31.
+
+FROM python:3.11.18-slim-trixie AS wheelbld
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt /req.txt
+RUN pip install --no-cache-dir --prefix /install -r /req.txt
+
+FROM python:3.11.18-slim-trixie
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app
+WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libpq5 curl \
+    && rm -rf /var/lib/apt/lists/* && apt-get clean
+COPY --from=wheelbld /install /usr/local
+COPY pyproject.toml ./
+COPY config/config.yaml config/config.yaml
+COPY src/ src/
+RUN groupadd -r eruser && useradd -r -g eruser -d /app -s /sbin/nologin eruser
+USER eruser
+EXPOSE 7860
+CMD ["python","-m","src.main","--mode","gradio","--port","7860"]
