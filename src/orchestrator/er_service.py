@@ -1401,13 +1401,7 @@ class ErService:
             out["_status"] = 200
             return out
         if decision == "MATCHED":
-            return {
-                "decision": "MATCHED",
-                "id": verdict["id"],
-                "score": verdict["score"],
-                "matched_fields": verdict["matched_fields"],
-                "_status": 200,
-            }
+            return _matched_answer(verdict)
         # CREATED through the create path (P21e step 6).
         return self.create_entity(entity_type, tdef, item, reason=None)
 
@@ -2210,3 +2204,30 @@ __all__ = [
     "serialize_model",
     "utcnow",
 ]
+
+
+_TIER_ANSWER_FIELDS = ("exact_match", "rerank_score", "rerank_rejected")
+
+
+def _matched_answer(verdict: dict[str, Any], **extra: Any) -> dict[str, Any]:
+    """MATCHED answer for the HTTP contract (§5.2 additive fields).
+
+    Carries the verification-tier provenance (exact_match / rerank_score /
+    rerank_rejected) from the verdict: an E2E on the deployed bench app
+    (v0.1.4, appcheck re-drive) found decide() rebuilding the answer from
+    scratch and silently dropping the audit fields the client guide
+    documents. Field order and names keep the pre-helper byte format for
+    verdicts without tier provenance.
+    """
+    out: dict[str, Any] = {
+        "decision": "MATCHED",
+        "id": verdict["id"],
+        "score": verdict["score"],
+        "matched_fields": verdict.get("matched_fields") or [],
+    }
+    for f in _TIER_ANSWER_FIELDS:
+        if f in verdict:
+            out[f] = verdict[f]
+    out.update(extra)
+    out["_status"] = 200
+    return out

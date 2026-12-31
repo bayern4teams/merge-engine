@@ -265,3 +265,32 @@ def test_scale_knobs_empty_when_config_unreadable(monkeypatch):
 
     monkeypatch.setattr("src.utils.config_loader.load_raw_config_dict", boom)
     assert er._scale_knobs() == {}
+
+
+def test_matched_answer_carries_tier_provenance() -> None:
+    """E2E regression: decide() rebuilds the MATCHED answer; it must not
+    drop the tier fields the client guide documents (v0.1.4 finding)."""
+    from src.orchestrator.er_service import _matched_answer
+
+    plain = _matched_answer({"id": "r1", "score": 0.9, "matched_fields": ["name"]})
+    assert plain == {
+        "decision": "MATCHED",
+        "id": "r1",
+        "score": 0.9,
+        "matched_fields": ["name"],
+        "_status": 200,
+    }
+    tiered = _matched_answer(
+        {
+            "id": "r1",
+            "score": 0.9,
+            "matched_fields": ["name"],
+            "exact_match": True,
+            "rerank_score": 0.81,
+        },
+        reason="MATCH_APPEARED",
+    )
+    assert tiered["exact_match"] is True
+    assert tiered["rerank_score"] == 0.81
+    assert tiered["reason"] == "MATCH_APPEARED"
+    assert "rerank_rejected" not in tiered
