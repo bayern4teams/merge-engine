@@ -2077,3 +2077,38 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   (Hunter/Ligado), domain-variant (Ports Petroleum) — the fine-tune agenda,
   not a threshold problem. 2 planted variants OFF-matched were verify-rejected
   (model strictness on one-sided-website pairs) — accepted cost of P=1.0.
+
+## E2E DEPLOY + FIX WAVE — owner GO 2026-12-31 ("this is yours, completely deploy and fix")
+- Bench stack er-appcheck swapped v0.1.1 -> v0.1.3..v0.1.6 (owner-GO approvals;
+  postgres/mongo/registries untouched; live er-service stack untouched so far).
+- E2E on the deployed app caught TWO real defects the unit suite could not:
+  1. `_scale_knobs()` called .get() on the Pydantic Config and silently
+     returned {} -> EVERY resolve 500'd; FIX-60 knobs were ALSO inert on the
+     HTTP path the same way the reranker had been. Fixed d793455: read
+     load_raw_config_dict() (raw merged base+overlay), loud warning replaces
+     the silent empty fallback, +2 regression tests.
+  2. decide() rebuilt MATCHED/CREATED answers from scratch and dropped the
+     tier provenance the client guide already documents. Fixed ed0ffba
+     (_matched_answer) + 4cb484d (CREATED carries rerank_rejected/
+     unmerged_candidates/differing_fields only when the tier produced them —
+     knob-off answers stay byte-identical). Lesson for the repo: contract
+     answers must be assembled, not re-typed.
+- FINAL MEASURED 175-probe E2E (v0.1.6, real HTTP, gateway reranker live,
+  audit-adjudicated truth):
+  * AMBIGUOUS lines: 0 (contract holds end-to-end).
+  * exact_match provenance: 29; rerank_rejected provenance: 11; every merge
+    and every model-rejection now carries its receipt.
+  * Fresh audited 78 vs line-by-line audit truth: false merges 0 (was 5),
+    true merges 12/12 (was 0 — the 12 DISH re-acquisitions v0.1.1 deferred),
+    new-company correct 66/66, missed 0.
+  * Look-alikes: 10/10 correctly CREATED. Planted perturbations: 17/21
+    MATCHED; the 4 residual are typo/ampersand classes = fine-tune agenda.
+  * Cross-source real duplicates (combos): Hunter + Ligado still missed
+    (brand-alias class, rerank-verify cannot see alias); DISH-retailer and
+    meglobe correctly separate per audit.
+  * Precision on all audited lines: 1.000 (F0.5 upper-class); recall on the
+    35 audit-true duplicate lines: 29/35 = 0.829 (6 misses: 4 planted
+    typo/amp + 2 combo alias).
+  * Latency: fresh single-item resolve ~24 ms floor unchanged; 10-item batch
+    with verify-path 70-73 ms/pair (reranker now genuinely consulted on
+    HTTP — the 24 ms v0.1.1 figure was fake, the reranker never ran there).
