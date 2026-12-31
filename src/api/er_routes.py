@@ -113,6 +113,18 @@ def _scale_knobs() -> dict[str, Any]:
     ):
         if cfg_key in s:
             out[ctor] = s[cfg_key]
+    # audit-tier knobs (appcheck 2026-12-31): live under `matching:` — the
+    # section the deployed overlay already uses for rerank thresholds.
+    m = cfg.get("matching") or {}
+    if m.get("er_exact_match_prepass"):
+        out["exact_match_prepass"] = True
+    rv = m.get("er_rerank_verify")
+    if isinstance(rv, dict) and rv:
+        out["rerank_verify"] = {
+            "client_config": cfg.get("reranker") or {},
+            "auto_merge": rv.get("auto_merge"),
+            "max_pairs": rv.get("max_pairs"),
+        }
     return out
 
 

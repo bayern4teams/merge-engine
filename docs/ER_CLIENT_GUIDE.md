@@ -55,6 +55,7 @@ Per-item answers:
 - `{"decision":"MATCHED","id":"...","score":0.94,"matched_fields":[...]}` — already known; use `id`.
 - `{"decision":"AMBIGUOUS",...}` — **no longer emitted by the deployed service.** Owner ruling 2026-12-30 (ratified): the ER service has no human in the merge/no-merge path. Anything a human used to adjudicate — the gray band (`review` ≤ score < `auto_match`) or two+ candidates over `auto_match` — now terminates as `CREATED` with `unmerged_candidates` (machine-readable hints; the rows were NOT merged) and `differing_fields`. A missed duplicate can be machine-merged later when stronger evidence arrives; a false merge cannot be un-mixed, so ties split.
   The `AMBIGUOUS`/`review_ticket` flow survives only behind the merge-engine app's opt-in human toggle (default OFF), which the ER service never enables.
+- **Verification tiers (amendment 2026-12-31, both optional and off unless your overlay enables them):** with `matching.er_exact_match_prepass: true` a byte-equal normalized name + equal-or-both-absent domain matches immediately (`"exact_match": true` in the answer). With `matching.er_rerank_verify: {auto_merge: <gate number>}` every over-threshold candidate is confirmed by the pinned reranker before a `MATCHED` stands: exactly one confirmed → `MATCHED` with `rerank_score`; none/multiple/model-down → `CREATED` with `rerank_rejected` (never a merge on model failure). Clients should treat `exact_match`, `rerank_score`, and `rerank_rejected` as additive informational fields.
 
 Items are independent: one bad item never fails the batch.
 

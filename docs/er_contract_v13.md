@@ -1,6 +1,8 @@
 # Entity Resolution (ER) Service — Integration Contract v1.3
 
 > **Amendment 2026-12-30 (owner ruling, ratified):** the ER service runtime has NO human in the merge/no-merge decision path. `AMBIGUOUS` no longer terminates a resolve on the deployed service: the gray band and 2+-over-`auto_match` ties terminate as `CREATED` (fail-closed toward split) with `unmerged_candidates` machine hints; model-down/error never merges. The §5.4 human flow and `review_ticket` exist ONLY when the optional human merge path is explicitly enabled (the merge-engine app UI toggle, default OFF) — the ER service never enables it. Scores ride every answer for machine consumption.
+> **Amendment 2026-12-31 (verification tiers, appcheck line audit):** the deployed service MAY run two extra tiers, each behind an explicit config knob — both OFF keeps the ruling above byte-identical. (1) **exact-identity pre-pass**: a probe whose normalized name (case/whitespace/legal-suffix collapse) equals a candidate's AND whose domains are equal-or-both-absent terminates `MATCHED` deterministically, ties on smallest id — a code decision, not a model one. (2) **rerank verify**: over-`auto_match` candidates are confirmed by the pinned reranker at the gate-measured threshold; exactly one confirmed candidate -> `MATCHED` (annotated `rerank_score`); zero, several, or model failure -> `CREATED` fail-closed (annotated `rerank_rejected`). `AMBIGUOUS` remains impossible in the no-human service.
+
 
 | | |
 | :--- | :--- |

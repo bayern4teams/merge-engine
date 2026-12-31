@@ -2,8 +2,8 @@
   "fixture": "replay_c458.json",
   "pairs_scored": 339,
   "failures": 0,
-  "wall_seconds": 2.49,
-  "ms_per_pair": 7.35,
+  "wall_seconds": 7.86,
+  "ms_per_pair": 23.2,
   "precision_floor": 0.933,
   "sweep": [
     {

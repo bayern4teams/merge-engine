@@ -2042,3 +2042,38 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   with gate receipt before any deployment. Jina threshold 0.77 stays pinned meanwhile.
 - Latent trap recorded: P76 (one-digit-different phone) sits at 0.7284 — any future threshold
   lowering below ~0.73 risks it. No threshold lowering without gate.
+
+## TIER IMPLEMENTATION 2026-12-31 — audit findings fixed in code (both knobs, DEFAULT OFF)
+- ROOT CAUSE (defect class, like the v0.1.0 MCP-init bug): the reranker was wired
+  ONLY into the MCP resolve_entities tool; the HTTP ER service never called it, so
+  the deployed `matching.rerank_*` overlay knobs were silently inert there.
+- New constructor knobs on ErService (config under `matching:`):
+  `er_exact_match_prepass: true` -> Tier 1 exact-identity pre-pass (normalized-name
+  equality + equal-or-both-absent domain; deterministic MATCHED, tie -> min id;
+  audit class 1: 12/38 AMBIGUOUS lines were byte-identical duplicates).
+  `er_rerank_verify: {auto_merge: 0.77}` -> Tier 2 rerank VERIFY at the gate-
+  measured threshold; exactly one over-threshold candidate survives -> MATCHED
+  (+rerank_score); zero/many/model-down -> CREATED fail-closed (+rerank_rejected).
+  Without auto_merge the tier REFUSES to run (D-53), loudly. Audit class 2: 5/7
+  fresh MATCHED were false merges (chapter-vs-national, retailer-vs-brand).
+- Serialization for the verify call: "name | website-or-dash" (the domain is the
+  evidence the audited false merges turned on). NOTE (honest): the 0.77 threshold
+  was gate-measured on name|address fixture text; re-measurement on name|website
+  shape happens in the appcheck rerun (consent-blocked pending owner GO) — the
+  knob stays OFF on the LIVE stack until that rerun prints the receipt.
+- Contract amendment 2026-12-31 + client-guide paragraph added; additive answer
+  fields exact_match / rerank_score / rerank_rejected documented.
+- Tests: tests/unit/test_er_verify_tiers.py — 13 new (RED first, then green):
+  pre-pass identity/suffix/domain-conflict/tie-break, verify approve/reject/tie-
+  resolve/model-down-fail-closed/no-threshold-refusal, knob-off byte-identity.
+- Full suite at this commit: see next line (filled at commit time).
+- MEASURED effect (offline replay of the 175 audit-adjudicated probes through the
+  real decide() path, gateway jina-reranker-v3.5 live for Tier 2):
+  knob-OFF: P 0.7619 / R 0.4324 / F0.5 0.6612 (5 false merges = the audited
+  chapter/retailer class) -> tiers ON: P 1.0000 / R 0.7027 / F0.5 0.9220, zero
+  false merges, +10 net true merges. Honest caveats: 3 of the 11 remaining FNs
+  are min-id tie-breaks onto OTHER byte-identical destination rows (arguably
+  correct merges); remaining hard FN classes = typo, '&'/'and', brand-alias
+  (Hunter/Ligado), domain-variant (Ports Petroleum) — the fine-tune agenda,
+  not a threshold problem. 2 planted variants OFF-matched were verify-rejected
+  (model strictness on one-sided-website pairs) — accepted cost of P=1.0.

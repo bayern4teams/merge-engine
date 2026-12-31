@@ -240,6 +240,11 @@ class MatchingConfig(BaseModel):
     # c458 gate is auto_merge_only; the thresholds are deliberately UNSET
     # until that gate measures them (dispatch S3 / D-53 law).
     rerank_mode: Literal["", "sort_only", "auto_merge_only", "auto_decide"] = ""
+    # ER-service HTTP decision tiers (appcheck 2026-12-31 line audit). Both
+    # absent/false = byte-identical to the ratified no-human contract; the
+    # deploy overlay enables them only with gate-measured values (D-53).
+    er_exact_match_prepass: bool = False
+    er_rerank_verify: dict[str, Any] | None = None
     # Wall-time cage: pairs reranked per run (0 = unbounded, for the
     # full-band coverage benchmark only). Default sized so the rerank tier
     # stays far under 10% of the LLM tier's wall time (plan S3.2).

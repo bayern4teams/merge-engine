@@ -20,6 +20,7 @@ import contextlib
 import hashlib
 import json
 import logging
+import re
 import secrets
 import threading
 import time
@@ -53,6 +54,70 @@ MAX_ITEM_BYTES = 64 * 1024
 # fitted model, so there is nothing to fit these to — they are published as
 # provisional in /v1/entity-types, never presented as calibrated.
 PROVISIONAL_THRESHOLDS = {"auto_match": _AUTO_MATCH, "review": _AUTO_EXCLUDE}
+
+# ── audit-driven verification tiers (appcheck 2026-12-31) ────────────────
+# Exact-identity normalization: legal-suffix tokens that vendor feeds swap
+# freely (the line audit verified "Southern Alarm" == "Southern Alarm LLC").
+_LEGAL_SUFFIXES = frozenset(
+    {
+        "inc",
+        "llc",
+        "ltd",
+        "limited",
+        "co",
+        "corp",
+        "corporation",
+        "plc",
+        "gmbh",
+        "ag",
+        "bv",
+        "nv",
+        "srl",
+        "spa",
+        "pty",
+        "jsc",
+        "ojsc",
+    }
+)
+
+
+def _name_key(name: Any) -> str:
+    s = re.sub(r"[^a-z0-9]+", " ", str(name or "").casefold()).strip()
+    toks = s.split()
+    while toks and toks[-1] in _LEGAL_SUFFIXES:
+        toks = toks[:-1]
+    return " ".join(toks)
+
+
+def _domain_key(website: Any) -> str:
+    w = str(website or "").strip().casefold()
+    for cut in ("https://", "http://", "www."):
+        if w.startswith(cut):
+            w = w[len(cut) :]
+    return w.strip("/ ")
+
+
+def _pair_text(attributes: dict[str, Any]) -> str:
+    """Deterministic rerank serialization: 'name | website-or-dash', the
+    audited shape (domain is the discriminating evidence the name-only text
+    lacked). No name field -> sorted scalar join (code-decided, no LLM)."""
+    name = attributes.get("name")
+    if not name:
+        parts = [
+            f"{k}={attributes[k]}"
+            for k in sorted(attributes)
+            if isinstance(attributes[k], (str, int, float, bool))
+        ]
+        return " ".join(parts)
+    return f"{name} | {_domain_key(attributes.get('website')) or '-'}"
+
+
+def _make_reranker_client(config: Any) -> Any:
+    """Monkeypatch seam for tests; real client lives in embedding_client."""
+    from src.llm.embedding_client import RerankerClient
+
+    return RerankerClient(config)
+
 
 ENRICHMENT_ORIGIN = "enrichment_engine"
 
@@ -238,6 +303,8 @@ class ErService:
         index_freshness_probe: bool = False,
         index_max_age_s: float | None = None,
         human_merge_path: bool = False,
+        exact_match_prepass: bool = False,
+        rerank_verify: dict[str, Any] | None = None,
     ):
         self.conn = connector
         self._types_provider = entity_types_provider
@@ -261,6 +328,25 @@ class ErService:
         self.blocking_max_candidates = blocking_max_candidates
         self.index_freshness_probe = bool(index_freshness_probe)
         self.index_max_age_s = index_max_age_s
+        # Audit-tier knobs (appcheck 2026-12-31 line audit). Both OFF at
+        # default = byte-identical to the ratified no-human contract.
+        self.exact_match_prepass = bool(exact_match_prepass)
+        self._rv: dict[str, Any] | None = None
+        if isinstance(rerank_verify, dict) and rerank_verify:
+            th = rerank_verify.get("auto_merge")
+            if th is None:
+                # D-53: a verify tier without its gate-measured threshold
+                # REFUSES to run (loudly) — the legacy path keeps serving.
+                logger.warning(
+                    "rerank_verify configured WITHOUT auto_merge — tier refused; "
+                    "thresholds come only from the gate measurement (D-53 law)."
+                )
+            else:
+                self._rv = {
+                    "client_config": rerank_verify.get("client_config") or {},
+                    "auto_merge": float(th),
+                    "max_pairs": int(rerank_verify.get("max_pairs") or 10),
+                }
         self._types: dict[str, TypeState] = {}
         # In-process write serialization: FastAPI runs the sync route
         # handlers on a thread pool, and two threads sharing this service
@@ -664,14 +750,47 @@ class ErService:
         # terminates as NOT-the-same (CREATED) — fail-closed toward split,
         # recoverable later by machine when stronger evidence arrives. The
         # competing rows ride along as machine-readable hints only.
+        # Tier 1 — exact-identity pre-pass (knob, appcheck audit class 1):
+        # byte-equal normalized name AND equal-or-both-absent domain is a
+        # CODE decision, never model noise. Ties among identical destination
+        # rows break on smallest id (deterministic, documented).
+        if self.exact_match_prepass:
+            pk = _name_key(item.get("attributes", {}).get("name"))
+            pd = _domain_key(item.get("attributes", {}).get("website"))
+            if pk:
+                hits = [
+                    c
+                    for c in candidates
+                    if _name_key(c["attributes"].get("name")) == pk
+                    and _domain_key(c["attributes"].get("website")) == pd
+                ]
+                if hits:
+                    top = min(hits, key=lambda c: str(c["id"]))
+                    return {
+                        "decision": "MATCHED",
+                        "id": top["id"],
+                        "score": top["score"],
+                        "exact_match": True,
+                        "matched_fields": matched_fields(item, top["attributes"]),
+                    }
         if len(over) == 1:
             top = over[0]
+            if self._rv is not None:
+                return self._rerank_verify(item, over, differing)
             return {
                 "decision": "MATCHED",
                 "id": top["id"],
                 "score": top["score"],
                 "matched_fields": matched_fields(item, top["attributes"]),
             }
+        # Tier 2 — rerank verify (knob, appcheck audit class 2): the ratified
+        # rule CREATEDs indistinguishable over-threshold ties; the gate-
+        # measured model may make them DISTINGUISHABLE. Exactly one candidate
+        # at/over the gate threshold is a single machine-verified match — a
+        # code decision under the ratified threshold, not a human tiebreak.
+        # Two or zero survivors keep CREATED.
+        if len(over) >= 2 and self._rv is not None:
+            return self._rerank_verify(item, over, differing)
         if len(over) >= 2 or in_band:
             return {
                 "decision": "CREATED",
@@ -680,6 +799,71 @@ class ErService:
                 "differing_fields": differing,
             }
         return {"decision": "CREATED", "candidates_below_review": len(candidates)}
+
+    def _rerank_verify(
+        self,
+        item: dict[str, Any],
+        over: list[dict[str, Any]],
+        differing: list[str],
+    ) -> dict[str, Any]:
+        """Verify every over-threshold candidate with the pinned reranker at
+        the gate-measured threshold; model failure NEVER passes a pair
+        (fail-closed CREATED per the owner no-human ruling)."""
+        assert self._rv is not None
+        rv = self._rv
+        q = _pair_text(item.get("attributes", {}))
+        work = over[: rv["max_pairs"]]
+        scores: list[float | None] = []
+        client = None
+        try:
+            client = _make_reranker_client(rv["client_config"])
+            for c in work:
+                try:
+                    ranked = client.rerank(q, [_pair_text(c["attributes"])])
+                    scores.append(round(float(ranked[0][1]), 4) if ranked else None)
+                except Exception as exc:
+                    logger.warning("rerank_verify call failed (%s) — pair fails closed", exc)
+                    scores.append(None)
+        except Exception as exc:
+            logger.warning("rerank_verify client unusable (%s) — every pair fails closed", exc)
+            scores = [None] * len(work)
+        finally:
+            if client is not None:
+                with contextlib.suppress(Exception):
+                    client.close()
+        rejected = [
+            {"id": c["id"], "score": s}
+            for c, s in zip(work, scores, strict=True)
+            if s is None or s < rv["auto_merge"]
+        ]
+        passed = [
+            c for c, s in zip(work, scores, strict=True) if s is not None and s >= rv["auto_merge"]
+        ]
+        if len(passed) == 1:
+            top = passed[0]
+            idx = work.index(top)
+            return {
+                "decision": "MATCHED",
+                "id": top["id"],
+                "score": top["score"],
+                "rerank_score": scores[idx],
+                "matched_fields": matched_fields(item, top["attributes"]),
+            }
+        if len(over) >= 2:
+            return {
+                "decision": "CREATED",
+                "candidates_below_review": 0,
+                "unmerged_candidates": over[:10],
+                "differing_fields": differing,
+                "rerank_rejected": rejected or [{"id": c["id"], "score": None} for c in over],
+            }
+        return {
+            "decision": "CREATED",
+            "candidates_below_review": 0,
+            "unmerged_candidates": over[:10],
+            "differing_fields": differing,
+            "rerank_rejected": rejected,
+        }
 
     def _extension_state(self, entity_type: str, tdef: dict[str, Any]) -> TypeState:
         """Rows for the extension store read live from their Mongo (D-62).
