@@ -1403,7 +1403,20 @@ class ErService:
         if decision == "MATCHED":
             return _matched_answer(verdict)
         # CREATED through the create path (P21e step 6).
-        return self.create_entity(entity_type, tdef, item, reason=None)
+        created = self.create_entity(entity_type, tdef, item, reason=None)
+        # Verify-tier provenance rides along on the CREATED answer ONLY
+        # when the tier produced it — knob-off verdicts never carry these
+        # keys, so their answers stay byte-identical (§5.2 additive fields).
+        if "rerank_rejected" in verdict:
+            for f in (
+                "rerank_rejected",
+                "unmerged_candidates",
+                "differing_fields",
+                "candidates_below_review",
+            ):
+                if f in verdict:
+                    created[f] = verdict[f]
+        return created
 
     def _apply_choice(
         self,
