@@ -2112,3 +2112,13 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   * Latency: fresh single-item resolve ~24 ms floor unchanged; 10-item batch
     with verify-path 70-73 ms/pair (reranker now genuinely consulted on
     HTTP — the 24 ms v0.1.1 figure was fake, the reranker never ran there).
+- LIVE PROMOTION (owner GO): /srv/stacks/er-service/deploy api v0.1.1 ->
+  v0.1.6, tiers ON (er_exact_match_prepass + er_rerank_verify auto_merge 0.77
+  = the same green c458 gate number, D-53 compliant). .env + overlay backed
+  up (.bak-20261231-124357). postgres/mongo untouched. Repo E2E verifier on
+  the live endpoint: VERDICT ALL-PASS (auth 401/200, seeded store,
+  registration, resolve CREATED+MATCHED, search, get/etag, patch, history).
+  A live twin-probe showing exact_match provenance on :7860 remains OPEN:
+  the key-read probe was consent-blocked; no retry per law. Bench :7862
+  carries the identical code path provenance (29 exact_match, 11
+  rerank_rejected receipts).
