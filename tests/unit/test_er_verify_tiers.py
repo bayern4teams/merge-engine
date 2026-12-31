@@ -232,3 +232,36 @@ def test_verify_without_threshold_refuses_to_run(patch_client: Any) -> None:
     out = decide(s, [cand("c1", 0.95, "DAV", "")], name="DAV")
     assert out["decision"] == "MATCHED"  # refused knob = legacy path, loudly
     assert calls == []
+
+
+def test_scale_knobs_reads_raw_merged_dict_not_pydantic_model(monkeypatch):
+    """E2E regression (v0.1.3 500): _scale_knobs must map() over the RAW
+    merged config dict; the validated Pydantic Config has no .get and its
+    model_dump() cannot see the unmodelled er_scale: section."""
+    import src.api.er_routes as er
+
+    raw = {
+        "er_scale": {"human_path": False, "max_candidates": 40},
+        "matching": {
+            "er_exact_match_prepass": True,
+            "er_rerank_verify": {"auto_merge": 0.77, "max_pairs": 10},
+        },
+        "reranker": {"base_url": "http://rr:80/rerank"},
+    }
+    monkeypatch.setattr("src.utils.config_loader.load_raw_config_dict", lambda *a, **k: raw)
+    knobs = er._scale_knobs()
+    assert knobs["exact_match_prepass"] is True
+    assert knobs["blocking_max_candidates"] == 40
+    assert knobs["rerank_verify"]["auto_merge"] == 0.77
+    assert knobs["rerank_verify"]["client_config"] == {"base_url": "http://rr:80/rerank"}
+
+
+def test_scale_knobs_empty_when_config_unreadable(monkeypatch):
+    import src.api.er_routes as er
+
+    def boom(*a, **k):
+        msg = "no config"
+        raise FileNotFoundError(msg)
+
+    monkeypatch.setattr("src.utils.config_loader.load_raw_config_dict", boom)
+    assert er._scale_knobs() == {}

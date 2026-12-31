@@ -94,12 +94,21 @@ def _shared_mongo_db() -> Any:
 def _scale_knobs() -> dict[str, Any]:
     """FIX-60 destination-scale knobs from config `er_scale:` (ABSENT => all
     OFF => byte-identical pre-FIX-60 behavior; the deploy overlay sets
-    gate-measured values only)."""
-    try:
-        from src.mcp_server.server import _get_config
+    gate-measured values only).
 
-        cfg = _get_config() or {}
-    except Exception:
+    Reads the RAW merged dict (base + platform overlay), not the Pydantic
+    Config: `er_scale:` is deliberately unmodelled there, and the validated
+    model exposes no mapping API — E2E on the deployed app caught this
+    (v0.1.3 500: AttributeError 'Config' object has no attribute 'get').
+    """
+    try:
+        from src.utils.config_loader import load_raw_config_dict
+
+        cfg = load_raw_config_dict()
+    except Exception as exc:
+        logger.warning("scale/tier knobs unavailable (config unreadable): %s", exc)
+        return {}
+    if not isinstance(cfg, dict):
         return {}
     s = cfg.get("er_scale") or {}
     out: dict[str, Any] = {}
