@@ -2021,3 +2021,24 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   results land in .handoff consumers under /home/bayern/gate-eval-mirror/audit-*-result.jsonl.
 - Cleanup owed after owner decision: /tmp/appcheck*, /tmp/erbld on .42; /tmp/appcheck* on .41;
   tear down er-appcheck stack.
+
+## AUDIT CORRECTION 2026-12-31 — line-by-line audit of gate labels + accepted decisions (2 agents, 105 rows)
+- Gate fixture labels: 75/75 rows reviewed line-by-line, 0 disagreements (P81 phone-transposition
+  flagged unsure, owner eyeball). Fixture truth base is sound.
+- Accepted lines: all 4 accepted merges (P148/P150/P154 jina + P155 e5c) verified genuinely correct
+  against public NACE registries.
+- BUT: decisive finding — these pairs are BYTE-IDENTICAL text; the discriminating key
+  (companyid/classificationid/edge key) never reaches the reranker, and scores on identical strings
+  span 0.6531-0.8177 (jina) / 1.316-1.9614 (e5c logit). The 0.77 threshold sits INSIDE this
+  identical-string noise band: accepts 3/9 identical-text true merges; identical-text SEPARATE rows
+  reach 0.7682 (margin 0.0018). Ordering in this band is noise, not signal.
+- RECEIPT REWORK: deeaxe-e5_cont1300k "+1 new true merge vs jina" is confirmed (P155) but it DROPS
+  P148/P150/P154 that jina catches -> NET -2 recall on the merge-duplicate class. It is DOWNGRADED
+  from survivor to NET-NEGATIVE vs baseline. No candidate currently beats jina-reranker-v3.5@0.77.
+- ENGINEERING IMPLICATION (deterministic-identity law): byte-identical normalized text must be
+  decided by CODE (exact-match pre-pass), never sent through any model. That recovers the 6 missed
+  identical-text true merges at P=1.0 and removes the 0.7682/0.77 near-miss trap (P94/P97 class).
+  To be implemented behind knob `exact_match_prepass` (default OFF = byte-identical behavior),
+  with gate receipt before any deployment. Jina threshold 0.77 stays pinned meanwhile.
+- Latent trap recorded: P76 (one-digit-different phone) sits at 0.7284 — any future threshold
+  lowering below ~0.73 risks it. No threshold lowering without gate.
