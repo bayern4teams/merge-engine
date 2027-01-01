@@ -294,3 +294,23 @@ def test_matched_answer_carries_tier_provenance() -> None:
     assert tiered["rerank_score"] == 0.81
     assert tiered["reason"] == "MATCH_APPEARED"
     assert "rerank_rejected" not in tiered
+
+
+def test_prepass_matches_non_latin_identical_rows() -> None:
+    """E2E regression (fullcheck 2027-01-01): the exact-identity prepass
+    keyed on ASCII-only name keys, so byte-identical Cyrillic/Arabic/Hangul
+    rows fell through to rerank verify — where the model scores short
+    identical strings below the gate threshold and vetoed true re-acquisitions.
+    Identity is a CODE fact: the prepass must see non-Latin names."""
+    svc = ErService(None, exact_match_prepass=True)
+    tdef = {"thresholds": {"auto_match": 0.9, "review": 0.5}}
+    for name, site in (
+        ("СпецАвтоматика", "sa.com.ua"),
+        ("أكاديمية النور", ""),
+        ("스페이스린텍", "spaceliintech-en.com"),
+    ):
+        attrs = {"name": name, "website": site}
+        cands = [{"id": "r:1", "score": 1.0, "attributes": dict(attrs)}]
+        out = svc._decide_from_candidates("companies", tdef, {"attributes": dict(attrs)}, cands)
+        assert out["decision"] == "MATCHED", (name, out)
+        assert out.get("exact_match") is True, (name, out)

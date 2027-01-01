@@ -82,7 +82,10 @@ _LEGAL_SUFFIXES = frozenset(
 
 
 def _name_key(name: Any) -> str:
-    s = re.sub(r"[^a-z0-9]+", " ", str(name or "").casefold()).strip()
+    # Unicode word chars only: an ASCII-only strip silently blanked every
+    # non-Latin name (fullcheck 2027-01-01), making the identity prepass
+    # blind to Cyrillic/Arabic/Hangul stores. \w keeps each script distinct.
+    s = re.sub(r"[^\w ]+", " ", str(name or "").casefold(), flags=re.UNICODE)
     toks = s.split()
     while toks and toks[-1] in _LEGAL_SUFFIXES:
         toks = toks[:-1]
