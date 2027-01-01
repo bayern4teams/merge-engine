@@ -2138,3 +2138,20 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   docker/er-service-compose.yml + both .42 stacks (compose.yaml.bak-hc
   backups); both api containers now (healthy); E2E verifier re-run after
   fix: see next line for verdict.
+
+## FULLCHECK WAVE — full-scale app E2E on real vendor stores (2027-01-01)
+- Owner GO: full tests diffbot/zoominfo/(+linkedin) & combos, multi-agent
+  verification, all-models, loop until best P/R/F0.5.
+- Harness: /home/bayern/gate-eval-mirror/fullcheck.py (store = every source
+  row via SQL COPY into served table; probes = every row re-acquisition +
+  100 name-mutations per source; truth = normalized (name,domain) groups).
+- v0.1.6 receipts (pre-fix): li full 3,045 probes P=1.0000 R=0.9993;
+  db full 4,041 probes P=0.9995 R=0.9906 F0.5=0.9977 (the 2 FP rows are
+  metrics artifacts: probes matched app-created twins of the base company).
+- NEW DEFECT CLASS (mechanical proof): _name_key stripped non-ASCII ->
+  prepass blind to Cyrillic/Arabic/Hangul; reranker scores byte-identical
+  short/non-Latin pairs 0.54-0.69 (measured live on gateway) -> verify
+  vetoed true identity. Fixed Unicode-aware, RED->GREEN, commit 9a4aecf.
+- Remaining honest FN classes after fix (expected): same-name/one-side-
+  missing-site (ambiguous by design, over-merge law), single-char typo
+  mutations at rerank 0.67-0.74 vs ratified 0.77 (threshold law stands).
