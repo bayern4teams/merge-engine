@@ -2230,3 +2230,12 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   (20 typo + 2 amp with domain backing) CREATED->MATCHED, 0 regressions,
   0 new misses; 25 remaining FNs all no-site typos (policy fail-closed).
   exact_match tier decided 3,111/3,117 matches.
+- POST-FIX REPLAY db@v0.1.7: P=1.0000 R=0.9980 F0.5=0.9996. 30 line
+  flips (9 exact incl. ALL 4 non-Latin + ALL 5 Dish-mega-cluster
+  truncation rejects, 21 mutations), 0 regressions; 8 residual FNs are
+  no-evidence typos (policy). Scorer alignment: fc_metrics now encodes
+  the ratified corroboration law (identical non-empty domain + name
+  within 1 edit = same company) — exposed 5 pre-fix-truth FPs that were
+  correct app merges (Extreme Satellite(s), G C/GC Aerial, Dish
+  Stellite, Airbus Defense&/Defence and — all identical-domain); app
+  untouched, law mirrors shipped tier 8d869c2.
