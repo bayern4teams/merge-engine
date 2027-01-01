@@ -2239,3 +2239,7 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   correct app merges (Extreme Satellite(s), G C/GC Aerial, Dish
   Stellite, Airbus Defense&/Defence and — all identical-domain); app
   untouched, law mirrors shipped tier 8d869c2.
+- POST-FIX REPLAY zi@v0.1.7: P=1.0000 R=0.9995 F0.5=0.9999. 36 flips
+  (5 Spa-class exacts + 31 typo/amp mutations), 0 regressions, FP=0.
+  Residual 4 FNs all typos on empty-website rows (no corroboration =>
+  fail-closed by ratified policy).
