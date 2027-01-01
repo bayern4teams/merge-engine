@@ -2215,3 +2215,13 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   (auth re-verified). Bench stack = ghcr er:v0.1.7.
 - Post-fix replay chain started clean-slate (all pre-fix raws archived
   to fullcheck/baseline-v16/), order li db zi dbzi dbli zili dbzili.
+- dbzili verifier CORRECTIONS (deleg_7fdc9824): (a) the 9 db exact FNs =
+  4 non-Latin + 5 DISH-CLUSTER recall-truncation self-rejects (Latin,
+  domain-backed, self absent from candidates in the 1,173-row chained
+  name/domain mega-cluster) — earlier class summary was wrong;
+  8d869c2's whole-store identity map should cover them (prepass before
+  candidate gen) — v0.1.7 replay is the test. (b) 2 TP-credited matches
+  are db.csv U+FFFD mojibake duplicate rows (cytsa.es pair + char-align
+  pair): benchmark-data defect; strict-byte scoring P=0.9999 (2 FP),
+  encoding-fold scoring P=1.0000. Zero cross-truth-key merges and 6/6
+  legit cross-source matches stand.
