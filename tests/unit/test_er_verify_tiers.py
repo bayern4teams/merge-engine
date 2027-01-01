@@ -379,3 +379,16 @@ def test_near_exact_refuses_without_domain_evidence() -> None:
             [{"id": "r:3", "score": 0.9, "attributes": c_attrs}],
         )
         assert not out.get("exact_match"), (p_attrs, c_attrs, out)
+
+
+def test_prepass_name_that_is_a_legal_suffix_word() -> None:
+    """zi fullcheck: the company 'Spa' — its whole name is a legal-suffix
+    token, trim-to-empty blanked the key and the byte-identical probe
+    self-CREATED. Trim must never erase the entire identity."""
+    svc = ErService(None, exact_match_prepass=True)
+    tdef = {"thresholds": {"auto_match": 0.9, "review": 0.5}}
+    attrs = {"name": "Spa", "website": "spainc.ca"}
+    cands = [{"id": "zi:9", "score": 1.0, "attributes": dict(attrs)}]
+    out = svc._decide_from_candidates("companies", tdef, {"attributes": dict(attrs)}, cands)
+    assert out["decision"] == "MATCHED"
+    assert out.get("exact_match") is True

@@ -92,9 +92,13 @@ def _name_key(name: Any) -> str:
         flags=re.UNICODE,
     )
     toks = s.split()
-    while toks and toks[-1] in _LEGAL_SUFFIXES:
-        toks = toks[:-1]
-    return " ".join(toks)
+    trimmed = list(toks)
+    while trimmed and trimmed[-1] in _LEGAL_SUFFIXES:
+        trimmed = trimmed[:-1]
+    # A name that IS a legal suffix word ("Spa", "LLC") must keep an
+    # identity key — fullcheck zi 2027-01-01: trim-to-empty skipped the
+    # whole prepass and 5 byte-identical 'Spa' probes self-CREATED.
+    return " ".join(trimmed or toks)
 
 
 def _edit_dist_1(a: str, b: str) -> bool:
