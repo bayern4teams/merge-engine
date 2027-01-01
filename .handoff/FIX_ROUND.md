@@ -2167,3 +2167,14 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   (c) Glowbal/Tidewell in-store duplicate pairs unmerged = blind spot of
   the probe design, not counted either way; (d) typo recall 1/36 was the
   dominant hidden weakness aggregate F0.5 masked — now code-fixed.
+- dbzi combo 11,857 probes (v0.1.6): P=0.9997->1.0000 / R=0.9933 /
+  F0.5=0.9987 shadow-resolved. Two-agent audit: all 4 cross-vendor
+  duplicates (TERMA/Kymeta/Ligado/SWIFT) unified CORRECTLY, zero
+  cross-source false merges; all 4 nominal FPs traced to in-run shadows of
+  the same company (auditor: precision claim UNDERstated); the 15 exact
+  FNs fit known fixed classes, no new class from source mixing; typo
+  recall 6/72 flagged as THE serving gap (fixed in 8d869c2, replay
+  pending); strict row-id R=0.8902 gap is sibling-row credit by design.
+- Metrics harness now auto-resolves shadow-uuid artifacts (creating probe
+  keeps the FN; later same-key match to the shadow is TP): all four v0.1.6
+  runs now read P=1.0000 FP=0 with zero human-adjudicated false merges.
