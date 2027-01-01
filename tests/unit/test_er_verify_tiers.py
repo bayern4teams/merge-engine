@@ -314,3 +314,68 @@ def test_prepass_matches_non_latin_identical_rows() -> None:
         out = svc._decide_from_candidates("companies", tdef, {"attributes": dict(attrs)}, cands)
         assert out["decision"] == "MATCHED", (name, out)
         assert out.get("exact_match") is True, (name, out)
+
+
+def test_prepass_amp_and_and_are_key_equal() -> None:
+    """Audit 2027-01-01: '&'-vs-'and' name variants failed the exact key."""
+    svc = ErService(None, exact_match_prepass=True)
+    tdef = {"thresholds": {"auto_match": 0.9, "review": 0.5}}
+    probe = {"attributes": {"name": "Smith and Jones Holdings", "website": "sj.example"}}
+    cands = [
+        {
+            "id": "r:9",
+            "score": 0.95,
+            "attributes": {"name": "Smith & Jones Holdings", "website": "sj.example"},
+        }
+    ]
+    out = svc._decide_from_candidates("companies", tdef, probe, cands)
+    assert out["decision"] == "MATCHED"
+    assert out.get("exact_match") is True
+
+
+def test_prepass_one_edit_name_with_identical_domain() -> None:
+    """Audit 2027-01-01: typo probes died at rerank ~0.67 despite a
+    byte-identical non-empty website. Domain is company-owned: a
+    one-edit-name + identical-site pair is identity decided by CODE."""
+    svc = ErService(None, exact_match_prepass=True)
+    tdef = {"thresholds": {"auto_match": 0.9, "review": 0.5}}
+    probe = {"attributes": {"name": "Telkomsax", "website": "telkomsat.co.id"}}
+    cands = [
+        {
+            "id": "r:3",
+            "score": 0.9,
+            "attributes": {"name": "Telkomsat", "website": "telkomsat.co.id"},
+        }
+    ]
+    out = svc._decide_from_candidates("companies", tdef, probe, cands)
+    assert out["decision"] == "MATCHED"
+    assert out.get("exact_match") is True
+
+
+def test_near_exact_refuses_without_domain_evidence() -> None:
+    """Fail-closed halves of the near-exact rule: no domain, two edits,
+    or a different domain must NOT reach the 1-edit identity tier."""
+    svc = ErService(None, exact_match_prepass=True)
+    tdef = {"thresholds": {"auto_match": 0.9, "review": 0.5}}
+    cases = [
+        (
+            {"name": "Telkomsax", "website": ""},  # no domain evidence
+            {"name": "Telkomsat", "website": ""},
+        ),
+        (
+            {"name": "Telkomsxx", "website": "telkomsat.co.id"},  # 2 edits
+            {"name": "Telkomsat", "website": "telkomsat.co.id"},
+        ),
+        (
+            {"name": "Telkomsax", "website": "other.example"},  # other domain
+            {"name": "Telkomsat", "website": "telkomsat.co.id"},
+        ),
+    ]
+    for p_attrs, c_attrs in cases:
+        out = svc._decide_from_candidates(
+            "companies",
+            tdef,
+            {"attributes": p_attrs},
+            [{"id": "r:3", "score": 0.9, "attributes": c_attrs}],
+        )
+        assert not out.get("exact_match"), (p_attrs, c_attrs, out)

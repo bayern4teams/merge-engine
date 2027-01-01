@@ -85,11 +85,32 @@ def _name_key(name: Any) -> str:
     # Unicode word chars only: an ASCII-only strip silently blanked every
     # non-Latin name (fullcheck 2027-01-01), making the identity prepass
     # blind to Cyrillic/Arabic/Hangul stores. \w keeps each script distinct.
-    s = re.sub(r"[^\w ]+", " ", str(name or "").casefold(), flags=re.UNICODE)
+    s = re.sub(
+        r"[^\w ]+",
+        " ",
+        " " + str(name or "").casefold().replace("&", " and ") + " ",
+        flags=re.UNICODE,
+    )
     toks = s.split()
     while toks and toks[-1] in _LEGAL_SUFFIXES:
         toks = toks[:-1]
     return " ".join(toks)
+
+
+def _edit_dist_1(a: str, b: str) -> bool:
+    """True iff a and b are equal or exactly one edit apart (sub/ins/del)."""
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        return sum(1 for x, y in zip(a, b, strict=True) if x != y) == 1
+    if len(a) > len(b):
+        a, b = b, a
+    i = 0
+    while i < len(a) and a[i] == b[i]:
+        i += 1
+    return a[i:] == b[i + 1 :]
 
 
 def _domain_key(website: Any) -> str:
@@ -274,6 +295,12 @@ class TypeState:
 
     rows: dict[str, dict[str, Any]] = field(default_factory=dict)
     token_index: dict[str, set[str]] = field(default_factory=dict)
+    # Identity maps for the exact-match prepass (min row id per key): the
+    # scored candidate window is capped (limit), and fullcheck 2027-01-01
+    # showed a byte-identical row can be TRUNCATED out of it inside giant
+    # duplicate groups — identity must be looked up on the WHOLE store.
+    identity: dict[tuple[str, str], str] = field(default_factory=dict)
+    domain_names: dict[str, dict[str, str]] = field(default_factory=dict)
     model: MatchModel | None = None
     thresholds: dict[str, float] = field(default_factory=lambda: dict(PROVISIONAL_THRESHOLDS))
     provisional: bool = True
@@ -593,6 +620,22 @@ class ErService:
             thresholds = dict(PROVISIONAL_THRESHOLDS)
         state.thresholds = thresholds
         state.provisional = state.model is None
+        ident: dict[tuple[str, str], str] = {}
+        dom_names: dict[str, dict[str, str]] = {}
+        for rid, rec in rows.items():
+            nk = _name_key(rec.get("name"))
+            dk = _domain_key(rec.get("website"))
+            if not nk:
+                continue
+            cur = ident.get((nk, dk))
+            if cur is None or rid < cur:
+                ident[(nk, dk)] = rid
+            if dk:
+                bn = dom_names.setdefault(dk, {})
+                if nk not in bn or rid < bn[nk]:
+                    bn[nk] = rid
+        state.identity = ident
+        state.domain_names = dom_names
         state.rows = rows
         state.token_index = index
         state.row_count = len(rows)
@@ -653,7 +696,45 @@ class ErService:
                 continue
             out.append({"id": rid, "score": round(float(w), 6), "attributes": state.rows[rid]})
         out.sort(key=lambda c: -float(c["score"]))
-        return out[:limit]
+        out = out[:limit]
+        if self.exact_match_prepass:
+            out = out + self._identity_candidates(item, state, query, {c["id"] for c in out})
+        return out
+
+    def _identity_candidates(
+        self,
+        item: dict[str, Any],
+        state: TypeState,
+        query: dict[str, Any],
+        present: set[str],
+    ) -> list[dict[str, Any]]:
+        """Rows that are CODE-identical to the probe — (name_key, domain_key)
+        exact, or one name-edit away with a byte-identical NON-EMPTY domain
+        (websites are company-owned, so domain + 1-edit name is identity, not
+        a model opinion). Looked up on the whole store: the scored window can
+        truncate the byte-identical row inside giant duplicate groups
+        (fullcheck 2027-01-01). Deterministic; min-id ties resolved in the
+        prepass itself."""
+        attrs = item.get("attributes", {})
+        qnk = _name_key(attrs.get("name"))
+        qdk = _domain_key(attrs.get("website"))
+        if not qnk:
+            return []
+        hits = set()
+        exact = state.identity.get((qnk, qdk))
+        if exact is not None:
+            hits.add(exact)
+        if qdk:
+            for nk2, rid2 in state.domain_names.get(qdk, {}).items():
+                if _edit_dist_1(qnk, nk2):
+                    hits.add(rid2)
+        hits -= present
+        extra = []
+        for rid in sorted(hits)[:10]:
+            row = state.rows[rid]
+            w = _score_pair(query, row, state.model, normalise=_normalize)
+            extra.append({"id": rid, "score": round(float(w), 6), "attributes": row})
+        return extra
 
     # ── the decision path (P21c/P21l core) ──────────────────────────────
 
@@ -760,13 +841,20 @@ class ErService:
         if self.exact_match_prepass:
             pk = _name_key(item.get("attributes", {}).get("name"))
             pd = _domain_key(item.get("attributes", {}).get("website"))
+
+            def _ident(c: dict[str, Any]) -> bool:
+                ck = _name_key(c["attributes"].get("name"))
+                cd = _domain_key(c["attributes"].get("website"))
+                if cd != pd:
+                    return False
+                # exact key identity, or ONE name edit with a byte-identical
+                # NON-EMPTY domain: websites are company-owned, so domain +
+                # 1-edit name is a code identity fact (audit 2027-01-01:
+                # typos died at rerank ~0.67 despite identical websites).
+                return ck == pk or (bool(pd) and _edit_dist_1(ck, pk))
+
             if pk:
-                hits = [
-                    c
-                    for c in candidates
-                    if _name_key(c["attributes"].get("name")) == pk
-                    and _domain_key(c["attributes"].get("website")) == pd
-                ]
+                hits = [c for c in candidates if _ident(c)]
                 if hits:
                     top = min(hits, key=lambda c: str(c["id"]))
                     return {
