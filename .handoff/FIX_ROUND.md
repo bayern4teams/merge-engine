@@ -2203,3 +2203,15 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   (5 Spa exact, 79 typo + 3 amp; zero ws/lower FNs). Auditor confirmed
   by FN fingerprint that served build was pre-fix v0.1.6 — by design:
   the marathon IS the pre-fix baseline; v0.1.7 replay flips these.
+- BASELINE MARATHON COMPLETE (v0.1.6, all 7 configs): db/zi/li/dbzi/dbli/
+  zili/dbzili all P=1.0000 shadow-resolved, R 0.9845-0.9993, F0.5
+  0.9969-0.9989, zero cross-truth-key merges verified by independent
+  auditors (db, zi, dbzi x2, dbli x2, zili, dbzili line-audits).
+  li baseline provenance note: raw-li.jsonl = 3,162 lines / 3,142 unique
+  pids assembled from two same-version v0.1.6 runs on an identical li
+  store (fullcheck resumes by pid). Documented, not silently mixed.
+- v0.1.7 BENCH SWAP: compose ER_API_KEY pitfall — recreating the api
+  container regenerated a random key; original key now pinned in .env
+  (auth re-verified). Bench stack = ghcr er:v0.1.7.
+- Post-fix replay chain started clean-slate (all pre-fix raws archived
+  to fullcheck/baseline-v16/), order li db zi dbzi dbli zili dbzili.
