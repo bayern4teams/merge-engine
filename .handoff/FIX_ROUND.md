@@ -2178,3 +2178,21 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
 - Metrics harness now auto-resolves shadow-uuid artifacts (creating probe
   keeps the FN; later same-key match to the shadow is TP): all four v0.1.6
   runs now read P=1.0000 FP=0 with zero human-adjudicated false merges.
+- dbli combo 7,183 probes (v0.1.6): shadow-resolved P=1.0000 R=0.9882
+  F0.5=0.9976; independent recompute bit-for-bit; 0 cross-source merges
+  occurred (0 exact-pair collision opportunities; 'tu delft space
+  institute' + 'airbus' name-collisions stayed split: FP-safe, noted
+  recall-risk if li twins should ever absorb db rows).
+- Full FN re-classification (line audit): 53/85 corroborated defects =
+  9 exact replays (non-Latin/Arabic self-rejects) + 42 typos carrying a
+  sole-owner NON-EMPTY website ignored + 2 amp-only variants — ALL fall
+  in classes closed by 9a4aecf/8d869c2; 32 policy-correct fail-closes
+  (typo + zero evidence). Quadrant table: typo recall WORSE with website
+  present pre-fix (0.045-0.125 vs 0.2-0.33) — exactly what the domain-
+  verified 1-edit tier targets; ws/lower 1.000 everywhere.
+- STRICT row-id truth on dbli: P=0.8108 (1,341 probes canonicalized onto
+  truth-equivalent twin rows + 2 legal shadows). Reported alongside group
+  truth per franchise-collision law. CORRECTION: a 'lakeshorelearning'
+  residual-FN example quoted in chat that night does NOT exist in the
+  data (verified grep=0) — retracted; real examples: mayo clinic,
+  thames water, mccarthy fingar, unil.ch.
