@@ -2155,3 +2155,15 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
 - Remaining honest FN classes after fix (expected): same-name/one-side-
   missing-site (ambiguous by design, over-merge law), single-char typo
   mutations at rerank 0.67-0.74 vs ratified 0.77 (threshold law stands).
+- zi full 7,816 probes (v0.1.6): mechanical P=0.9999 R=0.9949 F0.5=0.9989;
+  2-agent line audit: arithmetic exact, 1 FP traced to app-created shadow
+  (run-order artifact, true false-merge count 0); FNs = 5x exact 'Spa'
+  (all-suffix-name key bug, fixed 94bd260) + 35 typo/amp mutations
+  rejected by rerank despite identical websites (fixed 8d869c2 1-edit+
+  domain tier). Auditor caveats accepted: (a) exact-replay probes are
+  near-tautological — real signal lives in mutations+collisions, headline
+  P must be read as replay fidelity; (b) 7 empty-domain same-name pair
+  merges are TP only under the declared truth rule (bounded, defensible);
+  (c) Glowbal/Tidewell in-store duplicate pairs unmerged = blind spot of
+  the probe design, not counted either way; (d) typo recall 1/36 was the
+  dominant hidden weakness aggregate F0.5 masked — now code-fixed.
