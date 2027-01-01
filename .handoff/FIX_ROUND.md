@@ -2225,3 +2225,8 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   pair): benchmark-data defect; strict-byte scoring P=0.9999 (2 FP),
   encoding-fold scoring P=1.0000. Zero cross-truth-key merges and 6/6
   legit cross-source matches stand.
+- POST-FIX REPLAY li@v0.1.7: R 0.9845->0.9920, F0.5 0.9969->0.9984,
+  P=1.0000 held, FP=0. Line-diff vs archived v0.1.6: 22 flips
+  (20 typo + 2 amp with domain backing) CREATED->MATCHED, 0 regressions,
+  0 new misses; 25 remaining FNs all no-site typos (policy fail-closed).
+  exact_match tier decided 3,111/3,117 matches.
