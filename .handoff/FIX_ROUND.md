@@ -2196,3 +2196,10 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   residual-FN example quoted in chat that night does NOT exist in the
   data (verified grep=0) — retracted; real examples: mayo clinic,
   thames water, mccarthy fingar, unil.ch.
+- zili combo 10,958 probes (v0.1.6): shadow-resolved P=1.0000 R=0.9921
+  F0.5=0.9984; independent verifier: 0 cross-truth-key matches, 2 legit
+  zi<->li cross-source merges (Porter Airlines, Anchor Consulting — both
+  identical-domain suffix/case variants), 87 FNs all pre-fix classes
+  (5 Spa exact, 79 typo + 3 amp; zero ws/lower FNs). Auditor confirmed
+  by FN fingerprint that served build was pre-fix v0.1.6 — by design:
+  the marathon IS the pre-fix baseline; v0.1.7 replay flips these.
