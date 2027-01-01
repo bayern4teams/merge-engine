@@ -2130,3 +2130,11 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   was CONSENT-BLOCKED (not retried per law) — /tmp/erbld build contexts and
   two stray files remain there pending owner GO. GitLab mirror still
   unreachable (empty ls-remote); origin verified.
+- Healthcheck root-cause (owner-visible "unhealthy" scare 2027-01-01): the
+  v0.1.1 image carries a HEALTHCHECK using a bashism -> /bin/sh "Bad
+  substitution" forever; every rebuilt layer inherited it. The APP was
+  never down (all endpoints 200). Fixed compose-side: dash-safe
+  api-healthcheck override (accepts 200 OR 401) in the repo
+  docker/er-service-compose.yml + both .42 stacks (compose.yaml.bak-hc
+  backups); both api containers now (healthy); E2E verifier re-run after
+  fix: see next line for verdict.

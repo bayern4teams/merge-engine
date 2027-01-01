@@ -62,6 +62,15 @@ services:
     volumes:
       # Per-machine config overlay (deep-merged over the baked config.yaml).
       - ./config/platform_overrides.yaml:/app/config/platform_overrides.yaml:ro
+    healthcheck:
+      # dash-safe: the image-inherited HEALTHCHECK uses a bashism and always
+      # "Bad substitution"s under /bin/sh. 401 still proves the process is
+      # serving (auth gate up); 200 = with-key arm.
+      test: ["CMD-SHELL", "c=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7860/v1/health); [ \"$$c\" = 200 ] || [ \"$$c\" = 401 ]"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     depends_on:
       postgres:
         condition: service_healthy
