@@ -2260,3 +2260,18 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   74 mutations), 0 regressions, FP=0; residual 37 = 8+4+25 no-site typo
   fail-closes (singles' union — zero combo effects). Final validator
   agent (law-A-only stress test of corroboration law) dispatched.
+- FINAL v0.1.7 validator (deleg_3bce07c4, audit-dbzili-v17.txt):
+  * Law-A-ONLY re-score: P=0.9940 mechanically, but ALL 90 A-violations
+    adjudicated true same-company merges (84 law-B corroboration + 6
+    store-internal typo twins incl. mojibake pairs) => precision-vs-truth
+    1.0000 under the strictest law; corroboration law carries only 0.55%
+    of matches. Precision does NOT rest on my new rule.
+  * 8 no-site typo probes matched their own base row (true merges) via
+    the base scorer+reranker-0.77 path, not identity tiers: model-boundary
+    accepts; correct targets; deterministic at the gate. No change.
+  * Flag: mut-typo-li 'michel gruppe ag'->'...ax' failed closed despite
+    base domain michel-gruppe.ch — because 'ag' is a legal suffix, the
+    post-normalization keys are >1 edit apart, so the ratified 1-edit law
+    correctly refuses; loosening it trades precision for a suffix-token
+    mutation artifact. Accepted as documented residual (recall 1 miss).
+  * 88 flips re-verified legitimate; 0 regressions; shadow uuids legit.
