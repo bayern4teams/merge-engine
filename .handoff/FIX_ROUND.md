@@ -2243,3 +2243,12 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   (5 Spa-class exacts + 31 typo/amp mutations), 0 regressions, FP=0.
   Residual 4 FNs all typos on empty-website rows (no corroboration =>
   fail-closed by ratified policy).
+- POST-FIX REPLAY dbli@v0.1.7: P=1.0000 R=0.9954 F0.5=0.9991; 52 flips
+  (9 exact + 43 mutations), 0 regressions; residual = 8 db + 25 li
+  no-site typo fail-closes (matches singles exactly; no combo effect).
+- LIVE PROMOTED to er:v0.1.7 (01:2x) after core quartet clean (li/db/zi/
+  dbzi all P=1.0000, F0.5 .9984-.9999, 0 regressions). Backups .env/
+  compose .bak-v16-<ts> kept. NOTE: live contract-E2E suite was consent-
+  BLOCKED (approval timeout, owner asleep) and NOT retried per blocked-
+  command law; live runs the bench-proven image, E2E run pending owner
+  GO. Monitor confirms live healthz ok post-swap.
