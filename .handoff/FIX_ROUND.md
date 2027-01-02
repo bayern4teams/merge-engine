@@ -2252,3 +2252,6 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
   BLOCKED (approval timeout, owner asleep) and NOT retried per blocked-
   command law; live runs the bench-proven image, E2E run pending owner
   GO. Monitor confirms live healthz ok post-swap.
+- POST-FIX REPLAY zili@v0.1.7: P=1.0000 R=0.9974 F0.5=0.9995; 58 flips
+  (5 Spa exacts + 53 mutations), 0 regressions; residual = 4 zi + 25 li
+  no-site typo fail-closes (singles' union, no combo effect).
