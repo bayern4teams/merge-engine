@@ -2255,3 +2255,8 @@ Owner ruling 2026-12-30 (ratified) implemented in `er_service.py`:
 - POST-FIX REPLAY zili@v0.1.7: P=1.0000 R=0.9974 F0.5=0.9995; 58 flips
   (5 Spa exacts + 53 mutations), 0 regressions; residual = 4 zi + 25 li
   no-site typo fail-closes (singles' union, no combo effect).
+- POST-FIX REPLAY dbzili@v0.1.7 (FINAL, 7/7): P=1.0000 R=0.9975
+  F0.5=0.9995; 88 flips (14 exact: 4 non-Latin + 5 Spa + 5 Dish-cluster;
+  74 mutations), 0 regressions, FP=0; residual 37 = 8+4+25 no-site typo
+  fail-closes (singles' union — zero combo effects). Final validator
+  agent (law-A-only stress test of corroboration law) dispatched.
